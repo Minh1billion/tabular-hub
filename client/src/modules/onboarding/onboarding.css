@@ -1,9 +1,10 @@
 .tour-layer { position: fixed; inset: 0; z-index: 55; pointer-events: none; }
 .tour-dim { position: absolute; inset: 0; background: rgba(22, 35, 28, 0.38); }
-.tour-spot { position: absolute; border-radius: var(--r-m); border: 2px solid var(--brand); box-shadow: 0 0 0 9999px rgba(22, 35, 28, 0.3), 0 0 0 4px var(--brand-tint-2); transition: top 0.25s var(--ease-out), left 0.25s var(--ease-out), width 0.25s var(--ease-out), height 0.25s var(--ease-out); }
-.tour-spot.ring { box-shadow: 0 0 0 4px var(--brand-tint-2); }
+.tour-mask { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.tour-mask-fill { fill: rgba(22, 35, 28, 0.5); }
+.tour-spot { position: absolute; pointer-events: none; border-radius: var(--r-m); border: 2px solid var(--brand); box-shadow: 0 0 0 4px var(--brand-tint-2); transition: top 0.25s var(--ease-out), left 0.25s var(--ease-out), width 0.25s var(--ease-out), height 0.25s var(--ease-out); }
 .tour-pop { position: absolute; width: 340px; max-width: calc(100vw - 24px); padding: 16px 18px 14px; pointer-events: auto; color: var(--ink); background: var(--white); border: var(--edge); border-radius: var(--r-l); box-shadow: var(--shadow-pop); animation: pop-in 0.22s var(--ease-out); }
-.tour-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.tour-top { cursor: grab; user-select: none; touch-action: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .tour-count { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
 .tour-x, .tour-back { padding: 0; font: inherit; font-size: 12px; color: var(--slate); background: none; border: 0; cursor: pointer; }
 .tour-x:hover, .tour-back:hover:not(:disabled) { color: var(--ink); text-decoration: underline; }
@@ -14,3 +15,7 @@
 .tour-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .tour-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
 .tour-done { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--brand-hover); }
+
+.tour-pop strong { padding: 0 4px; font-weight: 700; color: var(--ink); background: var(--brand-tint); border-radius: 4px; }
+.tour-pop code { padding: 1px 5px; font-family: var(--font-mono); font-size: 12px; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 4px; }
+body.tour-active .rs-item .rs-actions { opacity: 1; transform: none; }

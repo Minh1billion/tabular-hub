@@ -119,6 +119,11 @@ def event_history(
         raise NotFoundError("Run not found")
     return service.list_run_events(db, run_id=run_id)
 
+TERMINAL_EVENTS = ("completed", "failed", "cancelled")
+
+def _event_key(data: dict) -> str:
+    return json.dumps(data, sort_keys=True, default=str)
+
 @router.get("/{run_id}/events")
 async def stream_events(
     run_id: uuid.UUID,
@@ -134,8 +139,20 @@ async def stream_events(
     async def event_source():
         pubsub = await subscribe_run_events(str(run_id))
         try:
+            db.rollback()
+            seen: set[str] = set()
+            finished = False
+            for item in service.list_run_events(db, run_id=run_id):
+                data = item.data or {"event": item.event, "ts": item.ts.isoformat()}
+                seen.add(_event_key(data))
+                yield f"data: {json.dumps(data, default=str)}\n\n"
+                if item.event in TERMINAL_EVENTS:
+                    finished = True
+            if finished:
+                return
+
             db.refresh(run)
-            if run.status in ("completed", "failed", "cancelled"):
+            if run.status in TERMINAL_EVENTS:
                 yield f"data: {json.dumps({'event': run.status})}\n\n"
                 return
 
@@ -153,12 +170,18 @@ async def stream_events(
                 if message is None:
                     yield ": keep-alive\n\n"
                     continue
+                payload = json.loads(message["data"])
+                if _event_key(payload) in seen:
+                    continue
                 yield f"data: {message['data']}\n\n"
-                event_name = json.loads(message["data"]).get("event")
-                if event_name in ("completed", "failed", "cancelled"):
+                if payload.get("event") in TERMINAL_EVENTS:
                     break
         finally:
             await pubsub.unsubscribe(f"run:{run_id}")
             await pubsub.aclose()
 
-    return StreamingResponse(event_source(), media_type="text/event-stream")
+    return StreamingResponse(
+        event_source(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )

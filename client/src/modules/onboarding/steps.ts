@@ -1,5 +1,6 @@
 import { GraphSpec } from '@/modules/editor/types'
 import { ValidateResponse } from '@/modules/runs/types'
+import { TOUR_EXPORT_DONE_EVENT } from './events'
 
 export const DATASET_KEY = 'sample_products'
 export const RESULT_KEY = 'category_summary'
@@ -40,12 +41,20 @@ export interface TourStep {
   id: string
   title: string
   body: string
-  target?: string
+  target?: string | string[]
   ensureSidebar?: 'nodes' | 'resources'
   ensureDock?: 'errors' | 'run'
   action?: 'download-sample' | 'fill-params'
   advanceOnClick?: boolean
+  closeInspectors?: boolean
+  hideInspector?: boolean
+  doneEvent?: string
   isDone?: (ctx: TourContext) => boolean
+}
+
+export function targetsOf(step: TourStep): string[] {
+  if (!step.target) return []
+  return Array.isArray(step.target) ? step.target : [step.target]
 }
 
 function hasFetchNode(spec: GraphSpec) {
@@ -84,13 +93,13 @@ function isConfigured(ctx: TourContext) {
 export const TOUR_STEPS: TourStep[] = [
   {
     id: 'welcome',
-    title: 'Take the 5-minute tour',
-    body: 'You will import a small product dataset, build a 6-step pipeline, run it and export the result. Every step is a real action, nothing is simulated.',
+    title: 'Quick tour',
+    body: 'Import a dataset, build a pipeline, **run** it and **export** the result. Every step is a real action.',
   },
   {
     id: 'import',
     title: '1. Import a dataset',
-    body: `Click “Import dataset”, choose sample_products.csv and keep the suggested name “${DATASET_KEY}”. Large files import in the background.`,
+    body: `Click **Import dataset**, pick \`sample_products.csv\` and keep the name \`${DATASET_KEY}\`.`,
     target: '[data-tour="rs-import"]',
     ensureSidebar: 'resources',
     action: 'download-sample',
@@ -99,7 +108,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 'preview',
     title: '2. Preview it',
-    body: 'Click the dataset to browse its rows and columns before using it anywhere.',
+    body: `Click **${DATASET_KEY}** to browse its rows and columns.`,
     target: `[data-tour="resource-${DATASET_KEY}"]`,
     ensureSidebar: 'resources',
     advanceOnClick: true,
@@ -107,30 +116,37 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 'fetch',
     title: '3. Drag it onto the canvas',
-    body: 'Drag the dataset from the sidebar onto the canvas. This creates a fetch_internal node already pointing at it.',
-    target: '.react-flow',
+    body: `Drag **${DATASET_KEY}** from the sidebar onto the **canvas**. It becomes a \`fetch_internal\` node.`,
+    target: ['[data-tour="tool-panel"]', '.react-flow'],
+    ensureSidebar: 'resources',
+    closeInspectors: true,
+    hideInspector: true,
     isDone: (ctx) => hasFetchNode(ctx.spec),
   },
   {
     id: 'nodes',
-    title: '4. Add the processing steps',
-    body: 'Open the Nodes library (press / to search) and drag these onto the canvas: filter, derive, group_by, sort, push_internal.',
-    target: '[data-tour="tool-panel"]',
+    title: '4. Add the processing nodes',
+    body: 'Drag these 5 nodes onto the canvas: `filter`, `derive`, `group_by`, `sort`, `push_internal`. Press **/** to search.',
+    target: ['[data-tour="tool-panel"]', '.react-flow'],
     ensureSidebar: 'nodes',
+    closeInspectors: true,
+    hideInspector: true,
     isDone: (ctx) => hasAllNodes(ctx.spec),
   },
   {
     id: 'connect',
     title: '5. Connect them in order',
-    body: 'Drag from a node’s output handle to the next node’s input: fetch_internal → filter → derive → group_by → sort → push_internal. Right-click a node or connection to delete it.',
+    body: 'Drag from a node’s **right dot** to the next node’s **left dot**: `fetch_internal → filter → derive → group_by → sort → push_internal`.',
     target: '.react-flow',
+    closeInspectors: true,
+    hideInspector: true,
     isDone: (ctx) => isChain(ctx.spec),
   },
   {
     id: 'configure',
     title: '6. Configure and validate',
-    body: 'The pipeline is validated automatically as you edit. Nodes missing settings are listed here with a red badge. Click a node to fill its parameters, or let the tour fill them for you.',
-    target: '[data-tour="dock-errors"]',
+    body: 'Nodes with a **!** badge still need settings, and the **Errors** tab lists them. Click **Fill parameters for me** or set them by hand.',
+    target: ['[data-tour="dock"]', '.react-flow'],
     ensureDock: 'errors',
     action: 'fill-params',
     isDone: isConfigured,
@@ -138,14 +154,14 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 'run',
     title: '7. Run it',
-    body: 'Press Run (Ctrl/Cmd + Enter). It validates first, then queues the run so the canvas stays responsive.',
+    body: 'Press **Run** (Ctrl/Cmd + Enter).',
     target: '[data-tour="run-btn"]',
     isDone: (ctx) => ctx.hasRun,
   },
   {
     id: 'watch',
     title: '8. Watch it progress',
-    body: 'The Run tab shows each node starting and finishing in real time. You can cancel a run here, and every run is kept in History.',
+    body: 'The **Run** tab shows each node starting and finishing. Wait for **completed**.',
     target: '[data-tour="dock"]',
     ensureDock: 'run',
     isDone: (ctx) => ctx.resourceKeys.includes(RESULT_KEY),
@@ -153,7 +169,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 'result',
     title: '9. Inspect the result',
-    body: `The output is saved as the dataset “${RESULT_KEY}”. Click it to preview. Expect Electronics first (about 29,725.87), then Groceries, Furniture and Sports.`,
+    body: `Click **${RESULT_KEY}** to preview it. **Electronics** should come first (about 29,725.87).`,
     target: `[data-tour="resource-${RESULT_KEY}"]`,
     ensureSidebar: 'resources',
     advanceOnClick: true,
@@ -161,14 +177,14 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 'export',
     title: '10. Export it',
-    body: 'Click the export icon, pick a format, and download the file when the export finishes.',
+    body: 'Click the **export icon**, choose a format, then press **Download**.',
     target: `[data-tour="resource-${RESULT_KEY}"] [data-tour="resource-export"]`,
     ensureSidebar: 'resources',
-    advanceOnClick: true,
+    doneEvent: TOUR_EXPORT_DONE_EVENT,
   },
   {
     id: 'done',
     title: 'You are all set',
-    body: 'Next, try the History tab for past runs, Share to invite a teammate, the keyboard shortcuts (? button) and Billing for plan limits. You can replay this tour any time from the Tour button.',
+    body: 'Next: **History** for past runs, **Share** to invite a teammate, **?** for shortcuts. Replay this tour from the **Tour** button.',
   },
 ]

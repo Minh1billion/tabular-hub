@@ -149,6 +149,7 @@ export function EditorPage() {
   const resourceKeys = resourceList?.keys ?? []
   const tour = useTour()
   const tourAutoStartedRef = useRef(false)
+  const currentTourStep = tour.active ? TOUR_STEPS[tour.stepIndex] : undefined
 
   useEffect(() => {
     if (tourAutoStartedRef.current || !tour.isNew || !spec || !resourcesLoaded) return
@@ -464,7 +465,7 @@ export function EditorPage() {
           locks={lockHolders}
           actionsRef={actionsRef}
         />
-        {selectedNode && (
+        {selectedNode && !currentTourStep?.hideInspector && (
           <FloatingInspector onClose={() => actionsRef.current?.deselect()}>
             <NodeInspector
               key={selectedNode.id}

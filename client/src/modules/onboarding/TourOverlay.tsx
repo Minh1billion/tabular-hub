@@ -1,12 +1,14 @@
-import { CSSProperties, useEffect, useState } from 'react'
+import { CSSProperties, Fragment, PointerEvent as ReactPointerEvent, ReactNode, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from '@/shared/components/ui/Button'
 import { CheckIcon } from '@/shared/components/ui/icons'
-import { SAMPLE_CSV, TOUR_STEPS, TourContext, TourStep } from './steps'
+import { SAMPLE_CSV, TOUR_STEPS, TourContext, TourStep, targetsOf } from './steps'
 
 const POPOVER_W = 340
-const POPOVER_H = 230
+const POPOVER_H = 190
 const GAP = 16
+const PAD = 6
+const MASK_ID = 'tour-mask'
 
 interface TourOverlayProps {
   step: TourStep
@@ -28,12 +30,25 @@ function toBox(rect: DOMRect): Box {
   return { top: rect.top, left: rect.left, width: rect.width, height: rect.height }
 }
 
-function sameBox(a: Box | null, b: Box | null) {
-  if (!a || !b) return a === b
-  return a.top === b.top && a.left === b.left && a.width === b.width && a.height === b.height
+function sameBoxes(a: Box[], b: Box[]) {
+  return a.length === b.length && a.every((box, i) => box.top === b[i].top && box.left === b[i].left && box.width === b[i].width && box.height === b[i].height)
+}
+
+function renderRich(text: string): ReactNode[] {
+  return text
+    .split(/(\*\*[^*]+\*\*|`[^`]+`)/g)
+    .filter(Boolean)
+    .map((part, i) => {
+      if (part.startsWith('**')) return <strong key={i}>{part.slice(2, -2)}</strong>
+      if (part.startsWith('`')) return <code key={i}>{part.slice(1, -1)}</code>
+      return <Fragment key={i}>{part}</Fragment>
+    })
 }
 
 function ensureOpen(step: TourStep) {
+  if (step.closeInspectors) {
+    document.querySelector<HTMLButtonElement>('[data-tour="ri-close"]')?.click()
+  }
   if (step.ensureSidebar) {
     const rail = document.querySelector<HTMLButtonElement>(`[data-tour="rail-${step.ensureSidebar}"]`)
     if (rail && rail.getAttribute('aria-pressed') !== 'true') rail.click()
@@ -53,11 +68,17 @@ function downloadSample() {
   URL.revokeObjectURL(url)
 }
 
-function placePopover(box: Box | null, modalOpen: boolean): CSSProperties {
+function placePopover(boxes: Box[], modalOpen: boolean): CSSProperties {
   const vw = window.innerWidth
   const vh = window.innerHeight
-  if (!box) return { left: '50%', top: '50%', transform: 'translate(-50%, -50%)' }
+  if (boxes.length === 0) return { left: '50%', top: '50%', transform: 'translate(-50%, -50%)' }
   if (modalOpen) return { right: 20, bottom: 20 }
+
+  const [box] = boxes
+  const big = boxes.length > 1 || box.width * box.height > vw * vh * 0.35
+  // Big or multi-part targets (the canvas): park the popover in the top-right corner so it never
+  // sits on top of the nodes and handles the user has to work with. It can also be dragged.
+  if (big) return { right: 16, top: 68 }
 
   const clampTop = (top: number) => Math.min(Math.max(12, top), vh - POPOVER_H - 12)
   const clampLeft = (left: number) => Math.min(Math.max(12, left), vw - POPOVER_W - 12)
@@ -68,15 +89,32 @@ function placePopover(box: Box | null, modalOpen: boolean): CSSProperties {
   if (box.left - GAP - POPOVER_W >= 0) return { left: box.left - GAP - POPOVER_W, top: clampTop(centerY) }
   if (box.top + box.height + GAP + POPOVER_H <= vh) return { left: clampLeft(centerX), top: box.top + box.height + GAP }
   if (box.top - GAP - POPOVER_H >= 0) return { left: clampLeft(centerX), top: box.top - GAP - POPOVER_H }
-  return { left: '50%', top: 76, transform: 'translateX(-50%)' }
+  return { right: 16, top: 68 }
 }
 
 export function TourOverlay({ step, index, ctx, onGoTo, onStop, onFill }: TourOverlayProps) {
-  const [box, setBox] = useState<Box | null>(null)
+  const [boxes, setBoxes] = useState<Box[]>([])
   const [modalOpen, setModalOpen] = useState(false)
-  const done = step.isDone ? step.isDone(ctx) : false
+  const [eventDone, setEventDone] = useState(false)
+  const [shift, setShift] = useState({ x: 0, y: 0 })
+  const done = (step.isDone ? step.isDone(ctx) : false) || eventDone
   const total = TOUR_STEPS.length
   const isLast = index === total - 1
+  const targets = targetsOf(step)
+
+  useEffect(() => {
+    document.body.classList.add('tour-active')
+    return () => document.body.classList.remove('tour-active')
+  }, [])
+
+  useEffect(() => {
+    setShift({ x: 0, y: 0 })
+    setEventDone(false)
+    if (!step.doneEvent) return
+    const handler = () => setEventDone(true)
+    window.addEventListener(step.doneEvent, handler)
+    return () => window.removeEventListener(step.doneEvent as string, handler)
+  }, [step])
 
   useEffect(() => {
     const timer = setTimeout(() => ensureOpen(step), 60)
@@ -85,9 +123,12 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onFill }: TourOv
 
   useEffect(() => {
     function measure() {
-      const el = step.target ? document.querySelector(step.target) : null
-      const next = el ? toBox(el.getBoundingClientRect()) : null
-      setBox((current) => (sameBox(current, next) ? current : next))
+      const next = targetsOf(step)
+        .map((selector) => document.querySelector(selector))
+        .filter((el): el is Element => Boolean(el))
+        .map((el) => toBox(el.getBoundingClientRect()))
+        .filter((box) => box.width > 0 && box.height > 0)
+      setBoxes((current) => (sameBoxes(current, next) ? current : next))
       setModalOpen(Boolean(document.querySelector('[role="dialog"][aria-modal="true"]')))
     }
     measure()
@@ -106,8 +147,8 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onFill }: TourOv
   }, [done, index, onGoTo])
 
   useEffect(() => {
-    if (!step.advanceOnClick || !step.target) return
-    const selector = step.target
+    if (!step.advanceOnClick || targets.length === 0) return
+    const selector = targets[0]
     function onClick(event: MouseEvent) {
       const target = event.target as Element | null
       if (target?.closest(selector)) setTimeout(() => onGoTo(index + 1), 200)
@@ -116,23 +157,56 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onFill }: TourOv
     return () => document.removeEventListener('click', onClick, true)
   }, [step, index, onGoTo])
 
-  const large = box ? box.width * box.height > window.innerWidth * window.innerHeight * 0.35 : false
-  const centered = !step.target
-  const waiting = Boolean(step.target) && !box
-  const manual = !step.isDone && !step.advanceOnClick
+  function startDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    if ((event.target as HTMLElement).closest('button')) return
+    event.preventDefault()
+    const startX = event.clientX
+    const startY = event.clientY
+    const start = shift
+    function onMove(move: PointerEvent) {
+      setShift({ x: start.x + move.clientX - startX, y: start.y + move.clientY - startY })
+    }
+    function onUp() {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+  }
+
+  const centered = targets.length === 0
+  const waiting = !centered && boxes.length === 0
+  const manual = !step.isDone && !step.advanceOnClick && !step.doneEvent
+  const popStyle = { ...placePopover(centered ? [] : boxes, modalOpen), translate: `${shift.x}px ${shift.y}px` } as CSSProperties
 
   return createPortal(
     <div className="tour-layer" aria-live="polite">
       {centered && <div className="tour-dim" />}
-      {box && !modalOpen && (
-        <div
-          className={large ? 'tour-spot ring' : 'tour-spot'}
-          style={{ top: box.top - 6, left: box.left - 6, width: box.width + 12, height: box.height + 12 }}
-        />
+      {!centered && boxes.length > 0 && !modalOpen && (
+        <>
+          <svg className="tour-mask" aria-hidden="true">
+            <defs>
+              <mask id={MASK_ID}>
+                <rect width="100%" height="100%" fill="white" />
+                {boxes.map((box, i) => (
+                  <rect key={i} x={box.left - PAD} y={box.top - PAD} width={box.width + PAD * 2} height={box.height + PAD * 2} rx="12" fill="black" />
+                ))}
+              </mask>
+            </defs>
+            <rect width="100%" height="100%" className="tour-mask-fill" mask={`url(#${MASK_ID})`} />
+          </svg>
+          {boxes.map((box, i) => (
+            <div
+              key={i}
+              className="tour-spot"
+              style={{ top: box.top - PAD, left: box.left - PAD, width: box.width + PAD * 2, height: box.height + PAD * 2 }}
+            />
+          ))}
+        </>
       )}
 
-      <div className="tour-pop" style={placePopover(centered ? null : box, modalOpen)} role="dialog" aria-label="Guided tour">
-        <div className="tour-top">
+      <div className="tour-pop" style={popStyle} role="dialog" aria-label="Guided tour">
+        <div className="tour-top" onPointerDown={startDrag} title="Drag to move">
           <span className="tour-count">
             Step {index + 1} of {total}
           </span>
@@ -141,7 +215,7 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onFill }: TourOv
           </button>
         </div>
         <h4>{step.title}</h4>
-        <p>{step.body}</p>
+        <p>{renderRich(step.body)}</p>
         {waiting && <p className="tour-note">Waiting for this part of the screen to appear…</p>}
 
         {(step.action === 'download-sample' || step.action === 'fill-params') && (
