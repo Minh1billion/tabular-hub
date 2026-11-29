@@ -34,6 +34,7 @@ function ResourceItem({ resourceKey, active, deleting, onSelect, onExport, onDel
     <div
       role="button"
       tabIndex={0}
+      data-tour={`resource-${resourceKey}`}
       className={cn('pal-item rs-item', active && 'on', drag && 'dragging')}
       onPointerDown={onPointerDown}
       onClick={onSelect}
@@ -56,6 +57,7 @@ function ResourceItem({ resourceKey, active, deleting, onSelect, onExport, onDel
           size="sm"
           flat
           tip="Export"
+          data-tour="resource-export"
           onClick={(event) => {
             event.stopPropagation()
             onExport()
@@ -160,7 +162,7 @@ export function ResourceSidebarList({ workspaceId, activeKey, onSelect, onDelete
         )}
 
         {!isLoading && (
-          <button type="button" className="rs-add" onClick={() => setIsImporting(true)}>
+          <button type="button" className="rs-add" data-tour="rs-import" onClick={() => setIsImporting(true)}>
             <PlusIcon />
             Import dataset
           </button>

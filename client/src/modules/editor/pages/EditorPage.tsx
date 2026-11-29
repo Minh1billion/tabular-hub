@@ -20,6 +20,10 @@ import { useCreateRun, useValidateSpec } from '@/modules/runs/hooks'
 import { ValidateResponse } from '@/modules/runs/types'
 import { RunPanel } from '@/modules/runs/components/RunPanel'
 import { RunHistoryPanel } from '@/modules/runs/components/RunHistoryPanel'
+import { useResources } from '@/modules/resources/hooks'
+import { TourOverlay } from '@/modules/onboarding/TourOverlay'
+import { useTour } from '@/modules/onboarding/useTour'
+import { PIPELINE_PARAMS, PIPELINE_TYPES, TOUR_STEPS, TourContext } from '@/modules/onboarding/steps'
 import { TopbarPortal } from '@/app/layouts/TopbarSlot'
 import { GraphSpec } from '../types'
 import { Canvas, CanvasActions } from '../components/Canvas'
@@ -140,6 +144,26 @@ export function EditorPage() {
     if (selectedNodeId) localStorage.setItem(`canvas.selectedNodeId:${workspaceId}`, selectedNodeId)
     else localStorage.removeItem(`canvas.selectedNodeId:${workspaceId}`)
   }, [workspaceId, selectedNodeId])
+
+  const { data: resourceList, isSuccess: resourcesLoaded } = useResources(workspaceId)
+  const resourceKeys = resourceList?.keys ?? []
+  const tour = useTour()
+  const tourAutoStartedRef = useRef(false)
+
+  useEffect(() => {
+    if (tourAutoStartedRef.current || !tour.isNew || !spec || !resourcesLoaded) return
+    tourAutoStartedRef.current = true
+    if (spec.nodes.length === 0 && resourceKeys.length === 0) tour.start()
+  }, [tour.isNew, spec, resourcesLoaded])
+
+  function fillTourParams() {
+    const current = latestSpecRef.current ?? spec
+    if (!current) return
+    for (const type of PIPELINE_TYPES) {
+      const node = current.nodes.find((n) => n.type === type)
+      if (node) actionsRef.current?.updateParams(node.id, PIPELINE_PARAMS[type])
+    }
+  }
 
   function openTab(next: string) {
     setTabId(next)
@@ -406,6 +430,9 @@ export function EditorPage() {
             Share
           </Button>
         )}
+        <Button type="button" variant="ghost" size="sm" onClick={tour.start}>
+          Tour
+        </Button>
         <IconButton size="sm" className="help-btn" tip="Keyboard shortcuts" tipSide="bottom" onClick={() => setShowShortcuts(true)}>
           <HelpIcon className="w-4 h-4" />
         </IconButton>
@@ -414,7 +441,7 @@ export function EditorPage() {
           <i />
           {notice ?? (saving ? 'Saving…' : 'Saved')}
         </span>
-        <Button type="button" size="sm" onClick={handleRun} loading={createRun.isPending}>
+        <Button type="button" size="sm" data-tour="run-btn" onClick={handleRun} loading={createRun.isPending}>
           <svg className="w-3 h-3" viewBox="0 0 24 24" fill="currentColor">
             <path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5Z" />
           </svg>
@@ -458,6 +485,17 @@ export function EditorPage() {
       {showShare && workspace?.role === 'owner' && <ShareDialog workspace={workspace} onClose={() => setShowShare(false)} />}
 
       <BottomPanel tabs={tabs} open={panelOpen} onOpenChange={setPanelOpen} activeTabId={tabId} onActiveTabChange={setTabId} />
+
+      {tour.active && TOUR_STEPS[tour.stepIndex] && (
+        <TourOverlay
+          step={TOUR_STEPS[tour.stepIndex]}
+          index={tour.stepIndex}
+          ctx={{ resourceKeys, spec, validation, hasRun: activeRun !== null } satisfies TourContext}
+          onGoTo={tour.goTo}
+          onStop={tour.stop}
+          onFill={fillTourParams}
+        />
+      )}
     </div>
   )
 }
