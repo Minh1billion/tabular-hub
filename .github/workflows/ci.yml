@@ -106,7 +106,7 @@ jobs:
   deploy:
     name: Deploy to Render
     needs: [client, server, docker]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency:
       group: render-production
