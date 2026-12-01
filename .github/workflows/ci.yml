@@ -1,4 +1,4 @@
-name: CI
+name: CI/CD
 
 on:
   push:
@@ -97,3 +97,72 @@ jobs:
           tags: tabular-hub-client:ci
           cache-from: type=gha,scope=client
           cache-to: type=gha,mode=max,scope=client
+
+  # ---------------------------------------------------------------------------
+  # CD: only runs after every CI job above has passed, and only for pushes to
+  # the branch Render deploys from. Each Render service is deployed at the exact
+  # commit that CI just verified (the `ref` parameter on the deploy hook).
+  # ---------------------------------------------------------------------------
+  deploy:
+    name: Deploy to Render
+    needs: [client, server, docker]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: render-production
+      cancel-in-progress: false
+    environment:
+      name: production
+      url: https://tabular-hub-1.onrender.com
+    env:
+      SERVER_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_SERVER }}
+      CLIENT_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_CLIENT }}
+      API_HEALTH_URL: https://tabular-hub.onrender.com/health
+
+    steps:
+      - name: Check deploy hook secrets
+        run: |
+          missing=0
+          [ -n "$SERVER_HOOK" ] || { echo "::error::Secret RENDER_DEPLOY_HOOK_SERVER is not set"; missing=1; }
+          [ -n "$CLIENT_HOOK" ] || { echo "::error::Secret RENDER_DEPLOY_HOOK_CLIENT is not set"; missing=1; }
+          exit $missing
+
+      - name: Trigger backend deploy (tabular-hub)
+        run: |
+          curl -fsS -X POST "${SERVER_HOOK}&ref=${GITHUB_SHA}" -o response.json
+          echo "Render accepted backend deploy for commit ${GITHUB_SHA::7}"
+          cat response.json
+
+      - name: Trigger frontend deploy (tabular-hub-1)
+        run: |
+          curl -fsS -X POST "${CLIENT_HOOK}&ref=${GITHUB_SHA}" -o response.json
+          echo "Render accepted frontend deploy for commit ${GITHUB_SHA::7}"
+          cat response.json
+
+      - name: Smoke test backend health endpoint
+        run: |
+          # Render free instances cold-start slowly; allow up to ~10 minutes.
+          for i in $(seq 1 40); do
+            if curl -fsS --max-time 20 "$API_HEALTH_URL" > /dev/null; then
+              echo "Backend is responding at $API_HEALTH_URL"
+              exit 0
+            fi
+            echo "Attempt $i: backend not ready yet, retrying in 15s..."
+            sleep 15
+          done
+          echo "::error::Backend did not respond at $API_HEALTH_URL"
+          exit 1
+
+      - name: Deployment summary
+        if: always()
+        run: |
+          {
+            echo "## Deployment"
+            echo ""
+            echo "| Item | Value |"
+            echo "| --- | --- |"
+            echo "| Commit | \`${GITHUB_SHA::7}\` |"
+            echo "| Branch | \`${GITHUB_REF_NAME}\` |"
+            echo "| Backend | https://tabular-hub.onrender.com |"
+            echo "| Frontend | https://tabular-hub-1.onrender.com |"
+          } >> "$GITHUB_STEP_SUMMARY"
