@@ -62,9 +62,9 @@ export function WorkspaceSwitcher() {
                   }}
                 >
                   <span className="truncate">{w.name}</span>
-                  {w.role === 'member' && (
+                  {w.role !== 'owner' && (
                     <span className="ws-tag" title={w.owner ? `Shared by ${w.owner.display_name || w.owner.email}` : 'Shared with you'}>
-                      Shared
+                      {w.role === 'viewer' ? 'View only' : 'Shared'}
                     </span>
                   )}
                 </button>
