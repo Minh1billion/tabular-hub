@@ -155,7 +155,7 @@ export function EditorPage() {
   }
 
   async function handleRun() {
-    if (!spec) return
+    if (!spec || workspace?.role === 'viewer') return
     try {
       const result = await validate(spec)
       if (!result.valid) {
@@ -395,7 +395,7 @@ export function EditorPage() {
     {
       id: 'history',
       label: 'History',
-      content: panelOpen && tabId === 'history' ? <RunHistoryPanel key={workspaceId} workspaceId={workspaceId} /> : null,
+      content: panelOpen && tabId === 'history' ? <RunHistoryPanel key={workspaceId} workspaceId={workspaceId} readOnly={readOnly} /> : null,
     },
   ]
 
