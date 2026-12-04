@@ -14,3 +14,39 @@
 .sh-who { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .sh-who b { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .sh-who small { overflow: hidden; font-size: 12px; color: var(--slate); text-overflow: ellipsis; white-space: nowrap; }
+
+.ws-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.ws-search { position: relative; flex: 1 1 240px; max-width: 360px; }
+.ws-search .input { padding-left: 34px; padding-right: 32px; font-size: 13.5px; }
+.ws-search-ico { position: absolute; left: 11px; top: 50%; width: 15px; height: 15px; color: var(--muted); transform: translateY(-50%); pointer-events: none; }
+.ws-search-clear { position: absolute; right: 6px; top: 50%; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; color: var(--muted); background: none; border: 0; border-radius: 6px; transform: translateY(-50%); cursor: pointer; }
+.ws-search-clear:hover { color: var(--ink); background: var(--surface-2); }
+.ws-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+.ws-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 18px; }
+.ws-card { position: relative; display: flex; flex-direction: column; gap: 14px; padding: 18px; background: var(--white); border: var(--edge-thin); border-radius: var(--r-l); cursor: pointer; transition: transform 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out), border-color 0.2s; }
+.ws-card:hover { transform: translate(-1px, -1px); border-color: var(--ink); box-shadow: var(--shadow-1); }
+.ws-card:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; border-color: var(--ink); }
+.ws-card-top { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.ws-card-avatar { border-radius: var(--r-s); background: var(--brand); border-color: transparent; font-size: 14px; }
+.ws-card-title { flex: 1; min-width: 0; }
+.ws-card-title h3 { margin: 0 0 3px; font-size: 15.5px; font-weight: 700; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-card-sub { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; color: var(--slate); }
+
+.ws-card-stats { display: flex; align-items: center; gap: 16px; padding: 10px 12px; font-family: var(--font-mono); font-size: 12px; color: var(--slate); background: var(--surface); border-radius: var(--r-s); }
+.ws-card-stats span { display: inline-flex; align-items: center; gap: 6px; }
+.ws-card-stats svg { color: var(--muted); }
+
+.ws-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 12px; border-top: var(--edge-soft); }
+.ws-card-status { display: flex; align-items: center; min-width: 0; }
+.ws-card-muted { font-size: 12px; color: var(--muted); }
+.ws-card-meta { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.ws-card-go { width: 14px; height: 14px; color: var(--muted); transition: transform 0.18s var(--ease-out), color 0.18s; }
+.ws-card:hover .ws-card-go { transform: translateX(3px); color: var(--ink); }
+
+.ws-empty { max-width: 420px; margin: 44px auto 0; padding: 32px 30px; text-align: center; border: var(--edge); box-shadow: var(--shadow-2); }
+.ws-empty .cat-tile { width: 46px; height: 46px; margin: 0 auto 14px; border: var(--edge-thin); border-radius: 12px; }
+.ws-empty h2 { margin: 0 0 8px; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+.ws-empty p { margin: 0 0 20px; font-size: 13.5px; color: var(--slate); line-height: 1.6; }
+
+.ws-skel .skeleton { border: var(--edge-thin); border-radius: var(--r-l); }

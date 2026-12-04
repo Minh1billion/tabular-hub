@@ -32,7 +32,7 @@ export function BillingPage() {
             actions={
               <Link to="/app" className="btn btn-outline btn-sm">
                 <ArrowLeftIcon className="w-3.5 h-3.5" />
-                Back to editor
+                Back to workspaces
               </Link>
             }
           />
@@ -70,7 +70,7 @@ export function BillingPage() {
             <>
               <Link to="/app" className="btn btn-outline btn-sm">
                 <ArrowLeftIcon className="w-3.5 h-3.5" />
-                Back to editor
+                Back to workspaces
               </Link>
               {subscription.tier !== 'free' && (
                 <Button variant="outline" size="sm" onClick={() => portal.mutate()} loading={portal.isPending}>
