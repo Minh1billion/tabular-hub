@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { Button } from './Button'
 
 interface ConfirmDialogProps {
@@ -37,7 +38,7 @@ export function ConfirmDialog({
 
   const danger = confirmVariant === 'danger'
 
-  return (
+  return createPortal(
     <div className="overlay" role="dialog" aria-modal="true" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
       <div className="modal" style={{ width: 'min(430px, 100%)' }}>
         <div className="dialog-body">
@@ -67,6 +68,7 @@ export function ConfirmDialog({
           </Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

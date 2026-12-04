@@ -15,7 +15,8 @@ interface AppHeaderProps {
 
 export function AppHeader({ slotRef }: AppHeaderProps) {
   const { pathname } = useLocation()
-  const inEditor = pathname.startsWith('/app')
+  const inWorkspaceEditor = pathname.startsWith('/app/')
+  const inWorkspaces = pathname === '/app'
 
   return (
     <header className="topbar">
@@ -27,7 +28,19 @@ export function AppHeader({ slotRef }: AppHeaderProps) {
       </Link>
 
       <span className="crumb-sep">/</span>
-      {inEditor ? <WorkspaceSwitcher /> : <h1 className="topbar-title">Plan &amp; billing</h1>}
+      {inWorkspaceEditor ? (
+        <>
+          <Link to="/app" className="topbar-crumb">
+            Workspaces
+          </Link>
+          <span className="crumb-sep">/</span>
+          <WorkspaceSwitcher />
+        </>
+      ) : inWorkspaces ? (
+        <h1 className="topbar-title">Workspaces</h1>
+      ) : (
+        <h1 className="topbar-title">Plan &amp; billing</h1>
+      )}
 
       <div className="topbar-spacer" />
 
