@@ -1,12 +1,40 @@
 import { useCallback, useRef, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { deleteResource, exportDownloadUrl, exportResource, importResource, listResources, previewResource } from './api'
 import { ExportResourcePayload, ImportResourcePayload } from './types'
 import { workspacesQueryKey } from '@/modules/workspace/hooks'
+import { getRun } from '@/modules/runs/api'
+import { TERMINAL_RUN_EVENTS } from '@/modules/runs/types'
 
 export const resourcesQueryKey = (workspaceId: string) => ['workspaces', workspaceId, 'resources'] as const
 export const resourcePreviewQueryKey = (workspaceId: string, key: string, limit: number, offset: number) =>
   ['workspaces', workspaceId, 'resources', key, limit, offset] as const
+
+const IMPORT_WATCH_INTERVAL_MS = 1500
+const IMPORT_WATCH_TIMEOUT_MS = 5 * 60_000
+
+// Lives outside any component: the list must refresh even if the import dialog is closed while the run is still processing.
+function refreshResourcesWhenRunEnds(queryClient: QueryClient, workspaceId: string, runId: string) {
+  const startedAt = Date.now()
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: resourcesQueryKey(workspaceId) })
+    queryClient.invalidateQueries({ queryKey: workspacesQueryKey })
+  }
+  const tick = async () => {
+    try {
+      const run = await getRun(workspaceId, runId)
+      if ((TERMINAL_RUN_EVENTS as readonly string[]).includes(run.status)) {
+        refresh()
+        return
+      }
+    } catch {
+      // transient error: keep polling until timeout
+    }
+    if (Date.now() - startedAt < IMPORT_WATCH_TIMEOUT_MS) setTimeout(tick, IMPORT_WATCH_INTERVAL_MS)
+    else refresh()
+  }
+  setTimeout(tick, IMPORT_WATCH_INTERVAL_MS)
+}
 
 export function useResources(workspaceId: string) {
   return useQuery({
@@ -25,6 +53,7 @@ export function useResourcePreview(workspaceId: string, key: string, limit: numb
 }
 
 export function useImportResource(workspaceId: string) {
+  const queryClient = useQueryClient()
   const [progress, setProgress] = useState(0)
   const abortControllerRef = useRef<AbortController | null>(null)
 
@@ -36,6 +65,7 @@ export function useImportResource(workspaceId: string) {
       setProgress(0)
       return importResource(workspaceId, payload, setProgress, controller.signal)
     },
+    onSuccess: (run) => refreshResourcesWhenRunEnds(queryClient, workspaceId, run.id),
   })
 
   const abort = useCallback(() => {

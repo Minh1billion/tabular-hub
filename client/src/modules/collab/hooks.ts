@@ -14,6 +14,7 @@ interface UseCollabOptions {
   onSpecUpdated: (version: number, spec: unknown, actorId: string) => void
   onHello: (specVersion: number) => void
   onAccessLost: () => void
+  onResourcesChanged?: (key: string) => void
   onLockDenied: (target: LockTarget) => void
 }
 
@@ -97,6 +98,9 @@ export function useCollab(options: UseCollabOptions) {
           break
         case 'spec.updated':
           optionsRef.current.onSpecUpdated(message.version, message.spec, message.actor_id)
+          break
+        case 'resource.changed':
+          optionsRef.current.onResourcesChanged?.(message.key)
           break
         case 'kicked':
           optionsRef.current.onAccessLost()

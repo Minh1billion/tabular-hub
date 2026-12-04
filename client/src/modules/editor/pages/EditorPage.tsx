@@ -7,7 +7,7 @@ import { Badge } from '@/shared/components/ui/Badge'
 import { Button } from '@/shared/components/ui/Button'
 import { CheckIcon, HelpIcon, ShareIcon } from '@/shared/components/ui/icons'
 import { cn } from '@/shared/lib/cn'
-import { useUpdateWorkspace, useWorkspace, workspaceQueryKey } from '@/modules/workspace/hooks'
+import { useUpdateWorkspace, useWorkspace, workspaceQueryKey, workspacesQueryKey } from '@/modules/workspace/hooks'
 import { getWorkspace } from '@/modules/workspace/api'
 import { useCollab } from '@/modules/collab/hooks'
 import { PresenceBar } from '@/modules/collab/components/PresenceBar'
@@ -20,6 +20,11 @@ import { useCreateRun, useValidateSpec } from '@/modules/runs/hooks'
 import { ValidateResponse } from '@/modules/runs/types'
 import { RunPanel } from '@/modules/runs/components/RunPanel'
 import { RunHistoryPanel } from '@/modules/runs/components/RunHistoryPanel'
+import { resourcesQueryKey, useImportResource, useResources } from '@/modules/resources/hooks'
+import { TourOverlay } from '@/modules/onboarding/TourOverlay'
+import { useTour } from '@/modules/onboarding/useTour'
+import { DATASET_KEY, PIPELINE_PARAMS, PIPELINE_TYPES, SAMPLE_CSV, TOUR_STEPS, TourContext, TourStep, missingConnections, targetsOf } from '@/modules/onboarding/steps'
+import { NODE_DROP_EVENT, NODE_TILE, NODE_WIDTH, PaletteDrop } from '@/modules/editor/nodes/lib/usePaletteDrag'
 import { TopbarPortal } from '@/app/layouts/TopbarSlot'
 import { GraphSpec } from '../types'
 import { Canvas, CanvasActions } from '../components/Canvas'
@@ -141,6 +146,106 @@ export function EditorPage() {
     else localStorage.removeItem(`canvas.selectedNodeId:${workspaceId}`)
   }, [workspaceId, selectedNodeId])
 
+  const { data: resourceList, isSuccess: resourcesLoaded } = useResources(workspaceId)
+  const resourceKeys = resourceList?.keys ?? []
+  const tour = useTour()
+  const tourAutoStartedRef = useRef(false)
+  const currentTourStep = tour.active ? TOUR_STEPS[tour.stepIndex] : undefined
+
+  useEffect(() => {
+    if (tourAutoStartedRef.current || !tour.isNew || !spec || !resourcesLoaded) return
+    tourAutoStartedRef.current = true
+    if (spec.nodes.length === 0 && resourceKeys.length === 0) tour.start()
+  }, [tour.isNew, spec, resourcesLoaded])
+
+  const importSample = useImportResource(workspaceId)
+
+  useEffect(() => {
+    if (!importSample.data) return
+    const refresh = () => queryClient.invalidateQueries({ queryKey: resourcesQueryKey(workspaceId) })
+    const timer = setInterval(refresh, 1500)
+    const stop = setTimeout(() => clearInterval(timer), 45000)
+    return () => {
+      clearInterval(timer)
+      clearTimeout(stop)
+    }
+  }, [importSample.data, workspaceId])
+
+  function fillTourParams() {
+    const current = latestSpecRef.current ?? spec
+    if (!current) return
+    for (const type of PIPELINE_TYPES) {
+      const node = current.nodes.find((n) => n.type === type)
+      if (node) actionsRef.current?.updateParams(node.id, PIPELINE_PARAMS[type])
+    }
+  }
+
+  function importTourSample() {
+    if (importSample.isPending || resourceKeys.includes(DATASET_KEY)) return
+    const file = new File([SAMPLE_CSV], 'sample_products.csv', { type: 'text/csv' })
+    importSample.mutate({ key: DATASET_KEY, format: 'csv', overwrite: false, file })
+  }
+
+  function dropTourNodes(items: { nodeType: string; label?: string; params?: Record<string, unknown> }[], afterFetch: boolean) {
+    const canvas = document.querySelector('.ed-canvas')?.getBoundingClientRect()
+    if (!canvas || items.length === 0) return
+    const current = latestSpecRef.current ?? spec
+    const fetchNode = current?.nodes.find((n) => n.type === 'fetch_internal' && n.params?.key === DATASET_KEY)
+    const anchor = afterFetch && fetchNode ? document.querySelector(`.react-flow__node[data-id="${fetchNode.id}"]`)?.getBoundingClientRect() : undefined
+    const startX = anchor ? anchor.left + NODE_WIDTH / 2 : canvas.left + Math.min(160, canvas.width * 0.15)
+    const baseY = anchor ? anchor.top + NODE_TILE / 2 : canvas.top + canvas.height * 0.4
+    const room = canvas.right - 60 - startX
+    const spacing = Math.min(170, Math.max(100, room / items.length))
+    const firstCol = anchor ? 1 : 0
+    let col = firstCol
+    let row = 0
+    for (const item of items) {
+      let x = startX + col * spacing
+      if (x > canvas.right - 60) {
+        row += 1
+        col = firstCol
+        x = startX + col * spacing
+      }
+      window.dispatchEvent(new CustomEvent<PaletteDrop>(NODE_DROP_EVENT, { detail: { ...item, x, y: baseY + row * 120, width: NODE_WIDTH } }))
+      col += 1
+    }
+  }
+
+  function assistTour(step: TourStep) {
+    const current = latestSpecRef.current ?? spec
+    switch (step.assist) {
+      case 'click': {
+        const selector = targetsOf(step)[0]
+        if (selector) document.querySelector<HTMLElement>(selector)?.click()
+        return
+      }
+      case 'import':
+        importTourSample()
+        return
+      case 'drop-fetch':
+        if (current?.nodes.some((n) => n.type === 'fetch_internal' && n.params?.key === DATASET_KEY)) return
+        dropTourNodes([{ nodeType: 'fetch_internal', label: DATASET_KEY, params: { key: DATASET_KEY } }], false)
+        return
+      case 'drop-nodes':
+        if (!current) return
+        dropTourNodes(
+          PIPELINE_TYPES.filter((type) => !current.nodes.some((n) => n.type === type)).map((type) => ({ nodeType: type })),
+          true,
+        )
+        return
+      case 'connect':
+        if (!current) return
+        for (const [from, to] of missingConnections(current)) actionsRef.current?.connectNodes(from, to)
+        return
+      case 'fill':
+        fillTourParams()
+        return
+      case 'run':
+        handleRun()
+        return
+    }
+  }
+
   function openTab(next: string) {
     setTabId(next)
     setPanelOpen(true)
@@ -225,6 +330,10 @@ export function EditorPage() {
       }
     },
     onAccessLost: () => queryClient.invalidateQueries({ queryKey: workspaceQueryKey(workspaceId) }),
+    onResourcesChanged: () => {
+      queryClient.invalidateQueries({ queryKey: resourcesQueryKey(workspaceId) })
+      queryClient.invalidateQueries({ queryKey: workspacesQueryKey })
+    },
     onLockDenied: handleLockDenied,
   })
 
@@ -410,6 +519,9 @@ export function EditorPage() {
             Share
           </Button>
         )}
+        <Button type="button" variant="ghost" size="sm" onClick={tour.start}>
+          Tour
+        </Button>
         <IconButton size="sm" className="help-btn" tip="Keyboard shortcuts" tipSide="bottom" onClick={() => setShowShortcuts(true)}>
           <HelpIcon className="w-4 h-4" />
         </IconButton>
@@ -420,7 +532,7 @@ export function EditorPage() {
               <i />
               {notice ?? (saving ? 'Saving…' : 'Saved')}
             </span>
-            <Button type="button" size="sm" onClick={handleRun} loading={createRun.isPending}>
+            <Button type="button" size="sm" data-tour="run-btn" onClick={handleRun} loading={createRun.isPending}>
               <svg className="w-3 h-3" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5Z" />
               </svg>
@@ -446,7 +558,7 @@ export function EditorPage() {
           actionsRef={actionsRef}
           readOnly={readOnly}
         />
-        {selectedNode && (
+        {selectedNode && !currentTourStep?.hideInspector && (
           <FloatingInspector onClose={() => actionsRef.current?.deselect()}>
             <NodeInspector
               key={selectedNode.id}
@@ -468,6 +580,17 @@ export function EditorPage() {
       {showShare && workspace?.role === 'owner' && <ShareDialog workspace={workspace} onClose={() => setShowShare(false)} />}
 
       <BottomPanel tabs={tabs} open={panelOpen} onOpenChange={setPanelOpen} activeTabId={tabId} onActiveTabChange={setTabId} />
+
+      {tour.active && TOUR_STEPS[tour.stepIndex] && (
+        <TourOverlay
+          step={TOUR_STEPS[tour.stepIndex]}
+          index={tour.stepIndex}
+          ctx={{ resourceKeys, spec, validation, hasRun: activeRun !== null } satisfies TourContext}
+          onGoTo={tour.goTo}
+          onStop={tour.stop}
+          onAssist={assistTour}
+        />
+      )}
     </div>
   )
 }

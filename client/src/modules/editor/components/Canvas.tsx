@@ -37,6 +37,7 @@ export interface CanvasActions {
   updateParams: (id: string, params: Record<string, unknown>) => void
   rename: (id: string, name: string) => void
   deselect: () => void
+  connectNodes: (source: string, target: string) => void
   deselectElements: (targets: LockTarget[]) => void
   applyRemote: (merged: GraphSpec, previousBase: GraphSpec, remote: GraphSpec) => void
 }
@@ -384,6 +385,11 @@ export function Canvas({
       setNodes((current) => current.map((node) => (node.id === id ? { ...node, data: { ...node.data, params } } : node)))
     },
     rename: renameNode,
+    connectNodes: (source, target) => {
+      if (readOnlyRef.current || source === target) return
+      pushHistory()
+      setEdges((current) => addEdge({ source, target, sourceHandle: null, targetHandle: null }, current))
+    },
     deselect: () => {
       setNodes((current) => current.map((node) => (node.selected ? { ...node, selected: false } : node)))
       setEdges((current) => current.map((edge) => (edge.selected ? { ...edge, selected: false } : edge)))

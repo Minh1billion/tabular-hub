@@ -18,6 +18,12 @@ def build_workspace_url(workspace_id: uuid.UUID) -> str:
 def _single_line(value: str) -> str:
     return " ".join(value.split())
 
+def _smtp_password() -> str:
+    password = (settings.SMTP_PASSWORD or "").strip().strip("\"'")
+    if (settings.SMTP_HOST or "").strip().lower().endswith("gmail.com"):
+        password = "".join(password.split())
+    return password
+
 def _deliver(message: EmailMessage) -> None:
     timeout = settings.SMTP_TIMEOUT_SECONDS
     if settings.SMTP_USE_SSL:
@@ -28,7 +34,7 @@ def _deliver(message: EmailMessage) -> None:
         if settings.SMTP_USE_STARTTLS and not settings.SMTP_USE_SSL:
             client.starttls(context=ssl.create_default_context())
         if settings.SMTP_USERNAME:
-            client.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD or "")
+            client.login(settings.SMTP_USERNAME, _smtp_password())
         client.send_message(message)
 
 def send_workspace_invitation(

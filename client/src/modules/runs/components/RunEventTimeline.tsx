@@ -3,6 +3,7 @@ import { RunStreamEvent } from '../types'
 
 interface RunEventTimelineProps {
   events: RunStreamEvent[]
+  finished?: boolean
 }
 
 interface NodeProgressState {
@@ -61,13 +62,14 @@ function NodeProgressBar({ nodeId, progress }: { nodeId: string; progress: NodeP
   )
 }
 
-export function RunEventTimeline({ events }: RunEventTimelineProps) {
+export function RunEventTimeline({ events, finished = false }: RunEventTimelineProps) {
   const failedEvent = events.find((event) => event.event === 'failed')
   const completedEvent = events.find((event) => event.event === 'completed')
   const leaves = (completedEvent?.data?.leaves as Array<{ node_id: string; columns: string[]; history: string[] }>) ?? []
 
   const nodeProgress = computeNodeProgress(events)
-  const activeNodes = Object.entries(nodeProgress).filter(([, progress]) => progress.status === 'running')
+  // Once the run reached a terminal state nothing can still be in progress.
+  const activeNodes = finished ? [] : Object.entries(nodeProgress).filter(([, progress]) => progress.status === 'running')
   const visibleEvents = events.filter((event) => event.event !== 'node_progress')
 
   return (

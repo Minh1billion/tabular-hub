@@ -9,6 +9,7 @@
 @import '../../modules/billing/billing.css';
 @import '../../modules/workspace/workspace.css';
 @import '../../modules/runs/runs.css';
+@import '../../modules/onboarding/onboarding.css';
 @import '../../app/pages/home.css';
 
 @tailwind base;
