@@ -18,6 +18,7 @@ Tabular Hub is a web application for building and running data processing workfl
 - [End-to-end journey](#end-to-end-journey)
 - [Signing in](#signing-in)
 - [Workspaces](#workspaces)
+- [Sharing and collaboration](#sharing-and-collaboration)
 - [Bringing in data](#bringing-in-data)
 - [Designing a workflow](#designing-a-workflow)
 - [Validating and running a workflow](#validating-and-running-a-workflow)
@@ -25,6 +26,7 @@ Tabular Hub is a web application for building and running data processing workfl
 - [Getting results out](#getting-results-out)
 - [How background work is handled](#how-background-work-is-handled)
 - [Plans and usage limits](#plans-and-usage-limits)
+- [Architecture](#architecture)
 
 ## Why Tabular Hub
 
@@ -74,6 +76,20 @@ After signing in, a user creates a Workspace for each project they want to keep 
 
 Everything a user does afterward - bringing in data, building a workflow, running it - happens inside a chosen Workspace, and stays scoped to it.
 
+## Sharing and collaboration
+
+A workspace does not have to be a solo project. Its owner can invite other people by email. An invitation stays pending until the invited person signs in, and it expires after a configurable number of days if it is never accepted. Members can be removed and pending invitations revoked at any time.
+
+There are two roles:
+
+| Action | Owner | Member |
+| --- | --- | --- |
+| Open the workspace, edit the workflow, manage datasets and custom steps | Yes | Yes |
+| Validate, run and cancel workflows; view run history | Yes | Yes |
+| Invite or remove members, revoke invitations, delete the workspace | Yes | - |
+
+When several people have the same workspace open, everyone sees who else is present. While someone is editing a step or a connection, it is locked for the others, and saving a workflow that is older than the latest saved version is rejected so nobody silently overwrites someone else's work - the user is asked to reload instead.
+
 ## Bringing in data
 
 Inside a Workspace, users bring in tabular data from their own device to use as input for a workflow. Once added, a dataset:
@@ -109,7 +125,10 @@ While a run is in progress, its progress can be followed in real time - a user c
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Queued
+    [*] --> PendingUpload: import started
+    [*] --> Queued: workflow run or export
+    PendingUpload --> Queued: upload confirmed
+    PendingUpload --> Failed: upload never confirmed
     Queued --> Running: worker picks it up
     Queued --> Cancelled: cancelled before it started
     Running --> Completed: finishes successfully
@@ -120,6 +139,8 @@ stateDiagram-v2
     Failed --> [*]
     Cancelled --> [*]
 ```
+
+Importing a dataset starts in a "pending upload" state, because the run only begins once the file has actually arrived; an upload that is never confirmed is marked as failed. A run that exceeds its time limit, or is abandoned after too many attempts, is also marked as failed.
 
 Every run - whether it finishes, fails, or is cancelled - is kept in the workspace's run history along with a timeline of what happened during it. This makes it possible to look back at any past run, see exactly what it did, and compare it with others.
 
@@ -179,10 +200,29 @@ This separation keeps the app responsive to new requests at all times, while the
 
 Tabular Hub offers a free tier as well as paid plans for people who need more room to work with. Plans differ in how many Workspaces a user can keep at once, how large a single dataset can be, and how much data can be stored across a workspace in total.
 
-| Plan | Workspaces | Max size per dataset | Total storage per workspace |
+| Plan | Workspaces | Max size per dataset | Total storage (all your workspaces) |
 | --- | --- | --- | --- |
-| **Free** | 1 | 50 MB | 500 MB |
+| **Free** | 3 | 50 MB | 500 MB |
 | **Pro** | 10 | 500 MB | 20 GB |
 | **Team** | 50 | 2 GB | 200 GB |
 
-A user's current usage against their plan's limits is visible from within the app, and upgrading or managing a subscription can be done at any time from the billing section.
+Limits follow the plan of the workspace owner, and a subscription that is no longer active falls back to the Free limits. A user's current usage against their plan's limits is visible from within the app, and upgrading or managing a subscription can be done at any time from the billing section.
+
+## Architecture
+
+Tabular Hub is made of a React/TypeScript client, a FastAPI server and a separate worker process that shares the server's code base (`python -m app.worker.main`). They rely on PostgreSQL for application data, Redis for the run queue (Redis Streams), cancellation flags, live run events, presence and edit locks, an S3-compatible store (MinIO in development) for files in transit, and the [Tabular Manner](https://github.com/Minh1billion/tabular-manner) engine for storing datasets and executing workflows. `docker-compose.yml` starts all of them.
+
+Where each concept from [Core concepts](#core-concepts) actually lives:
+
+| Concept | Stored in |
+| --- | --- |
+| User, sign-in accounts, subscription | PostgreSQL (`users`, `oauth_accounts`, `subscriptions`) |
+| Plan | Static configuration (`PLAN_LIMITS` in `server/app/billing/plans.py`) |
+| Workspace, members, invitations | PostgreSQL (`workspaces`, `workspace_members`, `workspace_invitations`) |
+| Workflow, nodes, connections | JSON column `workspaces.spec`, versioned by `spec_version` |
+| Resource (dataset) | Tabular Manner engine, one bucket per workspace; only its size is kept in `resource_usage` |
+| Custom node | Tabular Manner engine node library, per workspace |
+| Run, run events | PostgreSQL (`runs`, `run_events`); `runs.kind` is `pipeline`, `import` or `export` |
+| Queue, cancel flags, live events | Redis |
+| Presence and edit locks | Redis (short-lived keys) |
+| Uploads and exports in transit | Staging storage (S3-compatible, or local disk in development) |

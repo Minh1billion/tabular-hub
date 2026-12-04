@@ -53,7 +53,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install uv
           uv venv .venv
-          uv pip install --python .venv/bin/python . pytest
+          uv pip install --python .venv/bin/python . pytest fakeredis pytest-cov
 
       - name: Syntax check & FastAPI app import
         run: |
@@ -64,7 +64,7 @@ jobs:
       - name: Run pytest (when tests are present)
         run: |
           if find tests -name "test_*.py" | grep -q .; then
-            .venv/bin/pytest
+            .venv/bin/pytest -v
           else
             echo "No test_*.py files found in server/tests, skipping pytest."
           fi
