@@ -1,6 +1,7 @@
 import { GraphSpec } from '@/modules/editor/types'
 
-export type WorkspaceRole = 'owner' | 'member'
+export type WorkspaceRole = 'owner' | 'member' | 'viewer'
+export type AssignableWorkspaceRole = 'member' | 'viewer'
 
 export interface Workspace {
   id: string
@@ -56,9 +57,17 @@ export type InvitationStatus = 'pending' | 'expired' | 'accepted'
 export interface WorkspaceInvitation {
   id: string
   email: string
+  role: AssignableWorkspaceRole
   status: InvitationStatus
   expires_at: string
   created_at: string
+}
+
+export interface UserSearchItem {
+  id: string
+  email: string
+  display_name: string | null
+  avatar_url: string | null
 }
 
 export interface WorkspaceMembers {

@@ -1,6 +1,16 @@
-.sh-modal { width: min(520px, 100%); }
+.sh-modal { width: min(560px, 100%); overflow: visible; }
 .sh-invite { display: flex; align-items: center; gap: 8px; }
-.sh-invite .input { flex: 1; min-width: 0; }
+.sh-input-wrap { position: relative; flex: 1; min-width: 0; }
+.sh-invite .input { width: 100%; min-width: 0; }
+.sh-role-select { flex: none; width: auto; min-width: 112px; padding: 8px 30px 8px 10px; font-size: 13px; font-weight: 600; }
+.sh-role-inline { padding: 4px 26px 4px 8px; min-width: 100px; font-size: 12px; background-position: right 7px center; }
+.sh-suggest { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; right: 0; margin: 0; padding: 4px; list-style: none; max-height: 220px; overflow-y: auto; background: var(--white); border: var(--edge); border-radius: var(--r-m); box-shadow: var(--shadow-pop); }
+.sh-suggest-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; text-align: left; font: inherit; color: var(--ink); background: none; border: 0; border-radius: var(--r-s); cursor: pointer; }
+.sh-suggest-item:hover, .sh-suggest-item.active { background: var(--brand-tint); }
+.sh-confirm { margin: 0 0 12px; padding: 12px 14px; background: var(--surface); border: var(--edge-thin); border-radius: var(--r-m); }
+.sh-confirm-head { margin-bottom: 8px; font-family: var(--font-mono); font-size: 10.5px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+.sh-confirm-user { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.sh-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .sh-note { margin: 0 0 12px; padding: 10px 12px; font-size: 13px; line-height: 1.5; background: var(--brand-tint); border: 1px solid var(--brand-tint-2); border-radius: var(--r-s); }
 .sh-note p { margin: 0; }
 .sh-note p + p { margin-top: 4px; }
@@ -8,7 +18,7 @@
 .sh-link { padding: 0; font: inherit; font-weight: 600; color: inherit; text-decoration: underline; background: none; border: 0; cursor: pointer; }
 .sh-section { margin-top: 6px; }
 .sh-section h3 { margin: 0 0 8px; font-family: var(--font-mono); font-size: 10.5px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.sh-list { display: flex; flex-direction: column; gap: 2px; margin: 0 0 8px; padding: 0; list-style: none; max-height: 260px; overflow-y: auto; }
+.sh-list { display: flex; flex-direction: column; gap: 2px; margin: 0 0 8px; padding: 0; list-style: none; max-height: 260px; overflow-y: auto; overflow-x: hidden; }
 .sh-row { display: flex; align-items: center; gap: 10px; padding: 7px 4px; border-bottom: var(--edge-soft); }
 .sh-row:last-child { border-bottom: 0; }
 .sh-who { display: flex; flex-direction: column; flex: 1; min-width: 0; }

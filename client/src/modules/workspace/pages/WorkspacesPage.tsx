@@ -58,14 +58,14 @@ export function WorkspacesPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [menu, setMenu] = useState<MenuState | null>(null)
 
-  const hasShared = useMemo(() => (workspaces ?? []).some((w) => w.role === 'member'), [workspaces])
+  const hasShared = useMemo(() => (workspaces ?? []).some((w) => w.role !== 'owner'), [workspaces])
 
   const filtered = useMemo(() => {
     const list = workspaces ?? []
     const needle = query.trim().toLowerCase()
     const scoped = list.filter((w) => {
       if (scope === 'owned' && w.role !== 'owner') return false
-      if (scope === 'shared' && w.role !== 'member') return false
+      if (scope === 'shared' && w.role === 'owner') return false
       if (!needle) return true
       const ownerText = w.owner ? `${w.owner.display_name ?? ''} ${w.owner.email}`.toLowerCase() : ''
       return w.name.toLowerCase().includes(needle) || ownerText.includes(needle)
@@ -259,9 +259,11 @@ export function WorkspacesPage() {
                         <Avatar name={workspace.name} size={36} className="ws-card-avatar" />
                         <div className="ws-card-title">
                           <h3 title={workspace.name}>{workspace.name}</h3>
-                          {workspace.role === 'member' ? (
+                          {workspace.role !== 'owner' ? (
                             <div className="ws-card-sub">
-                              <Badge tone="team">Shared</Badge>
+                              <Badge tone={workspace.role === 'viewer' ? 'personal' : 'team'}>
+                                {workspace.role === 'viewer' ? 'View only' : 'Shared'}
+                              </Badge>
                               {ownerLabel && <span className="truncate">by {ownerLabel}</span>}
                             </div>
                           ) : (

@@ -24,17 +24,18 @@ function groupByCategory(descriptors: NodeDescriptor[]) {
 interface NodeItemProps {
   descriptor: NodeDescriptor
   category: NodeCategory
+  readOnly?: boolean
   onDelete?: () => void
 }
 
-function NodeItem({ descriptor, category, onDelete }: NodeItemProps) {
+function NodeItem({ descriptor, category, readOnly = false, onDelete }: NodeItemProps) {
   const { rect, show, hide } = useHoverRect()
   const required = Object.keys(descriptor.required).filter((key) => key !== 'bucket')
   const { drag, ghost, onPointerDown } = usePaletteDrag({ nodeType: descriptor.type, label: descriptor.type, category, onStart: hide })
 
   return (
     <div
-      onPointerDown={onPointerDown}
+      onPointerDown={readOnly ? undefined : onPointerDown}
       onPointerEnter={(event) => !drag && show(event.currentTarget)}
       onPointerLeave={hide}
       className={cn('pal-item', drag && 'dragging')}
@@ -91,9 +92,10 @@ function Group({ category, count, open, onToggle, action, children }: GroupProps
 interface NodePaletteProps {
   workspaceId: string
   nodeLibrary?: NodeLibrary
+  readOnly?: boolean
 }
 
-export function NodePalette({ workspaceId, nodeLibrary }: NodePaletteProps) {
+export function NodePalette({ workspaceId, nodeLibrary, readOnly = false }: NodePaletteProps) {
   const [isRegistering, setIsRegistering] = useState(false)
   const [search, setSearch] = useState('')
   const [closed, setClosed] = useState<Set<string>>(new Set())
@@ -164,7 +166,7 @@ export function NodePalette({ workspaceId, nodeLibrary }: NodePaletteProps) {
         {grouped.map(([label, list]) => (
           <Group key={label} category={label} count={list.length} open={isOpen(label)} onToggle={() => toggle(label)}>
             {list.map((descriptor) => (
-              <NodeItem key={descriptor.type} descriptor={descriptor} category={label} />
+              <NodeItem key={descriptor.type} descriptor={descriptor} category={label} readOnly={readOnly} />
             ))}
           </Group>
         ))}
@@ -176,13 +178,21 @@ export function NodePalette({ workspaceId, nodeLibrary }: NodePaletteProps) {
             open={isOpen('Custom')}
             onToggle={() => toggle('Custom')}
             action={
-              <IconButton size="sm" tip="New custom node" tipSide="left" onClick={() => setIsRegistering(true)}>
-                <PlusIcon className="w-3.5 h-3.5" />
-              </IconButton>
+              !readOnly ? (
+                <IconButton size="sm" tip="New custom node" tipSide="left" onClick={() => setIsRegistering(true)}>
+                  <PlusIcon className="w-3.5 h-3.5" />
+                </IconButton>
+              ) : undefined
             }
           >
             {custom.map((descriptor) => (
-              <NodeItem key={descriptor.type} descriptor={descriptor} category="Custom" onDelete={() => setDeletingNodeName(descriptor.type)} />
+              <NodeItem
+                key={descriptor.type}
+                descriptor={descriptor}
+                category="Custom"
+                readOnly={readOnly}
+                onDelete={readOnly ? undefined : () => setDeletingNodeName(descriptor.type)}
+              />
             ))}
             {custom.length === 0 && <p className="hint m-0">No custom nodes yet.</p>}
           </Group>

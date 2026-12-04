@@ -23,6 +23,7 @@ from app.mail import service as mail_service
 from app.resources.models import ResourceUsage
 from app.run.models import Run
 from app.workspace.models import (
+    ASSIGNABLE_ROLES,
     INVITATION_ACCEPTED,
     INVITATION_EXPIRED,
     INVITATION_PENDING,
@@ -37,6 +38,7 @@ from app.workspace.schemas import (
     InvitationRead,
     InviteResult,
     MemberRead,
+    UserSearchItem,
     WorkspaceLastRun,
     WorkspaceListItem,
     WorkspaceMembersRead,
@@ -89,6 +91,12 @@ def list_workspaces(db: Session, *, user_id: uuid.UUID) -> list[WorkspaceListIte
 
     workspace_ids = [workspace.id for workspace in workspaces]
 
+    member_roles = dict(
+        db.query(WorkspaceMember.workspace_id, WorkspaceMember.role)
+        .filter(WorkspaceMember.user_id == user_id, WorkspaceMember.workspace_id.in_(workspace_ids))
+        .all()
+    )
+
     dataset_counts = dict(
         db.query(ResourceUsage.workspace_id, func.count(ResourceUsage.id))
         .filter(ResourceUsage.workspace_id.in_(workspace_ids))
@@ -117,7 +125,7 @@ def list_workspaces(db: Session, *, user_id: uuid.UUID) -> list[WorkspaceListIte
     return [
         WorkspaceListItem.model_validate(workspace).model_copy(
             update={
-                "role": ROLE_OWNER if workspace.owner_id == user_id else ROLE_MEMBER,
+                "role": ROLE_OWNER if workspace.owner_id == user_id else member_roles.get(workspace.id, ROLE_MEMBER),
                 "dataset_count": dataset_counts.get(workspace.id, 0),
                 "last_run": WorkspaceLastRun.model_validate(last_runs[workspace.id]) if workspace.id in last_runs else None,
             }
@@ -240,10 +248,33 @@ def _invitation_read(invitation: WorkspaceInvitation, now: datetime) -> Invitati
     return InvitationRead(
         id=invitation.id,
         email=invitation.email,
+        role=invitation.role or ROLE_MEMBER,
         status=INVITATION_EXPIRED if expired else invitation.status,
         expires_at=invitation.expires_at,
         created_at=invitation.created_at,
     )
+
+def search_users(db: Session, *, workspace: Workspace, query: str, limit: int = 6) -> list[UserSearchItem]:
+    term = query.strip().lower()
+    if len(term) < 2:
+        return []
+    pattern = f"%{term}%"
+    existing_member_ids = select(WorkspaceMember.user_id).where(WorkspaceMember.workspace_id == workspace.id)
+    users = (
+        db.query(User)
+        .filter(
+            User.id != workspace.owner_id,
+            ~User.id.in_(existing_member_ids),
+            or_(
+                func.lower(User.email).like(pattern),
+                func.lower(func.coalesce(User.display_name, "")).like(pattern),
+            ),
+        )
+        .order_by(func.lower(User.email))
+        .limit(limit)
+        .all()
+    )
+    return [UserSearchItem.model_validate(user) for user in users]
 
 def list_members(db: Session, *, workspace: Workspace) -> WorkspaceMembersRead:
     members = (
@@ -269,7 +300,11 @@ def list_members(db: Session, *, workspace: Workspace) -> WorkspaceMembersRead:
         invitations=[_invitation_read(invitation, now) for invitation in invitations],
     )
 
-def invite_member(db: Session, *, workspace: Workspace, inviter: User, email: str) -> InviteResult:
+def invite_member(
+    db: Session, *, workspace: Workspace, inviter: User, email: str, role: str = ROLE_MEMBER
+) -> InviteResult:
+    if role not in ASSIGNABLE_ROLES:
+        raise AppError("Invalid workspace role")
     normalized = normalize_email(email)
     if normalized == inviter.email.strip().lower():
         raise AppError("You already own this workspace")
@@ -292,7 +327,7 @@ def invite_member(db: Session, *, workspace: Workspace, inviter: User, email: st
         member = WorkspaceMember(
             workspace_id=workspace.id,
             user_id=existing_user.id,
-            role=ROLE_MEMBER,
+            role=role,
             invited_by=inviter.id,
         )
         db.add(member)
@@ -324,6 +359,7 @@ def invite_member(db: Session, *, workspace: Workspace, inviter: User, email: st
         .first()
     )
     if invitation:
+        invitation.role = role
         invitation.status = INVITATION_PENDING
         invitation.invited_by = inviter.id
         invitation.expires_at = expires_at
@@ -332,6 +368,7 @@ def invite_member(db: Session, *, workspace: Workspace, inviter: User, email: st
         invitation = WorkspaceInvitation(
             workspace_id=workspace.id,
             email=normalized,
+            role=role,
             status=INVITATION_PENDING,
             invited_by=inviter.id,
             expires_at=expires_at,
@@ -348,6 +385,22 @@ def invite_member(db: Session, *, workspace: Workspace, inviter: User, email: st
         has_account=False,
     )
     return InviteResult(invitation=_invitation_read(invitation, now), email_sent=email_sent, invite_url=invite_url)
+
+def update_member_role(db: Session, *, workspace: Workspace, user_id: uuid.UUID, role: str) -> MemberRead:
+    if role not in ASSIGNABLE_ROLES:
+        raise AppError("Invalid workspace role")
+    member = (
+        db.query(WorkspaceMember)
+        .options(joinedload(WorkspaceMember.user))
+        .filter(WorkspaceMember.workspace_id == workspace.id, WorkspaceMember.user_id == user_id)
+        .first()
+    )
+    if member is None:
+        raise NotFoundError("Member not found")
+    member.role = role
+    db.commit()
+    db.refresh(member)
+    return _member_read(member.user, member.role, member.created_at)
 
 def remove_member(db: Session, *, workspace: Workspace, user_id: uuid.UUID) -> None:
     deleted = (
@@ -408,7 +461,7 @@ def accept_pending_invitations(db: Session, *, user: User, email: str) -> list[u
                     WorkspaceMember(
                         workspace_id=workspace.id,
                         user_id=user.id,
-                        role=ROLE_MEMBER,
+                        role=invitation.role or ROLE_MEMBER,
                         invited_by=invitation.invited_by,
                     )
                 )
