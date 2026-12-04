@@ -147,6 +147,7 @@ interface CanvasProps {
   onSelectionTargetsChange: (targets: LockTarget[]) => void
   locks: LockMap
   actionsRef: MutableRefObject<CanvasActions | null>
+  readOnly?: boolean
 }
 
 export function Canvas({
@@ -161,9 +162,12 @@ export function Canvas({
   onSelectionTargetsChange,
   locks,
   actionsRef,
+  readOnly = false,
 }: CanvasProps) {
   const locksRef = useRef(locks)
   locksRef.current = locks
+  const readOnlyRef = useRef(readOnly)
+  readOnlyRef.current = readOnly
 
   const descriptors = useMemo(() => {
     const map = new Map<string, NodeDescriptor>()
@@ -181,6 +185,7 @@ export function Canvas({
 
   const setNodesRef = useRef<React.Dispatch<React.SetStateAction<Node[]>>>(() => {})
   function renameNode(id: string, name: string) {
+    if (readOnlyRef.current) return
     pushHistory()
     setNodesRef.current((current) =>
       current.map((node) => (node.id === id ? { ...node, data: { ...node.data, label: name } } : node)),
@@ -233,6 +238,7 @@ export function Canvas({
   }
 
   function undo() {
+    if (readOnlyRef.current) return false
     const previous = pastRef.current[pastRef.current.length - 1]
     if (!previous) return false
     pastRef.current = pastRef.current.slice(0, -1)
@@ -243,6 +249,7 @@ export function Canvas({
   }
 
   function redo() {
+    if (readOnlyRef.current) return false
     const next = futureRef.current[futureRef.current.length - 1]
     if (!next) return false
     futureRef.current = futureRef.current.slice(0, -1)
@@ -265,6 +272,7 @@ export function Canvas({
   }
 
   function pasteClipboard() {
+    if (readOnlyRef.current) return false
     const clip = clipboardRef.current
     if (!clip) return false
     pasteCountRef.current += 1
@@ -307,6 +315,7 @@ export function Canvas({
   }
 
   function deleteSelection() {
+    if (readOnlyRef.current) return false
     const removedIds = new Set(nodes.filter((node) => node.selected).map((node) => node.id))
     const removedEdgeIds = new Set(edges.filter((edge) => edge.selected).map((edge) => edge.id))
     const hasEdges = removedEdgeIds.size > 0
@@ -320,6 +329,7 @@ export function Canvas({
   }
 
   function renameSelected(event: KeyboardEvent) {
+    if (readOnlyRef.current) return false
     if (event.key === 'Enter' && (event.target as HTMLElement).closest('button, a, [role="button"]')) return false
     const picked = nodes.filter((node) => node.selected && !locksRef.current[lockKey('node', node.id)])
     if (picked.length !== 1) return false
@@ -350,13 +360,17 @@ export function Canvas({
   }
 
   useHotkeys([
-    ...bind('undo', undo),
-    ...bind('redo', redo),
+    ...(readOnly
+      ? []
+      : [
+          ...bind('undo', undo),
+          ...bind('redo', redo),
+          ...bind('paste', pasteClipboard),
+          ...bind('duplicate', duplicateSelection),
+          ...bind('remove', deleteSelection),
+          ...bind('rename', renameSelected),
+        ]),
     ...bind('copy', () => !window.getSelection()?.toString() && copySelection()),
-    ...bind('paste', pasteClipboard),
-    ...bind('duplicate', duplicateSelection),
-    ...bind('remove', deleteSelection),
-    ...bind('rename', renameSelected),
     ...bind('fit', fitAll),
     ...bind('zoomSelected', zoomSelected),
     ...bind('deselect', clearSelection),
@@ -364,6 +378,7 @@ export function Canvas({
 
   actionsRef.current = {
     updateParams: (id, params) => {
+      if (readOnlyRef.current) return
       if (locksRef.current[lockKey('node', id)]) return
       pushHistory(`params:${id}`)
       setNodes((current) => current.map((node) => (node.id === id ? { ...node, data: { ...node.data, params } } : node)))
@@ -430,6 +445,21 @@ export function Canvas({
 
   useEffect(() => {
     setNodes((current) =>
+      current.map((node) => (Boolean(node.data.readOnly) === readOnly ? node : { ...node, data: { ...node.data, readOnly } })),
+    )
+  }, [readOnly, nodes.length, setNodes])
+
+  const guardedNodesChange: typeof onNodesChange = useCallback(
+    (changes) => onNodesChange(readOnlyRef.current ? changes.filter((c) => c.type === 'select' || c.type === 'dimensions') : changes),
+    [onNodesChange],
+  )
+  const guardedEdgesChange: typeof onEdgesChange = useCallback(
+    (changes) => onEdgesChange(readOnlyRef.current ? changes.filter((c) => c.type === 'select') : changes),
+    [onEdgesChange],
+  )
+
+  useEffect(() => {
+    setNodes((current) =>
       current.map((node) => {
         const type = (node.data as PipelineNodeData).nodeType
         return { ...node, data: { ...node.data, descriptor: descriptors.get(type), category: categories.get(type) ?? 'Transform' } }
@@ -468,6 +498,7 @@ export function Canvas({
 
   const onConnect = useCallback(
     (connection: Connection) => {
+      if (readOnlyRef.current) return
       if (connection.source === connection.target) return
 
       const targetNode = nodes.find((node) => node.id === connection.target)
@@ -491,6 +522,7 @@ export function Canvas({
 
   useEffect(() => {
     function onPaletteDrop(event: Event) {
+      if (readOnlyRef.current) return
       const { nodeType, label, params, x, y, width } = (event as CustomEvent<PaletteDrop>).detail
       if (!nodeType || !reactFlowInstance.current) return
 
@@ -535,6 +567,7 @@ export function Canvas({
 
   const deleteNode = useCallback(
     (id: string) => {
+      if (readOnlyRef.current) return
       const current = locksRef.current
       if (current[lockKey('node', id)]) return
       if (edges.some((edge) => (edge.source === id || edge.target === id) && current[lockKey('edge', edge.id)])) return
@@ -548,6 +581,7 @@ export function Canvas({
 
   const deleteEdge = useCallback(
     (id: string) => {
+      if (readOnlyRef.current) return
       if (locksRef.current[lockKey('edge', id)]) return
       pushHistory()
       setEdges((current) => current.filter((edge) => edge.id !== id))
@@ -564,6 +598,7 @@ export function Canvas({
   const lastPushedSpecRef = useRef<string | null>(null)
 
   useEffect(() => {
+    if (readOnly) return
     if (nodes.some((node) => node.dragging)) return
     const nextSpec = toGraphSpec(spec.name, nodes, edges)
     const serialized = JSON.stringify(nextSpec)
@@ -571,7 +606,7 @@ export function Canvas({
     lastPushedSpecRef.current = serialized
     onSpecChange(nextSpec)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nodes, edges])
+  }, [nodes, edges, readOnly])
 
   const closeMenu = () => setContextMenu(null)
 
@@ -584,9 +619,11 @@ export function Canvas({
       <ReactFlow
         nodes={nodes}
         edges={edges}
-        onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
-        onConnect={onConnect}
+        onNodesChange={guardedNodesChange}
+        onEdgesChange={guardedEdgesChange}
+        onConnect={readOnly ? undefined : onConnect}
+        nodesDraggable={!readOnly}
+        nodesConnectable={!readOnly}
         onInit={(instance) => {
           reactFlowInstance.current = instance
         }}
@@ -597,13 +634,13 @@ export function Canvas({
             ...selectedEdges.map((edge) => ({ kind: 'edge' as const, id: edge.id })),
           ])
         }}
-        onNodeDragStart={() => pushHistory()}
-        onSelectionDragStart={() => pushHistory()}
+        onNodeDragStart={() => !readOnly && pushHistory()}
+        onSelectionDragStart={() => !readOnly && pushHistory()}
         deleteKeyCode={null}
         onNodeClick={closeMenu}
         onEdgeClick={closeMenu}
-        onNodeContextMenu={onNodeContextMenu}
-        onEdgeContextMenu={onEdgeContextMenu}
+        onNodeContextMenu={readOnly ? undefined : onNodeContextMenu}
+        onEdgeContextMenu={readOnly ? undefined : onEdgeContextMenu}
         onPaneContextMenu={(event) => {
           event.preventDefault()
           closeMenu()

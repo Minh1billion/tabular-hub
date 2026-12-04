@@ -19,9 +19,10 @@ const TABS: { id: ToolTab; label: string; Icon: ComponentType<SVGProps<SVGSVGEle
 interface ToolSidebarProps {
   workspaceId: string
   nodeLibrary?: NodeLibrary
+  readOnly?: boolean
 }
 
-export function ToolSidebar({ workspaceId, nodeLibrary }: ToolSidebarProps) {
+export function ToolSidebar({ workspaceId, nodeLibrary, readOnly = false }: ToolSidebarProps) {
   const [isOpen, setIsOpen] = useState(true)
   const [activeTab, setActiveTab] = useState<ToolTab>(() => (localStorage.getItem('toolSidebar.tab') as ToolTab | null) ?? 'nodes')
   const [activeResourceKey, setActiveResourceKey] = useState<string | null>(() =>
@@ -76,11 +77,12 @@ export function ToolSidebar({ workspaceId, nodeLibrary }: ToolSidebarProps) {
               <h3>{current.label}</h3>
             </header>
             <div className="tool-panel-body">
-              {activeTab === 'nodes' && <NodePalette workspaceId={workspaceId} nodeLibrary={nodeLibrary} />}
+              {activeTab === 'nodes' && <NodePalette workspaceId={workspaceId} nodeLibrary={nodeLibrary} readOnly={readOnly} />}
               {activeTab === 'resources' && (
                 <ResourceSidebarList
                   workspaceId={workspaceId}
                   activeKey={activeResourceKey}
+                  readOnly={readOnly}
                   onSelect={setActiveResourceKey}
                   onDeleted={(key) => {
                     if (key === activeResourceKey) setActiveResourceKey(null)

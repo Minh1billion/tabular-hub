@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Avatar } from '@/shared/components/ui/Avatar'
 import { ConfirmDialog } from '@/shared/components/ui/ConfirmDialog'
-import { ChevronIcon, PencilIcon, PlusIcon, TrashIcon } from '@/shared/components/ui/icons'
+import { ChevronIcon, GridIcon, PencilIcon, PlusIcon, TrashIcon } from '@/shared/components/ui/icons'
 import { useClickOutside } from '@/shared/hooks/useClickOutside'
 import { useDeleteWorkspace, useWorkspaces } from '@/modules/workspace/hooks'
 import { sortWorkspaces, touchWorkspace } from '@/modules/workspace/lib/activity'
@@ -30,8 +30,7 @@ export function WorkspaceSwitcher() {
     deleteWorkspace.mutate(active.id, {
       onSuccess: () => {
         setConfirmDelete(false)
-        const next = recent.find((w) => w.id !== active.id)
-        navigate(next ? `/app/${next.id}` : '/app', { replace: true })
+        navigate('/app', { replace: true })
       },
       onError: (e) => setDeleteError(e instanceof Error ? e.message : 'Something went wrong. Please try again.'),
     })
@@ -63,15 +62,25 @@ export function WorkspaceSwitcher() {
                   }}
                 >
                   <span className="truncate">{w.name}</span>
-                  {w.role === 'member' && (
+                  {w.role !== 'owner' && (
                     <span className="ws-tag" title={w.owner ? `Shared by ${w.owner.display_name || w.owner.email}` : 'Shared with you'}>
-                      Shared
+                      {w.role === 'viewer' ? 'View only' : 'Shared'}
                     </span>
                   )}
                 </button>
               ))}
             </div>
             <div className="ws-actions">
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false)
+                  navigate('/app')
+                }}
+              >
+                <GridIcon />
+                All workspaces
+              </button>
               <button
                 type="button"
                 onClick={() => {

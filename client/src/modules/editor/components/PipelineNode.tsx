@@ -21,13 +21,14 @@ export interface PipelineNodeData {
   lockedBy?: LockHolder | null
   onRename?: (name: string) => void
   renameSignal?: number
+  readOnly?: boolean
   [key: string]: unknown
 }
 
 export function PipelineNode({ id, data, selected, dragging }: NodeProps) {
   const nodeData = data as PipelineNodeData
-  const { label, nodeType, category = 'Transform', params, descriptor, hasError, errorMessages, highlighted, lockedBy, onRename, renameSignal } = nodeData
-  const locked = Boolean(lockedBy)
+  const { label, nodeType, category = 'Transform', params, descriptor, hasError, errorMessages, highlighted, lockedBy, onRename, renameSignal, readOnly } = nodeData
+  const locked = Boolean(lockedBy) || Boolean(readOnly)
   const { rect, show, hide } = useHoverRect()
   const [isEditing, setIsEditing] = useState(false)
   const [draft, setDraft] = useState(label)
@@ -70,7 +71,7 @@ export function PipelineNode({ id, data, selected, dragging }: NodeProps) {
 
   return (
     <div
-      className={cn('nx', selected && 'selected', hasError && 'error', needsSetup && 'setup', highlighted && 'hl', locked && 'locked')}
+      className={cn('nx', selected && 'selected', hasError && 'error', needsSetup && 'setup', highlighted && 'hl', Boolean(lockedBy) && 'locked')}
       style={lockedBy ? ({ '--lock': lockedBy.color } as CSSProperties) : undefined}
       data-cat={category}
       onPointerEnter={(event) => !dragging && show(event.currentTarget)}

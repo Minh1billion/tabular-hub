@@ -22,10 +22,11 @@ export function KindBadge({ kind }: { kind: string }) {
 interface RunDetailProps {
   workspaceId: string
   runId: string
+  readOnly?: boolean
   onBack: () => void
 }
 
-export function RunDetail({ workspaceId, runId, onBack }: RunDetailProps) {
+export function RunDetail({ workspaceId, runId, readOnly = false, onBack }: RunDetailProps) {
   const { data: run, isLoading, isError, error } = useRun(workspaceId, runId)
   const { events } = useRunEvents(workspaceId, runId)
   const cancelRun = useCancelRun(workspaceId)
@@ -79,7 +80,7 @@ export function RunDetail({ workspaceId, runId, onBack }: RunDetailProps) {
 
   if (!run) return null
 
-  const canCancel = CANCELLABLE_STATUSES.includes(run.status)
+  const canCancel = !readOnly && CANCELLABLE_STATUSES.includes(run.status)
   const isCancelling = cancelRun.isPending || run.status === 'cancelling'
 
   return (

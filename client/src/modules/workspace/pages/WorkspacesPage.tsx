@@ -1,0 +1,377 @@
+import { KeyboardEvent, MouseEvent, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Avatar } from '@/shared/components/ui/Avatar'
+import { Badge } from '@/shared/components/ui/Badge'
+import { Button } from '@/shared/components/ui/Button'
+import { ConfirmDialog } from '@/shared/components/ui/ConfirmDialog'
+import { ContextMenu } from '@/shared/components/ui/ContextMenu'
+import { GridPattern } from '@/shared/components/ui/GridPattern'
+import { IconButton } from '@/shared/components/ui/IconButton'
+import { PageHead } from '@/shared/components/ui/PageHead'
+import { Segmented } from '@/shared/components/ui/Segmented'
+import {
+  ArrowRightIcon,
+  CloseIcon,
+  MoreIcon,
+  NodesIcon,
+  PlusIcon,
+  SearchIcon,
+  TableIcon,
+} from '@/shared/components/ui/icons'
+import { RunBadge } from '@/modules/runs/components/RunBadge'
+import { useDeleteWorkspace, useWorkspaces } from '../hooks'
+import {
+  WorkspaceSort,
+  formatAbsolute,
+  formatRelative,
+  lastActivityAt,
+  nodeCount,
+  plural,
+  sortWorkspaces,
+  touchWorkspace,
+} from '../lib/activity'
+import { WorkspaceListItem } from '../types'
+import { ShareDialog } from '../components/ShareDialog'
+import { WorkspaceDialog } from '../components/WorkspaceDialog'
+
+type ScopeFilter = 'all' | 'owned' | 'shared'
+
+interface MenuState {
+  workspace: WorkspaceListItem
+  x: number
+  y: number
+}
+
+export function WorkspacesPage() {
+  const navigate = useNavigate()
+  const { data: workspaces, isLoading, isError, error, refetch } = useWorkspaces()
+  const deleteWorkspace = useDeleteWorkspace()
+
+  const [query, setQuery] = useState('')
+  const [scope, setScope] = useState<ScopeFilter>('all')
+  const [sort, setSort] = useState<WorkspaceSort>('recent')
+
+  const [creating, setCreating] = useState(false)
+  const [renaming, setRenaming] = useState<WorkspaceListItem | null>(null)
+  const [sharing, setSharing] = useState<WorkspaceListItem | null>(null)
+  const [deleting, setDeleting] = useState<WorkspaceListItem | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [menu, setMenu] = useState<MenuState | null>(null)
+
+  const hasShared = useMemo(() => (workspaces ?? []).some((w) => w.role !== 'owner'), [workspaces])
+
+  const filtered = useMemo(() => {
+    const list = workspaces ?? []
+    const needle = query.trim().toLowerCase()
+    const scoped = list.filter((w) => {
+      if (scope === 'owned' && w.role !== 'owner') return false
+      if (scope === 'shared' && w.role === 'owner') return false
+      if (!needle) return true
+      const ownerText = w.owner ? `${w.owner.display_name ?? ''} ${w.owner.email}`.toLowerCase() : ''
+      return w.name.toLowerCase().includes(needle) || ownerText.includes(needle)
+    })
+    return sortWorkspaces(scoped, sort)
+  }, [workspaces, query, scope, sort])
+
+  function openWorkspace(workspaceId: string) {
+    touchWorkspace(workspaceId)
+    navigate(`/app/${workspaceId}`)
+  }
+
+  function handleCardKeyDown(event: KeyboardEvent<HTMLElement>, workspaceId: string) {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      openWorkspace(workspaceId)
+    }
+  }
+
+  function openCardMenu(event: MouseEvent<HTMLButtonElement>, workspace: WorkspaceListItem) {
+    event.stopPropagation()
+    const rect = event.currentTarget.getBoundingClientRect()
+    const menuWidth = 180
+    const x = Math.max(12, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 12))
+    const y = Math.min(rect.bottom + 6, window.innerHeight - 160)
+    setMenu({ workspace, x, y })
+  }
+
+  function handleDeleteConfirm() {
+    if (!deleting) return
+    setDeleteError(null)
+    deleteWorkspace.mutate(deleting.id, {
+      onSuccess: () => setDeleting(null),
+      onError: (e) => setDeleteError(e instanceof Error ? e.message : 'Something went wrong. Please try again.'),
+    })
+  }
+
+  if (isLoading) {
+    return (
+      <div className="pg">
+        <GridPattern cellSize={28} className="pg-grid" />
+        <div className="pg-body ws-skel">
+          <PageHead
+            kicker="Workspaces"
+            title="Your workspaces"
+            subtitle="Choose a workspace to open the pipeline editor, or create a new one."
+          />
+          <div className="ws-grid">
+            {[0, 1, 2, 3, 4, 5].map((index) => (
+              <div key={index} className="skeleton" style={{ height: 168 }} />
+            ))}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (isError) {
+    return (
+      <div className="pg">
+        <GridPattern cellSize={28} className="pg-grid" />
+        <div className="pg-body">
+          <PageHead
+            kicker="Workspaces"
+            title="Your workspaces"
+            subtitle="Choose a workspace to open the pipeline editor, or create a new one."
+          />
+          <div className="ws-empty panel">
+            <h2 className="m-0 mb-2 text-[18px] font-bold">Couldn&apos;t load workspaces</h2>
+            <p className="m-0 mb-4 text-[13.5px] text-slate">{error instanceof Error ? error.message : 'Something went wrong.'}</p>
+            <Button variant="outline" size="sm" onClick={() => refetch()}>
+              Try again
+            </Button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  const allCount = workspaces?.length ?? 0
+
+  return (
+    <div className="pg">
+      <GridPattern cellSize={28} className="pg-grid" />
+
+      <div className="pg-body">
+        <PageHead
+          kicker="Workspaces"
+          title="Your workspaces"
+          subtitle="Choose a workspace to open the pipeline editor, or create a new one."
+          actions={
+            <Button size="sm" onClick={() => setCreating(true)}>
+              <PlusIcon className="w-4 h-4" />
+              Create workspace
+            </Button>
+          }
+        />
+
+        {allCount === 0 ? (
+          <div className="ws-empty panel rise">
+            <span className="cat-tile" data-cat="Transform">
+              <PlusIcon className="w-5 h-5" />
+            </span>
+            <h2>Create your first workspace</h2>
+            <p>A workspace holds one pipeline, its datasets, custom nodes, and run history.</p>
+            <Button onClick={() => setCreating(true)}>
+              <PlusIcon className="w-4 h-4" />
+              Create workspace
+            </Button>
+          </div>
+        ) : (
+          <>
+            <div className="ws-toolbar">
+              <div className="ws-search">
+                <SearchIcon className="ws-search-ico" />
+                <input
+                  type="text"
+                  className="input"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search workspaces…"
+                  aria-label="Search workspaces"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    className="ws-search-clear"
+                    onClick={() => setQuery('')}
+                    aria-label="Clear search"
+                  >
+                    <CloseIcon className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <div className="ws-controls">
+                {hasShared && (
+                  <Segmented
+                    value={scope}
+                    onChange={setScope}
+                    options={[
+                      { value: 'all', label: 'All' },
+                      { value: 'owned', label: 'Owned' },
+                      { value: 'shared', label: 'Shared' },
+                    ]}
+                  />
+                )}
+                <Segmented
+                  value={sort}
+                  onChange={setSort}
+                  options={[
+                    { value: 'recent', label: 'Recent' },
+                    { value: 'name', label: 'Name' },
+                  ]}
+                />
+              </div>
+            </div>
+
+            {filtered.length === 0 ? (
+              <div className="empty-state rise">
+                <h3>No matching workspaces</h3>
+                <p className="m-0 mb-4 text-[13.5px]">Try adjusting your search or filter.</p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setQuery('')
+                    setScope('all')
+                  }}
+                >
+                  Clear filters
+                </Button>
+              </div>
+            ) : (
+              <div className="ws-grid stagger">
+                {filtered.map((workspace) => {
+                  const activity = lastActivityAt(workspace)
+                  const nodes = nodeCount(workspace)
+                  const ownerLabel = workspace.owner ? workspace.owner.display_name || workspace.owner.email : null
+
+                  return (
+                    <article
+                      key={workspace.id}
+                      className="ws-card"
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => openWorkspace(workspace.id)}
+                      onKeyDown={(e) => handleCardKeyDown(e, workspace.id)}
+                    >
+                      <div className="ws-card-top">
+                        <Avatar name={workspace.name} size={36} className="ws-card-avatar" />
+                        <div className="ws-card-title">
+                          <h3 title={workspace.name}>{workspace.name}</h3>
+                          {workspace.role !== 'owner' ? (
+                            <div className="ws-card-sub">
+                              <Badge tone={workspace.role === 'viewer' ? 'personal' : 'team'}>
+                                {workspace.role === 'viewer' ? 'View only' : 'Shared'}
+                              </Badge>
+                              {ownerLabel && <span className="truncate">by {ownerLabel}</span>}
+                            </div>
+                          ) : (
+                            <span className="ws-card-sub">Owner</span>
+                          )}
+                        </div>
+                        <IconButton
+                          size="sm"
+                          flat
+                          aria-label={`Actions for ${workspace.name}`}
+                          onClick={(e) => openCardMenu(e, workspace)}
+                        >
+                          <MoreIcon className="w-4 h-4" />
+                        </IconButton>
+                      </div>
+
+                      <div className="ws-card-stats">
+                        <span>
+                          <NodesIcon className="w-3.5 h-3.5" />
+                          {plural(nodes, 'node')}
+                        </span>
+                        <span>
+                          <TableIcon className="w-3.5 h-3.5" />
+                          {plural(workspace.dataset_count, 'dataset')}
+                        </span>
+                      </div>
+
+                      <div className="ws-card-foot">
+                        <div className="ws-card-status">
+                          {workspace.last_run ? (
+                            <RunBadge status={workspace.last_run.status} />
+                          ) : (
+                            <span className="ws-card-muted">No runs yet</span>
+                          )}
+                        </div>
+                        <div className="ws-card-meta">
+                          <time dateTime={new Date(activity).toISOString()} title={formatAbsolute(activity)}>
+                            {formatRelative(activity)}
+                          </time>
+                          <ArrowRightIcon className="ws-card-go" />
+                        </div>
+                      </div>
+                    </article>
+                  )
+                })}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          items={[
+            { label: 'Open in editor', onClick: () => openWorkspace(menu.workspace.id) },
+            ...(menu.workspace.role === 'owner'
+              ? [
+                  { label: 'Rename', onClick: () => setRenaming(menu.workspace) },
+                  { label: 'Share', onClick: () => setSharing(menu.workspace) },
+                  {
+                    label: 'Delete',
+                    destructive: true,
+                    onClick: () => {
+                      setDeleteError(null)
+                      setDeleting(menu.workspace)
+                    },
+                  },
+                ]
+              : []),
+          ]}
+        />
+      )}
+
+      {creating && (
+        <WorkspaceDialog
+          mode="create"
+          onClose={() => setCreating(false)}
+          onDone={(id) => openWorkspace(id)}
+        />
+      )}
+
+      {renaming && (
+        <WorkspaceDialog
+          mode="rename"
+          workspace={renaming}
+          onClose={() => setRenaming(null)}
+        />
+      )}
+
+      {sharing && <ShareDialog workspace={sharing} onClose={() => setSharing(null)} />}
+
+      {deleting && (
+        <ConfirmDialog
+          title={`Delete "${deleting.name}"?`}
+          description={`This will permanently delete "${deleting.name}" along with its pipelines, datasets, and run history. This action cannot be undone.`}
+          confirmLabel="Delete workspace"
+          isLoading={deleteWorkspace.isPending}
+          error={deleteError}
+          onConfirm={handleDeleteConfirm}
+          onCancel={() => {
+            setDeleting(null)
+            setDeleteError(null)
+          }}
+        />
+      )}
+    </div>
+  )
+}

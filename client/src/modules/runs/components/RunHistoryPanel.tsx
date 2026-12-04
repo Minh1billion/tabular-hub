@@ -17,10 +17,11 @@ const QUICK_STATUS_FILTERS = [
 
 interface RunHistoryPanelProps {
   workspaceId: string
+  readOnly?: boolean
   initialRunId?: string | null
 }
 
-export function RunHistoryPanel({ workspaceId, initialRunId = null }: RunHistoryPanelProps) {
+export function RunHistoryPanel({ workspaceId, readOnly = false, initialRunId = null }: RunHistoryPanelProps) {
   const [runId, setRunId] = useState<string | null>(initialRunId)
   const [offset, setOffset] = useState(0)
   const [statusFilter, setStatusFilter] = useState('')
@@ -133,7 +134,7 @@ export function RunHistoryPanel({ workspaceId, initialRunId = null }: RunHistory
 
       <section className="rh-main thin-scrollbar">
         {runId ? (
-          <RunDetail workspaceId={workspaceId} runId={runId} onBack={() => setRunId(null)} />
+          <RunDetail workspaceId={workspaceId} runId={runId} readOnly={readOnly} onBack={() => setRunId(null)} />
         ) : (
           <div className="rh-placeholder">Select a run to see its progress and events.</div>
         )}

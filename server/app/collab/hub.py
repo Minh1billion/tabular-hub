@@ -16,11 +16,12 @@ logger = logging.getLogger(__name__)
 CLOSE_REMOVED = 4403
 
 class Connection:
-    def __init__(self, websocket: WebSocket, workspace_id: uuid.UUID, user: dict[str, Any]):
+    def __init__(self, websocket: WebSocket, workspace_id: uuid.UUID, user: dict[str, Any], can_edit: bool = True):
         self.id = uuid.uuid4().hex
         self.websocket = websocket
         self.workspace_id = workspace_id
         self.user = user
+        self.can_edit = can_edit
         self.held: set[tuple[str, str]] = set()
         self.closed = False
         self._send_lock = asyncio.Lock()
@@ -162,6 +163,9 @@ class Hub:
         await conn.send({"type": "pong"})
 
     async def acquire(self, conn: Connection, target: LockTarget) -> None:
+        if not conn.can_edit:
+            await conn.send({"type": "lock.denied", "kind": target.kind, "id": target.id, "reason": "readonly"})
+            return
         element = (target.kind, target.id)
         if element not in conn.held and len(conn.held) >= settings.COLLAB_MAX_LOCKS_PER_CONNECTION:
             await conn.send({"type": "lock.denied", "kind": target.kind, "id": target.id, "reason": "limit"})

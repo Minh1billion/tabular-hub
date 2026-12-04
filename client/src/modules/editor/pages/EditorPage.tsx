@@ -180,7 +180,7 @@ export function EditorPage() {
   }
 
   async function handleRun() {
-    if (!spec) return
+    if (!spec || workspace?.role === 'viewer') return
     try {
       const result = await validate(spec)
       if (!result.valid) {
@@ -310,13 +310,15 @@ export function EditorPage() {
     }
   }, [workspace])
 
+  const readOnly = workspace?.role === 'viewer'
   const debouncedSpec = useDebounce(spec, 500)
   const { data: graphSchema, isLoading: schemaLoading } = useGraphSchema(workspaceId, debouncedSpec)
 
   useEffect(() => {
+    if (readOnly) return
     if (!debouncedSpec && saveTick === 0) return
     flushSave()
-  }, [debouncedSpec, saveTick])
+  }, [debouncedSpec, saveTick, readOnly])
 
   useEffect(() => {
     if (!debouncedSpec) return
@@ -328,11 +330,12 @@ export function EditorPage() {
 
   const handleSpecChange = useCallback(
     (next: GraphSpec) => {
+      if (readOnly) return
       latestSpecRef.current = next
       setSpec(next)
       collab.touch()
     },
-    [collab.touch],
+    [collab.touch, readOnly],
   )
 
   const lockHolders = useMemo(() => {
@@ -417,7 +420,7 @@ export function EditorPage() {
     {
       id: 'history',
       label: 'History',
-      content: panelOpen && tabId === 'history' ? <RunHistoryPanel key={workspaceId} workspaceId={workspaceId} /> : null,
+      content: panelOpen && tabId === 'history' ? <RunHistoryPanel key={workspaceId} workspaceId={workspaceId} readOnly={readOnly} /> : null,
     },
   ]
 
@@ -425,6 +428,7 @@ export function EditorPage() {
     <div className="ed">
       <TopbarPortal>
         {workspace?.role === 'member' && <Badge tone="team">Shared</Badge>}
+        {readOnly && <Badge tone="personal">View only</Badge>}
         {workspace?.role === 'owner' && (
           <Button type="button" variant="outline" size="sm" onClick={() => setShowShare(true)}>
             <ShareIcon className="w-3.5 h-3.5" />
@@ -438,20 +442,24 @@ export function EditorPage() {
           <HelpIcon className="w-4 h-4" />
         </IconButton>
         {collab.status !== 'connecting' && <PresenceBar users={collab.users} meId={collab.me?.id} status={collab.status} />}
-        <span className={cn('save-state', saving && 'busy')} title={notice ?? undefined}>
-          <i />
-          {notice ?? (saving ? 'Saving…' : 'Saved')}
-        </span>
-        <Button type="button" size="sm" data-tour="run-btn" onClick={handleRun} loading={createRun.isPending}>
-          <svg className="w-3 h-3" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5Z" />
-          </svg>
-          Run
-        </Button>
+        {!readOnly && (
+          <>
+            <span className={cn('save-state', saving && 'busy')} title={notice ?? undefined}>
+              <i />
+              {notice ?? (saving ? 'Saving…' : 'Saved')}
+            </span>
+            <Button type="button" size="sm" data-tour="run-btn" onClick={handleRun} loading={createRun.isPending}>
+              <svg className="w-3 h-3" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5Z" />
+              </svg>
+              Run
+            </Button>
+          </>
+        )}
       </TopbarPortal>
 
       <div className="ed-main">
-        <ToolSidebar workspaceId={workspaceId} nodeLibrary={nodeLibrary} />
+        <ToolSidebar workspaceId={workspaceId} nodeLibrary={nodeLibrary} readOnly={readOnly} />
         <Canvas
           spec={spec}
           onSpecChange={handleSpecChange}
@@ -461,9 +469,10 @@ export function EditorPage() {
           highlightNodeId={hoverNodeId}
           selectedNodeId={selectedNodeId}
           onSelectedNodeIdChange={setSelectedNodeId}
-          onSelectionTargetsChange={collab.syncSelection}
+          onSelectionTargetsChange={readOnly ? () => {} : collab.syncSelection}
           locks={lockHolders}
           actionsRef={actionsRef}
+          readOnly={readOnly}
         />
         {selectedNode && !currentTourStep?.hideInspector && (
           <FloatingInspector onClose={() => actionsRef.current?.deselect()}>
@@ -475,8 +484,9 @@ export function EditorPage() {
               category={selectedMeta?.category}
               nodeSchema={graphSchema?.nodes[selectedNode.id]}
               schemaLoading={schemaLoading}
-              onChange={(params) => actionsRef.current?.updateParams(selectedNode.id, params)}
-              onRename={(name) => actionsRef.current?.rename(selectedNode.id, name)}
+              readOnly={readOnly}
+              onChange={(params) => !readOnly && actionsRef.current?.updateParams(selectedNode.id, params)}
+              onRename={(name) => !readOnly && actionsRef.current?.rename(selectedNode.id, name)}
             />
           </FloatingInspector>
         )}

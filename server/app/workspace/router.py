@@ -1,7 +1,7 @@
 import logging
 import uuid
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from fastapi.concurrency import run_in_threadpool
 from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
@@ -19,6 +19,9 @@ from app.workspace.models import Workspace
 from app.workspace.schemas import (
     InviteResult,
     MemberInvite,
+    MemberRead,
+    MemberRoleUpdate,
+    UserSearchItem,
     WorkspaceCreate,
     WorkspaceListItem,
     WorkspaceMembersRead,
@@ -62,6 +65,8 @@ async def update(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    if not access.can_edit:
+        raise ForbiddenError("You have view-only access to this workspace")
     if payload.name is not None and not access.is_owner:
         raise ForbiddenError("Only the workspace owner can rename this workspace")
 
@@ -112,6 +117,14 @@ def list_members(
 ):
     return service.list_members(db, workspace=workspace)
 
+@router.get("/{workspace_id}/members/search", response_model=list[UserSearchItem])
+def search_users(
+    q: str = Query("", max_length=254),
+    workspace: Workspace = Depends(get_owner_workspace),
+    db: Session = Depends(get_db),
+):
+    return service.search_users(db, workspace=workspace, query=q)
+
 @router.post("/{workspace_id}/members", response_model=InviteResult, status_code=status.HTTP_201_CREATED)
 def invite_member(
     payload: MemberInvite,
@@ -119,7 +132,16 @@ def invite_member(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return service.invite_member(db, workspace=workspace, inviter=current_user, email=payload.email)
+    return service.invite_member(db, workspace=workspace, inviter=current_user, email=payload.email, role=payload.role)
+
+@router.patch("/{workspace_id}/members/{user_id}", response_model=MemberRead)
+def update_member_role(
+    user_id: uuid.UUID,
+    payload: MemberRoleUpdate,
+    workspace: Workspace = Depends(get_owner_workspace),
+    db: Session = Depends(get_db),
+):
+    return service.update_member_role(db, workspace=workspace, user_id=user_id, role=payload.role)
 
 @router.delete("/{workspace_id}/members/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def remove_member(

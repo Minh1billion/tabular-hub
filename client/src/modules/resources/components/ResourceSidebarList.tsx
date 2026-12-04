@@ -14,6 +14,7 @@ import { ImportResourceDialog } from './ImportResourceDialog'
 interface ResourceSidebarListProps {
   workspaceId: string
   activeKey: string | null
+  readOnly?: boolean
   onSelect: (key: string) => void
   onDeleted: (key: string) => void
 }
@@ -22,12 +23,13 @@ interface ResourceItemProps {
   resourceKey: string
   active: boolean
   deleting: boolean
+  readOnly?: boolean
   onSelect: () => void
   onExport: () => void
   onDelete: () => void
 }
 
-function ResourceItem({ resourceKey, active, deleting, onSelect, onExport, onDelete }: ResourceItemProps) {
+function ResourceItem({ resourceKey, active, deleting, readOnly = false, onSelect, onExport, onDelete }: ResourceItemProps) {
   const { drag, ghost, onPointerDown } = usePaletteDrag({ nodeType: 'fetch_internal', label: resourceKey, category: 'IO', params: { key: resourceKey } })
 
   return (
@@ -36,7 +38,7 @@ function ResourceItem({ resourceKey, active, deleting, onSelect, onExport, onDel
       tabIndex={0}
       data-tour={`resource-${resourceKey}`}
       className={cn('pal-item rs-item', active && 'on', drag && 'dragging')}
-      onPointerDown={onPointerDown}
+      onPointerDown={readOnly ? undefined : onPointerDown}
       onClick={onSelect}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') {
@@ -50,41 +52,43 @@ function ResourceItem({ resourceKey, active, deleting, onSelect, onExport, onDel
       </span>
       <div className="grow">
         <b>{resourceKey}</b>
-        <small>{active ? 'Previewing' : 'Drag to canvas'}</small>
+        <small>{active ? 'Previewing' : readOnly ? 'Click to preview' : 'Drag to canvas'}</small>
       </div>
-      <div className="rs-actions">
-        <IconButton
-          size="sm"
-          flat
-          tip="Export"
-          data-tour="resource-export"
-          onClick={(event) => {
-            event.stopPropagation()
-            onExport()
-          }}
-        >
-          <ExportIcon className="w-3.5 h-3.5" />
-        </IconButton>
-        <IconButton
-          size="sm"
-          flat
-          tone="danger"
-          tip="Delete"
-          disabled={deleting}
-          onClick={(event) => {
-            event.stopPropagation()
-            onDelete()
-          }}
-        >
-          <TrashIcon className="w-3.5 h-3.5" />
-        </IconButton>
-      </div>
+      {!readOnly && (
+        <div className="rs-actions">
+          <IconButton
+            size="sm"
+            flat
+            tip="Export"
+            data-tour="resource-export"
+            onClick={(event) => {
+              event.stopPropagation()
+              onExport()
+            }}
+          >
+            <ExportIcon className="w-3.5 h-3.5" />
+          </IconButton>
+          <IconButton
+            size="sm"
+            flat
+            tone="danger"
+            tip="Delete"
+            disabled={deleting}
+            onClick={(event) => {
+              event.stopPropagation()
+              onDelete()
+            }}
+          >
+            <TrashIcon className="w-3.5 h-3.5" />
+          </IconButton>
+        </div>
+      )}
       {ghost}
     </div>
   )
 }
 
-export function ResourceSidebarList({ workspaceId, activeKey, onSelect, onDeleted }: ResourceSidebarListProps) {
+export function ResourceSidebarList({ workspaceId, activeKey, readOnly = false, onSelect, onDeleted }: ResourceSidebarListProps) {
   const queryClient = useQueryClient()
   const { data: resources, isLoading } = useResources(workspaceId)
   const deleteResource = useDeleteResource(workspaceId)
@@ -142,6 +146,7 @@ export function ResourceSidebarList({ workspaceId, activeKey, onSelect, onDelete
                 resourceKey={key}
                 active={key === activeKey}
                 deleting={deleteResource.isPending && deletingKey === key}
+                readOnly={readOnly}
                 onSelect={() => onSelect(key)}
                 onExport={() => setExportingKey(key)}
                 onDelete={() => handleRequestDelete(key)}
@@ -161,7 +166,7 @@ export function ResourceSidebarList({ workspaceId, activeKey, onSelect, onDelete
           </div>
         )}
 
-        {!isLoading && (
+        {!isLoading && !readOnly && (
           <button type="button" className="rs-add" data-tour="rs-import" onClick={() => setIsImporting(true)}>
             <PlusIcon />
             Import dataset

@@ -43,6 +43,10 @@ class WorkspaceAccess:
     def is_owner(self) -> bool:
         return self.role == ROLE_OWNER
 
+    @property
+    def can_edit(self) -> bool:
+        return self.role in (ROLE_OWNER, ROLE_MEMBER)
+
 def resolve_workspace_access(db: Session, workspace_id: uuid.UUID, user_id: uuid.UUID) -> WorkspaceAccess:
     workspace = (
         db.query(Workspace)
@@ -54,15 +58,14 @@ def resolve_workspace_access(db: Session, workspace_id: uuid.UUID, user_id: uuid
     if workspace.owner_id == user_id:
         return WorkspaceAccess(workspace=workspace, role=ROLE_OWNER)
 
-    is_member = (
-        db.query(WorkspaceMember.id)
+    member = (
+        db.query(WorkspaceMember.role)
         .filter(WorkspaceMember.workspace_id == workspace_id, WorkspaceMember.user_id == user_id)
         .first()
-        is not None
     )
-    if not is_member:
+    if member is None:
         raise ForbiddenError("Not allowed to access this workspace")
-    return WorkspaceAccess(workspace=workspace, role=ROLE_MEMBER)
+    return WorkspaceAccess(workspace=workspace, role=member[0])
 
 def get_workspace_access(
     workspace_id: uuid.UUID,
@@ -72,6 +75,11 @@ def get_workspace_access(
     return resolve_workspace_access(db, workspace_id, current_user.id)
 
 def get_accessible_workspace(access: WorkspaceAccess = Depends(get_workspace_access)) -> Workspace:
+    return access.workspace
+
+def get_editable_workspace(access: WorkspaceAccess = Depends(get_workspace_access)) -> Workspace:
+    if not access.can_edit:
+        raise ForbiddenError("You have view-only access to this workspace")
     return access.workspace
 
 def get_owner_workspace(access: WorkspaceAccess = Depends(get_workspace_access)) -> Workspace:

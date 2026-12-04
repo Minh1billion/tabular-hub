@@ -1,14 +1,16 @@
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal, Annotated
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
+
+WorkspaceName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 class WorkspaceCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=200)
+    name: WorkspaceName
 
 class WorkspaceUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=1, max_length=200)
+    name: WorkspaceName | None = None
     spec: dict[str, Any] | None = None
     base_version: int | None = Field(default=None, ge=0)
 
@@ -44,8 +46,22 @@ class WorkspaceListItem(WorkspaceRead):
     last_run: WorkspaceLastRun | None = None
     owner: WorkspaceOwner | None = None
 
+AssignableRole = Literal["member", "viewer"]
+
 class MemberInvite(BaseModel):
     email: str = Field(min_length=3, max_length=254)
+    role: AssignableRole = "member"
+
+class MemberRoleUpdate(BaseModel):
+    role: AssignableRole
+
+class UserSearchItem(BaseModel):
+    model_config = {"from_attributes": True}
+
+    id: uuid.UUID
+    email: str
+    display_name: str | None
+    avatar_url: str | None
 
 class MemberRead(BaseModel):
     user_id: uuid.UUID
@@ -60,6 +76,7 @@ class InvitationRead(BaseModel):
 
     id: uuid.UUID
     email: str
+    role: str = "member"
     status: str
     expires_at: datetime
     created_at: datetime

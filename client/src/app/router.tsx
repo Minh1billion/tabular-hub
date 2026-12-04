@@ -2,8 +2,8 @@ import { createBrowserRouter, useParams } from 'react-router-dom'
 import { AppLayout } from './layouts/AppLayout'
 import { EditorPage } from '@/modules/editor/pages/EditorPage'
 import { BillingPage } from '@/modules/billing/pages/BillingPage'
+import { WorkspacesPage } from '@/modules/workspace/pages/WorkspacesPage'
 import { HomePage } from './pages/HomePage'
-import { AppIndexPage } from './pages/AppIndexPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 
 function EditorRoute() {
@@ -16,7 +16,7 @@ export const router = createBrowserRouter([
   {
     element: <AppLayout />,
     children: [
-      { path: '/app', element: <AppIndexPage /> },
+      { path: '/app', element: <WorkspacesPage /> },
       { path: '/app/:id', element: <EditorRoute /> },
       { path: '/billing', element: <BillingPage /> },
     ],

@@ -8,6 +8,7 @@ import { GitHubIcon, StarIcon, ArrowRightIcon } from '@/shared/components/ui/ico
 import { useCurrentUser } from '@/modules/auth/hooks'
 import { useLoginModal } from '@/modules/auth/components/LoginModal'
 import { consumeLoginIntent } from '@/modules/auth/login-intent'
+import { UserMenu } from '@/app/layouts/components/UserMenu'
 import { CategoryIcon } from '@/modules/editor/nodes/category'
 import { TechIcon } from './tech-icons'
 import { useReveal } from '@/shared/hooks/useReveal'
@@ -221,7 +222,7 @@ export function HomePage() {
               GitHub
             </a>
           </nav>
-          <EntryAction size="md" label="Sign in" />
+          {user ? <UserMenu /> : <EntryAction size="md" label="Sign in" />}
         </div>
       </header>
 

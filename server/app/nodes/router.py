@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, status
 from tabular_manner.engine.bootstrap import Engine
 
 from app.core.engine import get_engine
-from app.dependencies import get_accessible_workspace
+from app.dependencies import get_accessible_workspace, get_editable_workspace
 from app.nodes import service
 from app.nodes.schemas import NodeLibraryOut, RegisterNodeRequest
 from app.workspace.models import Workspace
@@ -17,7 +17,7 @@ def list_nodes(workspace: Workspace = Depends(get_accessible_workspace), engine:
 @router.post("", status_code=status.HTTP_201_CREATED)
 def register_node(
     payload: RegisterNodeRequest,
-    workspace: Workspace = Depends(get_accessible_workspace),
+    workspace: Workspace = Depends(get_editable_workspace),
     engine: Engine = Depends(get_engine),
 ):
     return service.register_node(engine, str(workspace.id), payload.name, payload.expression, payload.description)
@@ -25,7 +25,7 @@ def register_node(
 @router.delete("/{name}", status_code=status.HTTP_204_NO_CONTENT)
 def unregister_node(
     name: str,
-    workspace: Workspace = Depends(get_accessible_workspace),
+    workspace: Workspace = Depends(get_editable_workspace),
     engine: Engine = Depends(get_engine),
 ):
     service.unregister_node(engine, str(workspace.id), name)

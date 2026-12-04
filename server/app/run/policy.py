@@ -2,10 +2,10 @@ from fastapi import Depends
 
 from app.core.exceptions import ForbiddenError
 from app.dependencies import WorkspaceAccess, get_workspace_access
-from app.workspace.models import ROLE_MEMBER, ROLE_OWNER, Workspace
+from app.workspace.models import ROLE_MEMBER, ROLE_OWNER, ROLE_VIEWER, Workspace
 
 RUN_ROLES = frozenset({ROLE_OWNER, ROLE_MEMBER})
-HISTORY_ROLES = frozenset({ROLE_OWNER, ROLE_MEMBER})
+HISTORY_ROLES = frozenset({ROLE_OWNER, ROLE_MEMBER, ROLE_VIEWER})
 
 def can_run_workflow(access: WorkspaceAccess) -> bool:
     return access.role in RUN_ROLES
