@@ -7,7 +7,7 @@ import { Badge } from '@/shared/components/ui/Badge'
 import { Button } from '@/shared/components/ui/Button'
 import { CheckIcon, HelpIcon, ShareIcon } from '@/shared/components/ui/icons'
 import { cn } from '@/shared/lib/cn'
-import { useUpdateWorkspace, useWorkspace, workspaceQueryKey } from '@/modules/workspace/hooks'
+import { useUpdateWorkspace, useWorkspace, workspaceQueryKey, workspacesQueryKey } from '@/modules/workspace/hooks'
 import { getWorkspace } from '@/modules/workspace/api'
 import { useCollab } from '@/modules/collab/hooks'
 import { PresenceBar } from '@/modules/collab/components/PresenceBar'
@@ -330,6 +330,10 @@ export function EditorPage() {
       }
     },
     onAccessLost: () => queryClient.invalidateQueries({ queryKey: workspaceQueryKey(workspaceId) }),
+    onResourcesChanged: () => {
+      queryClient.invalidateQueries({ queryKey: resourcesQueryKey(workspaceId) })
+      queryClient.invalidateQueries({ queryKey: workspacesQueryKey })
+    },
     onLockDenied: handleLockDenied,
   })
 

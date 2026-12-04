@@ -1,3 +1,4 @@
+import logging
 import uuid
 
 from fastapi import HTTPException
@@ -9,11 +10,13 @@ from app.billing import service as billing_service
 from app.core import staging
 from app.core.engine import drain_events
 from app.core.exceptions import PayloadTooLargeError
-from app.core.queue import enqueue_run
+from app.core.queue import enqueue_run, publish_workspace_event
 from app.resources.models import ResourceUsage
 from app.run import service as run_service
 from app.run.models import Run
 from app.workspace.models import Workspace
+
+logger = logging.getLogger("app.resources.service")
 
 def _get_limits_by_workspace(db: Session, workspace: Workspace) -> dict:
     return billing_service.get_plan_limits(db, workspace.owner_id)
@@ -93,6 +96,10 @@ def delete_resource(db: Session, engine: Engine, workspace_id: uuid.UUID, key: s
         raise HTTPException(status_code=404, detail=result["error"])
     db.query(ResourceUsage).filter(ResourceUsage.workspace_id == workspace_id, ResourceUsage.key == key).delete()
     db.commit()
+    try:
+        publish_workspace_event(workspace_id, {"type": "resource.changed", "action": "deleted", "key": key})
+    except Exception:
+        logger.warning("failed to publish resource.changed for %s", key, exc_info=True)
 
 def export_resource(db: Session, *, workspace: Workspace, key: str, format: str, idempotency_key: str) -> Run:
     staging_key = staging.new_key(str(workspace.id), f"{key}.{format}")
