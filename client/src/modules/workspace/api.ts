@@ -1,5 +1,15 @@
 import { apiClient } from '@/shared/lib/api-client'
-import { CreateWorkspacePayload, InviteResult, UpdateWorkspacePayload, Workspace, WorkspaceListItem, WorkspaceMembers } from './types'
+import {
+  AssignableWorkspaceRole,
+  CreateWorkspacePayload,
+  InviteResult,
+  UpdateWorkspacePayload,
+  UserSearchItem,
+  Workspace,
+  WorkspaceListItem,
+  WorkspaceMember,
+  WorkspaceMembers,
+} from './types'
 
 export function listWorkspaces() {
   return apiClient.get<WorkspaceListItem[]>('/workspaces')
@@ -25,8 +35,16 @@ export function listMembers(workspaceId: string) {
   return apiClient.get<WorkspaceMembers>(`/workspaces/${workspaceId}/members`)
 }
 
-export function inviteMember(workspaceId: string, email: string) {
-  return apiClient.post<InviteResult>(`/workspaces/${workspaceId}/members`, { email })
+export function searchUsers(workspaceId: string, q: string) {
+  return apiClient.get<UserSearchItem[]>(`/workspaces/${workspaceId}/members/search?q=${encodeURIComponent(q)}`)
+}
+
+export function inviteMember(workspaceId: string, email: string, role: AssignableWorkspaceRole) {
+  return apiClient.post<InviteResult>(`/workspaces/${workspaceId}/members`, { email, role })
+}
+
+export function updateMemberRole(workspaceId: string, userId: string, role: AssignableWorkspaceRole) {
+  return apiClient.patch<WorkspaceMember>(`/workspaces/${workspaceId}/members/${userId}`, { role })
 }
 
 export function removeMember(workspaceId: string, userId: string) {

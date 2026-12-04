@@ -14,6 +14,7 @@ interface NodeInspectorProps {
   category?: string
   nodeSchema?: NodeSchema
   schemaLoading?: boolean
+  readOnly?: boolean
   onChange: (params: Record<string, unknown>) => void
   onRename: (name: string) => void
 }
@@ -116,6 +117,7 @@ export function NodeInspector({
   category = 'Transform',
   nodeSchema,
   schemaLoading = false,
+  readOnly = false,
   onChange,
   onRename,
 }: NodeInspectorProps) {
@@ -217,8 +219,9 @@ export function NodeInspector({
         ) : (
           <h2
             className="insp-name m-0"
-            title="Double-click to rename"
+            title={readOnly ? undefined : 'Double-click to rename'}
             onDoubleClick={() => {
+              if (readOnly) return
               setNameDraft(node.name)
               setIsEditingName(true)
             }}
@@ -234,10 +237,10 @@ export function NodeInspector({
       ) : required.length === 0 && optional.length === 0 ? (
         <p className="dock-empty">No params for this node.</p>
       ) : (
-        <div className="insp-grid">
+        <fieldset disabled={readOnly} className="insp-grid border-0 p-0 m-0 min-w-0">
           {required.map(([f, t]) => renderField(f, t, true))}
           {optional.map(([f, t]) => renderField(f, t, false))}
-        </div>
+        </fieldset>
       )}
     </div>
   )

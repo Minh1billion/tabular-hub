@@ -21,7 +21,7 @@ CLOSE_UNAUTHORIZED = 4401
 CLOSE_NOT_FOUND = 4404
 CLOSE_IDLE = 4408
 
-def _authorize(workspace_id: uuid.UUID, token: str | None) -> tuple[dict, int]:
+def _authorize(workspace_id: uuid.UUID, token: str | None) -> tuple[dict, int, bool]:
     if not token:
         raise AppError("Not authenticated")
     user_id = decode_access_token(token)
@@ -39,17 +39,17 @@ def _authorize(workspace_id: uuid.UUID, token: str | None) -> tuple[dict, int]:
             "display_name": user.display_name,
             "avatar_url": user.avatar_url,
         }
-        return info, access.workspace.spec_version
+        return info, access.workspace.spec_version, access.can_edit
     finally:
         db.close()
 
-def _has_access(workspace_id: uuid.UUID, user_id: str) -> bool:
+def _check_access(workspace_id: uuid.UUID, user_id: str) -> tuple[bool, bool]:
     db = SessionLocal()
     try:
-        resolve_workspace_access(db, workspace_id, uuid.UUID(user_id))
-        return True
+        access = resolve_workspace_access(db, workspace_id, uuid.UUID(user_id))
+        return True, access.can_edit
     except AppError:
-        return False
+        return False, False
     finally:
         db.close()
 
@@ -60,7 +60,7 @@ async def _watch_access(conn: Connection) -> None:
     while not conn.closed:
         await asyncio.sleep(settings.COLLAB_ACCESS_RECHECK_SECONDS)
         try:
-            allowed = await run_in_threadpool(_has_access, conn.workspace_id, conn.user["id"])
+            allowed, can_edit = await run_in_threadpool(_check_access, conn.workspace_id, conn.user["id"])
         except Exception:
             logger.exception("collab access recheck failed")
             continue
@@ -68,6 +68,7 @@ async def _watch_access(conn: Connection) -> None:
             await conn.send({"type": "kicked", "reason": "removed"})
             await conn.close(CLOSE_REMOVED, "removed")
             return
+        conn.can_edit = can_edit
 
 @router.websocket("/ws/workspaces/{workspace_id}")
 async def collab_socket(websocket: WebSocket, workspace_id: uuid.UUID):
@@ -79,12 +80,12 @@ async def collab_socket(websocket: WebSocket, workspace_id: uuid.UUID):
     await websocket.accept()
 
     try:
-        user, spec_version = await run_in_threadpool(_authorize, workspace_id, websocket.cookies.get("access_token"))
+        user, spec_version, can_edit = await run_in_threadpool(_authorize, workspace_id, websocket.cookies.get("access_token"))
     except AppError as error:
         await websocket.close(code=_close_code(error), reason=error.detail)
         return
 
-    conn = Connection(websocket, workspace_id, user)
+    conn = Connection(websocket, workspace_id, user, can_edit=can_edit)
     watcher: asyncio.Task | None = None
     try:
         await hub.join(conn)

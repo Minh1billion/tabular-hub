@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -44,8 +44,22 @@ class WorkspaceListItem(WorkspaceRead):
     last_run: WorkspaceLastRun | None = None
     owner: WorkspaceOwner | None = None
 
+AssignableRole = Literal["member", "viewer"]
+
 class MemberInvite(BaseModel):
     email: str = Field(min_length=3, max_length=254)
+    role: AssignableRole = "member"
+
+class MemberRoleUpdate(BaseModel):
+    role: AssignableRole
+
+class UserSearchItem(BaseModel):
+    model_config = {"from_attributes": True}
+
+    id: uuid.UUID
+    email: str
+    display_name: str | None
+    avatar_url: str | None
 
 class MemberRead(BaseModel):
     user_id: uuid.UUID
@@ -60,6 +74,7 @@ class InvitationRead(BaseModel):
 
     id: uuid.UUID
     email: str
+    role: str = "member"
     status: str
     expires_at: datetime
     created_at: datetime

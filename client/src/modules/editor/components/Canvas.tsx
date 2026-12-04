@@ -147,6 +147,7 @@ interface CanvasProps {
   onSelectionTargetsChange: (targets: LockTarget[]) => void
   locks: LockMap
   actionsRef: MutableRefObject<CanvasActions | null>
+  readOnly?: boolean
 }
 
 export function Canvas({
@@ -161,6 +162,7 @@ export function Canvas({
   onSelectionTargetsChange,
   locks,
   actionsRef,
+  readOnly = false,
 }: CanvasProps) {
   const locksRef = useRef(locks)
   locksRef.current = locks
@@ -564,6 +566,7 @@ export function Canvas({
   const lastPushedSpecRef = useRef<string | null>(null)
 
   useEffect(() => {
+    if (readOnly) return
     if (nodes.some((node) => node.dragging)) return
     const nextSpec = toGraphSpec(spec.name, nodes, edges)
     const serialized = JSON.stringify(nextSpec)
@@ -571,7 +574,7 @@ export function Canvas({
     lastPushedSpecRef.current = serialized
     onSpecChange(nextSpec)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nodes, edges])
+  }, [nodes, edges, readOnly])
 
   const closeMenu = () => setContextMenu(null)
 
@@ -586,7 +589,9 @@ export function Canvas({
         edges={edges}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
-        onConnect={onConnect}
+        onConnect={readOnly ? undefined : onConnect}
+        nodesDraggable={!readOnly}
+        nodesConnectable={!readOnly}
         onInit={(instance) => {
           reactFlowInstance.current = instance
         }}
@@ -597,13 +602,13 @@ export function Canvas({
             ...selectedEdges.map((edge) => ({ kind: 'edge' as const, id: edge.id })),
           ])
         }}
-        onNodeDragStart={() => pushHistory()}
-        onSelectionDragStart={() => pushHistory()}
+        onNodeDragStart={() => !readOnly && pushHistory()}
+        onSelectionDragStart={() => !readOnly && pushHistory()}
         deleteKeyCode={null}
         onNodeClick={closeMenu}
         onEdgeClick={closeMenu}
-        onNodeContextMenu={onNodeContextMenu}
-        onEdgeContextMenu={onEdgeContextMenu}
+        onNodeContextMenu={readOnly ? undefined : onNodeContextMenu}
+        onEdgeContextMenu={readOnly ? undefined : onEdgeContextMenu}
         onPaneContextMenu={(event) => {
           event.preventDefault()
           closeMenu()

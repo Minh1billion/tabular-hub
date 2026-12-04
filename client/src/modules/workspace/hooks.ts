@@ -8,9 +8,11 @@ import {
   listWorkspaces,
   removeMember,
   revokeInvitation,
+  searchUsers,
+  updateMemberRole,
   updateWorkspace,
 } from './api'
-import { UpdateWorkspacePayload } from './types'
+import { AssignableWorkspaceRole, UpdateWorkspacePayload } from './types'
 import { touchWorkspace } from './lib/activity'
 import { subscriptionQueryKey } from '@/modules/billing/hooks'
 
@@ -98,11 +100,32 @@ export function useWorkspaceMembers(workspaceId: string) {
   })
 }
 
+export function useSearchUsers(workspaceId: string, query: string) {
+  const trimmed = query.trim()
+  return useQuery({
+    queryKey: ['workspaces', workspaceId, 'members', 'search', trimmed],
+    queryFn: () => searchUsers(workspaceId, trimmed),
+    enabled: Boolean(workspaceId) && trimmed.length >= 2,
+    staleTime: 15_000,
+  })
+}
+
 export function useInviteMember(workspaceId: string) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (email: string) => inviteMember(workspaceId, email),
+    mutationFn: ({ email, role }: { email: string; role: AssignableWorkspaceRole }) => inviteMember(workspaceId, email, role),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: workspaceMembersQueryKey(workspaceId) })
+    },
+  })
+}
+
+export function useUpdateMemberRole(workspaceId: string) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ userId, role }: { userId: string; role: AssignableWorkspaceRole }) => updateMemberRole(workspaceId, userId, role),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: workspaceMembersQueryKey(workspaceId) })
     },

@@ -8,6 +8,8 @@ from app.shared.models import GUID, TimestampMixin, UUIDPKMixin
 
 ROLE_OWNER = "owner"
 ROLE_MEMBER = "member"
+ROLE_VIEWER = "viewer"
+ASSIGNABLE_ROLES = (ROLE_MEMBER, ROLE_VIEWER)
 
 INVITATION_PENDING = "pending"
 INVITATION_ACCEPTED = "accepted"
@@ -51,6 +53,7 @@ class WorkspaceInvitation(Base, UUIDPKMixin, TimestampMixin):
 
     workspace_id = Column(GUID(), ForeignKey("workspaces.id"), nullable=False, index=True)
     email = Column(String, nullable=False, index=True)
+    role = Column(String, nullable=False, default=ROLE_MEMBER, server_default=ROLE_MEMBER)
     status = Column(String, nullable=False, default=INVITATION_PENDING)
     invited_by = Column(GUID(), ForeignKey("users.id"), nullable=False)
     expires_at = Column(DateTime(timezone=True), nullable=False)

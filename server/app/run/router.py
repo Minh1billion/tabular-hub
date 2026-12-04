@@ -41,7 +41,7 @@ def create(
 @router.post("/validate", response_model=ValidateResponse)
 def validate(
     payload: ValidateRequest,
-    workspace: Workspace = Depends(require_run_permission),
+    workspace: Workspace = Depends(require_history_access),
     engine: Engine = Depends(get_engine),
 ):
     spec = strip_bucket_params(payload.spec)
@@ -59,7 +59,7 @@ def validate(
 @router.post("/schema", response_model=SchemaResponse)
 def infer_schema(
     payload: ValidateRequest,
-    workspace: Workspace = Depends(require_run_permission),
+    workspace: Workspace = Depends(require_history_access),
     engine: Engine = Depends(get_engine),
 ):
     spec = strip_bucket_params(payload.spec)
