@@ -20,10 +20,11 @@ import { useCreateRun, useValidateSpec } from '@/modules/runs/hooks'
 import { ValidateResponse } from '@/modules/runs/types'
 import { RunPanel } from '@/modules/runs/components/RunPanel'
 import { RunHistoryPanel } from '@/modules/runs/components/RunHistoryPanel'
-import { useResources } from '@/modules/resources/hooks'
+import { resourcesQueryKey, useImportResource, useResources } from '@/modules/resources/hooks'
 import { TourOverlay } from '@/modules/onboarding/TourOverlay'
 import { useTour } from '@/modules/onboarding/useTour'
-import { PIPELINE_PARAMS, PIPELINE_TYPES, TOUR_STEPS, TourContext } from '@/modules/onboarding/steps'
+import { DATASET_KEY, PIPELINE_PARAMS, PIPELINE_TYPES, SAMPLE_CSV, TOUR_STEPS, TourContext, TourStep, missingConnections, targetsOf } from '@/modules/onboarding/steps'
+import { NODE_DROP_EVENT, NODE_TILE, NODE_WIDTH, PaletteDrop } from '@/modules/editor/nodes/lib/usePaletteDrag'
 import { TopbarPortal } from '@/app/layouts/TopbarSlot'
 import { GraphSpec } from '../types'
 import { Canvas, CanvasActions } from '../components/Canvas'
@@ -157,12 +158,91 @@ export function EditorPage() {
     if (spec.nodes.length === 0 && resourceKeys.length === 0) tour.start()
   }, [tour.isNew, spec, resourcesLoaded])
 
+  const importSample = useImportResource(workspaceId)
+
+  useEffect(() => {
+    if (!importSample.data) return
+    const refresh = () => queryClient.invalidateQueries({ queryKey: resourcesQueryKey(workspaceId) })
+    const timer = setInterval(refresh, 1500)
+    const stop = setTimeout(() => clearInterval(timer), 45000)
+    return () => {
+      clearInterval(timer)
+      clearTimeout(stop)
+    }
+  }, [importSample.data, workspaceId])
+
   function fillTourParams() {
     const current = latestSpecRef.current ?? spec
     if (!current) return
     for (const type of PIPELINE_TYPES) {
       const node = current.nodes.find((n) => n.type === type)
       if (node) actionsRef.current?.updateParams(node.id, PIPELINE_PARAMS[type])
+    }
+  }
+
+  function importTourSample() {
+    if (importSample.isPending || resourceKeys.includes(DATASET_KEY)) return
+    const file = new File([SAMPLE_CSV], 'sample_products.csv', { type: 'text/csv' })
+    importSample.mutate({ key: DATASET_KEY, format: 'csv', overwrite: false, file })
+  }
+
+  function dropTourNodes(items: { nodeType: string; label?: string; params?: Record<string, unknown> }[], afterFetch: boolean) {
+    const canvas = document.querySelector('.ed-canvas')?.getBoundingClientRect()
+    if (!canvas || items.length === 0) return
+    const current = latestSpecRef.current ?? spec
+    const fetchNode = current?.nodes.find((n) => n.type === 'fetch_internal' && n.params?.key === DATASET_KEY)
+    const anchor = afterFetch && fetchNode ? document.querySelector(`.react-flow__node[data-id="${fetchNode.id}"]`)?.getBoundingClientRect() : undefined
+    const startX = anchor ? anchor.left + NODE_WIDTH / 2 : canvas.left + Math.min(160, canvas.width * 0.15)
+    const baseY = anchor ? anchor.top + NODE_TILE / 2 : canvas.top + canvas.height * 0.4
+    const room = canvas.right - 60 - startX
+    const spacing = Math.min(170, Math.max(100, room / items.length))
+    const firstCol = anchor ? 1 : 0
+    let col = firstCol
+    let row = 0
+    for (const item of items) {
+      let x = startX + col * spacing
+      if (x > canvas.right - 60) {
+        row += 1
+        col = firstCol
+        x = startX + col * spacing
+      }
+      window.dispatchEvent(new CustomEvent<PaletteDrop>(NODE_DROP_EVENT, { detail: { ...item, x, y: baseY + row * 120, width: NODE_WIDTH } }))
+      col += 1
+    }
+  }
+
+  function assistTour(step: TourStep) {
+    const current = latestSpecRef.current ?? spec
+    switch (step.assist) {
+      case 'click': {
+        const selector = targetsOf(step)[0]
+        if (selector) document.querySelector<HTMLElement>(selector)?.click()
+        return
+      }
+      case 'import':
+        importTourSample()
+        return
+      case 'drop-fetch':
+        if (current?.nodes.some((n) => n.type === 'fetch_internal' && n.params?.key === DATASET_KEY)) return
+        dropTourNodes([{ nodeType: 'fetch_internal', label: DATASET_KEY, params: { key: DATASET_KEY } }], false)
+        return
+      case 'drop-nodes':
+        if (!current) return
+        dropTourNodes(
+          PIPELINE_TYPES.filter((type) => !current.nodes.some((n) => n.type === type)).map((type) => ({ nodeType: type })),
+          true,
+        )
+        return
+      case 'connect':
+        if (!current) return
+        for (const [from, to] of missingConnections(current)) actionsRef.current?.connectNodes(from, to)
+        return
+      case 'fill':
+        fillTourParams()
+        return
+      case 'run':
+        handleRun()
+        return
     }
   }
 
@@ -504,7 +584,7 @@ export function EditorPage() {
           ctx={{ resourceKeys, spec, validation, hasRun: activeRun !== null } satisfies TourContext}
           onGoTo={tour.goTo}
           onStop={tour.stop}
-          onFill={fillTourParams}
+          onAssist={assistTour}
         />
       )}
     </div>

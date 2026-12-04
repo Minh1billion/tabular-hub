@@ -44,7 +44,9 @@ export interface TourStep {
   target?: string | string[]
   ensureSidebar?: 'nodes' | 'resources'
   ensureDock?: 'errors' | 'run'
-  action?: 'download-sample' | 'fill-params'
+  action?: 'download-sample'
+  hint?: 'click' | 'drag' | 'connect'
+  assist?: 'click' | 'import' | 'drop-fetch' | 'drop-nodes' | 'connect' | 'fill' | 'run'
   advanceOnClick?: boolean
   closeInspectors?: boolean
   hideInspector?: boolean
@@ -55,6 +57,49 @@ export interface TourStep {
 export function targetsOf(step: TourStep): string[] {
   if (!step.target) return []
   return Array.isArray(step.target) ? step.target : [step.target]
+}
+
+export interface StepView {
+  title: string
+  body: string
+  targets: string[]
+  from?: string
+}
+
+export function nextNodeType(spec: GraphSpec) {
+  return PIPELINE_TYPES.find((type) => !spec.nodes.some((node) => node.type === type))
+}
+
+export function missingConnections(spec: GraphSpec): [string, string][] {
+  const start = spec.nodes.find((node) => node.type === 'fetch_internal' && node.params?.key === DATASET_KEY)
+  if (!start) return []
+  const ordered = [start, ...PIPELINE_TYPES.map((type) => spec.nodes.find((node) => node.type === type))]
+  const missing: [string, string][] = []
+  for (let i = 0; i < ordered.length - 1; i++) {
+    const a = ordered[i]
+    const b = ordered[i + 1]
+    if (!a || !b) break
+    if (!spec.connections.some((c) => c.from === a.id && c.to === b.id)) missing.push([a.id, b.id])
+  }
+  return missing
+}
+
+export function stepView(step: TourStep, ctx: TourContext): StepView {
+  const base: StepView = { title: step.title, body: step.body, targets: targetsOf(step) }
+  if (step.id === 'fetch') return { ...base, from: `[data-tour="resource-${DATASET_KEY}"]` }
+  if (step.id === 'nodes') {
+    const type = nextNodeType(ctx.spec)
+    if (!type) return base
+    const placed = PIPELINE_TYPES.filter((t) => ctx.spec.nodes.some((node) => node.type === t)).length
+    const item = `[data-tour="node-${type}"]`
+    return {
+      title: step.title,
+      body: `Drag **${type}** onto the canvas (${placed + 1} of ${PIPELINE_TYPES.length}). Press **/** to search.`,
+      targets: [item, '.ed-canvas'],
+      from: item,
+    }
+  }
+  return base
 }
 
 function hasFetchNode(spec: GraphSpec) {
@@ -103,6 +148,8 @@ export const TOUR_STEPS: TourStep[] = [
     target: '[data-tour="rs-import"]',
     ensureSidebar: 'resources',
     action: 'download-sample',
+    hint: 'click',
+    assist: 'import',
     isDone: (ctx) => ctx.resourceKeys.includes(DATASET_KEY),
   },
   {
@@ -112,25 +159,31 @@ export const TOUR_STEPS: TourStep[] = [
     target: `[data-tour="resource-${DATASET_KEY}"]`,
     ensureSidebar: 'resources',
     advanceOnClick: true,
+    hint: 'click',
+    assist: 'click',
   },
   {
     id: 'fetch',
     title: '3. Drag it onto the canvas',
     body: `Drag **${DATASET_KEY}** from the sidebar onto the **canvas**. It becomes a \`fetch_internal\` node.`,
-    target: ['[data-tour="tool-panel"]', '.react-flow'],
+    target: [`[data-tour="resource-${DATASET_KEY}"]`, '.ed-canvas'],
     ensureSidebar: 'resources',
     closeInspectors: true,
     hideInspector: true,
+    hint: 'drag',
+    assist: 'drop-fetch',
     isDone: (ctx) => hasFetchNode(ctx.spec),
   },
   {
     id: 'nodes',
     title: '4. Add the processing nodes',
     body: 'Drag these 5 nodes onto the canvas: `filter`, `derive`, `group_by`, `sort`, `push_internal`. Press **/** to search.',
-    target: ['[data-tour="tool-panel"]', '.react-flow'],
+    target: '.ed-canvas',
     ensureSidebar: 'nodes',
     closeInspectors: true,
     hideInspector: true,
+    hint: 'drag',
+    assist: 'drop-nodes',
     isDone: (ctx) => hasAllNodes(ctx.spec),
   },
   {
@@ -140,15 +193,17 @@ export const TOUR_STEPS: TourStep[] = [
     target: '.react-flow',
     closeInspectors: true,
     hideInspector: true,
+    hint: 'connect',
+    assist: 'connect',
     isDone: (ctx) => isChain(ctx.spec),
   },
   {
     id: 'configure',
     title: '6. Configure and validate',
-    body: 'Nodes with a **!** badge still need settings, and the **Errors** tab lists them. Click **Fill parameters for me** or set them by hand.',
+    body: 'Nodes with a **!** badge still need settings, and the **Errors** tab lists them. Set them by hand, or let the tour fill them in.',
     target: ['[data-tour="dock"]', '.react-flow'],
     ensureDock: 'errors',
-    action: 'fill-params',
+    assist: 'fill',
     isDone: isConfigured,
   },
   {
@@ -156,6 +211,8 @@ export const TOUR_STEPS: TourStep[] = [
     title: '7. Run it',
     body: 'Press **Run** (Ctrl/Cmd + Enter).',
     target: '[data-tour="run-btn"]',
+    hint: 'click',
+    assist: 'run',
     isDone: (ctx) => ctx.hasRun,
   },
   {
@@ -173,6 +230,8 @@ export const TOUR_STEPS: TourStep[] = [
     target: `[data-tour="resource-${RESULT_KEY}"]`,
     ensureSidebar: 'resources',
     advanceOnClick: true,
+    hint: 'click',
+    assist: 'click',
   },
   {
     id: 'export',
@@ -180,6 +239,8 @@ export const TOUR_STEPS: TourStep[] = [
     body: 'Click the **export icon**, choose a format, then press **Download**.',
     target: `[data-tour="resource-${RESULT_KEY}"] [data-tour="resource-export"]`,
     ensureSidebar: 'resources',
+    hint: 'click',
+    assist: 'click',
     doneEvent: TOUR_EXPORT_DONE_EVENT,
   },
   {
