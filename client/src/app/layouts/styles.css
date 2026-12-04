@@ -11,6 +11,8 @@
 .topbar-sep { flex: none; width: 1px; height: 20px; background: var(--line); }
 .crumb-sep { color: var(--line-2); font-weight: 400; }
 .topbar-title { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+.topbar-crumb { font-size: 14px; font-weight: 600; color: var(--slate); text-decoration: none; white-space: nowrap; transition: color 0.15s; }
+.topbar-crumb:hover { color: var(--ink); }
 
 .ws-menu { position: relative; min-width: 0; }
 .ws-trigger { display: flex; align-items: center; gap: 8px; max-width: 260px; padding: 4px 10px 4px 6px; cursor: pointer; font: inherit; font-weight: 600; font-size: 13.5px; color: var(--ink); background: var(--white); border: var(--edge-thin); border-radius: var(--r-s); transition: background-color 0.15s, border-color 0.15s; }

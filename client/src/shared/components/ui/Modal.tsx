@@ -1,4 +1,5 @@
 import { HTMLAttributes, ReactNode, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { cn } from '@/shared/lib/cn'
 import { IconButton } from './IconButton'
 
@@ -15,7 +16,7 @@ export function Modal({ onClose, title, children, className, ...props }: ModalPr
     return () => document.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  return (
+  return createPortal(
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-label={title} className={cn('modal', className)} {...props}>
         <div className="modal-head">
@@ -28,6 +29,7 @@ export function Modal({ onClose, title, children, className, ...props }: ModalPr
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
