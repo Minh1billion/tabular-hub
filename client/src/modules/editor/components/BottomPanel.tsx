@@ -55,7 +55,7 @@ export function BottomPanel({ tabs, open, onOpenChange, activeTabId, onActiveTab
   }
 
   return (
-    <section className="dock" aria-label="Panel">
+    <section className="dock" data-tour="dock" aria-label="Panel">
       {open && <div className={cn('dock-grip', resizing && 'active')} onPointerDown={startResize} />}
 
       <div className="dock-bar">
@@ -63,6 +63,7 @@ export function BottomPanel({ tabs, open, onOpenChange, activeTabId, onActiveTab
           <button
             key={tab.id}
             type="button"
+            data-tour={`dock-${tab.id}`}
             className={cn('dock-tab', open && activeTabId === tab.id && 'on')}
             onClick={() => {
               if (open && activeTabId === tab.id) {

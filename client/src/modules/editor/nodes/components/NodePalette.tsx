@@ -40,6 +40,7 @@ function NodeItem({ descriptor, category, readOnly = false, onDelete }: NodeItem
       onPointerLeave={hide}
       className={cn('pal-item', drag && 'dragging')}
       data-cat={category}
+      data-tour={`node-${descriptor.type}`}
     >
       <span className="cat-tile nt">
         <NodeIcon type={descriptor.type} category={category} />

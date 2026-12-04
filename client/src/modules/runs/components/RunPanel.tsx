@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/shared/components/ui/Button'
 import { ApiError } from '@/shared/lib/api-client'
 import { useRunEvents } from '../hooks-events'
 import { TERMINAL_RUN_EVENTS } from '../types'
 import { resourcesQueryKey } from '@/modules/resources/hooks'
-import { useCancelRun } from '../hooks'
+import { useCancelRun, useRun } from '../hooks'
 import { RunBadge } from './RunBadge'
 import { RunEventTimeline } from './RunEventTimeline'
 
@@ -15,21 +15,40 @@ interface RunPanelProps {
   initialStatus: string
 }
 
+function isTerminal(status: string | undefined) {
+  return Boolean(status) && TERMINAL_RUN_EVENTS.includes(status as (typeof TERMINAL_RUN_EVENTS)[number])
+}
+
 export function RunPanel({ workspaceId, runId, initialStatus }: RunPanelProps) {
   const [status, setStatus] = useState(initialStatus)
-  const { events, latestEvent } = useRunEvents(workspaceId, runId)
+  const { events, latestEvent, refresh } = useRunEvents(workspaceId, runId)
+  // Polling fallback: if the live stream drops or misses the final event the status still converges.
+  const { data: polledRun } = useRun(workspaceId, runId)
   const cancelRun = useCancelRun(workspaceId)
   const queryClient = useQueryClient()
+  const refreshedForRef = useRef<string | null>(null)
 
   useEffect(() => {
     setStatus(initialStatus)
   }, [runId, initialStatus])
 
   useEffect(() => {
-    if (latestEvent && TERMINAL_RUN_EVENTS.includes(latestEvent.event as (typeof TERMINAL_RUN_EVENTS)[number])) {
-      setStatus(latestEvent.event)
-    }
+    if (latestEvent && isTerminal(latestEvent.event)) setStatus(latestEvent.event)
   }, [latestEvent])
+
+  useEffect(() => {
+    if (polledRun && polledRun.id === runId && isTerminal(polledRun.status)) setStatus(polledRun.status)
+  }, [polledRun, runId])
+
+  const finished = isTerminal(status)
+  const hasTerminalEvent = Boolean(latestEvent && isTerminal(latestEvent.event))
+
+  // Finished according to polling but the timeline never saw the final events: load them from history.
+  useEffect(() => {
+    if (!finished || hasTerminalEvent || refreshedForRef.current === runId) return
+    refreshedForRef.current = runId
+    void refresh()
+  }, [finished, hasTerminalEvent, runId, refresh])
 
   useEffect(() => {
     if (status === 'completed') {
@@ -56,7 +75,7 @@ export function RunPanel({ workspaceId, runId, initialStatus }: RunPanelProps) {
         )}
       </div>
 
-      <RunEventTimeline events={events} />
+      <RunEventTimeline events={events} finished={finished} />
     </div>
   )
 }

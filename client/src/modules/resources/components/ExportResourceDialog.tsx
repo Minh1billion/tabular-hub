@@ -9,6 +9,7 @@ import { cn } from '@/shared/lib/cn'
 import { useRunTracking } from '@/modules/runs/hooks-tracking'
 import { useRunEventHistory } from '@/modules/runs/hooks-event-history'
 import { useExportDownloadUrl, useExportResource } from '../hooks'
+import { TOUR_EXPORT_DONE_EVENT } from '@/modules/onboarding/events'
 
 const FORMATS = ['csv', 'parquet', 'arrow', 'json'].map((value) => ({ value, label: value }))
 
@@ -102,7 +103,12 @@ export function ExportResourceDialog({ workspaceId, resourceKey, onClose }: Expo
           </Button>
           {completed ? (
             downloadUrl ? (
-              <a href={downloadUrl} download={downloadFilename} className="btn btn-primary btn-sm">
+              <a
+                href={downloadUrl}
+                download={downloadFilename}
+                className="btn btn-primary btn-sm"
+                onClick={() => window.dispatchEvent(new Event(TOUR_EXPORT_DONE_EVENT))}
+              >
                 Download
               </a>
             ) : isDownloadError ? (

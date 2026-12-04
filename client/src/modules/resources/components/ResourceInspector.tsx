@@ -126,7 +126,7 @@ export function ResourceInspector({ workspaceId, resourceKey, onClose }: Resourc
           <IconButton size="sm" flat className="fold" tip={collapsed ? 'Expand' : 'Collapse'} onClick={() => setCollapsed((current) => !current)}>
             <ChevronIcon />
           </IconButton>
-          <IconButton size="sm" flat tip="Close" onClick={onClose}>
+          <IconButton size="sm" flat tip="Close" data-tour="ri-close" onClick={onClose}>
             <CloseIcon />
           </IconButton>
         </div>

@@ -132,7 +132,7 @@ export function RunDetail({ workspaceId, runId, readOnly = false, onBack }: RunD
           </div>
         </dl>
       </div>
-      <RunEventTimeline events={events} />
+      <RunEventTimeline events={events} finished={Boolean(run && ['completed', 'failed', 'cancelled'].includes(run.status))} />
     </div>
   )
 }

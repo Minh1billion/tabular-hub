@@ -58,6 +58,7 @@ export function ToolSidebar({ workspaceId, nodeLibrary, readOnly = false }: Tool
               key={id}
               type="button"
               className={cn('tool-rail-btn tip-host', isOpen && activeTab === id && 'on')}
+              data-tour={`rail-${id}`}
               data-tip={label}
               data-side="right"
               aria-label={label}
@@ -69,7 +70,7 @@ export function ToolSidebar({ workspaceId, nodeLibrary, readOnly = false }: Tool
           ))}
         </nav>
 
-        <div className="tool-panel" aria-hidden={!isOpen}>
+        <div className="tool-panel" data-tour="tool-panel" aria-hidden={!isOpen}>
           <div className="tool-panel-inner">
             <header className="tool-panel-head">
               <current.Icon />

@@ -7,7 +7,7 @@ from sqlalchemy import func
 from app.config import settings
 from app.core import staging
 from app.core.engine import EngineLifecycle
-from app.core.queue import clear_cancel, is_cancel_requested, publish_event
+from app.core.queue import clear_cancel, is_cancel_requested, publish_event, publish_workspace_event
 from app.database import SessionLocal
 from app.resources.models import ResourceUsage
 from app.run.models import Run, RunEvent
@@ -220,6 +220,13 @@ def process_task(engine_lifecycle: EngineLifecycle, run_id: str, reclaimed: bool
                                 else:
                                     db.add(ResourceUsage(workspace_id=run.workspace_id, key=run.spec["key"], size_bytes=run.spec["size_bytes"]))
                             db.commit()
+                            if event["event"] == "completed" and run.kind == "import":
+                                try:
+                                    publish_workspace_event(
+                                        run.workspace_id, {"type": "resource.changed", "action": "imported", "key": run.spec["key"]}
+                                    )
+                                except Exception:
+                                    logger.warning("failed to publish resource.changed for run %s", run_id, exc_info=True)
 
                     publish_event(str(run.id), event)
         except Exception as exc:
