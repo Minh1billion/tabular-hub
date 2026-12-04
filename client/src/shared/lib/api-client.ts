@@ -86,7 +86,12 @@ export const apiClient = {
 }
 
 export function wsUrl(path: string) {
-  return `${API_URL.replace(/^http/, 'ws')}${path}`
+  const url = new URL(`${API_URL.replace(/^http/, 'ws')}${path}`)
+  const token = getAuthToken()
+  if (token) {
+    url.searchParams.set('token', token)
+  }
+  return url.toString()
 }
 
 export function oauthLoginUrl(provider: 'google' | 'github') {
