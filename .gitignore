@@ -5,3 +5,11 @@
 skills-lock.json
 client/vite.config.js
 client/vite.config.d.ts
+
+__pycache__/
+*.pyc
+.pytest_cache/
+.tm_test
+tests/e2e/node_modules/
+tests/e2e/playwright-report/
+tests/e2e/test-results/

@@ -11,14 +11,6 @@ from app.worker.processor import finalize_run
 logger = logging.getLogger("app.worker.watchdog")
 
 def reap_stale_runs(db, *, now: datetime | None = None) -> list[str]:
-    """Close runs that nobody is going to finish.
-
-    * running longer than ``RUN_MAX_SECONDS``           -> failed (or cancelled if cancelling)
-    * cancelling and its worker stopped heartbeating    -> cancelled
-    * running, worker silent, attempts used up          -> failed
-
-    A silent run with attempts left is left alone: the stream redelivers it.
-    """
     now = now or datetime.now(timezone.utc)
     timeout_cutoff = now - timedelta(seconds=settings.RUN_MAX_SECONDS)
     stale_cutoff = now - timedelta(seconds=settings.RUN_STALE_AFTER_SECONDS)

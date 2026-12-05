@@ -68,7 +68,6 @@ export function RunEventTimeline({ events, finished = false }: RunEventTimelineP
   const leaves = (completedEvent?.data?.leaves as Array<{ node_id: string; columns: string[]; history: string[] }>) ?? []
 
   const nodeProgress = computeNodeProgress(events)
-  // Once the run reached a terminal state nothing can still be in progress.
   const activeNodes = finished ? [] : Object.entries(nodeProgress).filter(([, progress]) => progress.status === 'running')
   const visibleEvents = events.filter((event) => event.event !== 'node_progress')
 
