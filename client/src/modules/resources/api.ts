@@ -25,7 +25,6 @@ export function deleteResource(workspaceId: string, key: string) {
 
 function postToStaging(
   uploadUrl: string,
-  fields: Record<string, string>,
   file: File,
   onProgress?: (percent: number) => void,
   signal?: AbortSignal,
@@ -89,7 +88,7 @@ export async function importResource(
     throw new DOMException('Upload cancelled', 'AbortError')
   }
 
-  await postToStaging(presign.upload_url, presign.upload_fields, payload.file, onProgress, signal)
+  await postToStaging(presign.upload_url, payload.file, onProgress, signal)
 
   if (signal?.aborted) {
     throw new DOMException('Upload cancelled', 'AbortError')
