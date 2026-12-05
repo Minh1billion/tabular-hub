@@ -3,13 +3,12 @@ import { Input } from '@/shared/components/ui/Input'
 import { Toggle } from '@/shared/components/ui/Toggle'
 import { ChevronIcon } from '@/shared/components/ui/icons'
 import { cn } from '@/shared/lib/cn'
-import { NodeIcon } from '../icons'
 import { NodeDescriptor } from '@/modules/editor/types'
 import { GraphNode, NodeSchema, ParamMeta } from '../../types'
 import { MetaControl, ParamContext } from './ParamControls'
 import { ExpressionField } from './ExpressionField'
 import { hasSchema } from '../lib/params'
-import { nodeHint, nodeLabel, paramInfo, paramLabel, paramLevel, placeholderFor } from '../lib/nodeMeta'
+import { nodeHint, paramInfo, paramLabel, paramLevel, placeholderFor } from '../lib/nodeMeta'
 
 interface NodeInspectorProps {
   workspaceId: string
@@ -21,7 +20,6 @@ interface NodeInspectorProps {
   schemaApproximate?: boolean
   readOnly?: boolean
   onChange: (params: Record<string, unknown>) => void
-  onRename: (name: string) => void
 }
 
 interface FieldSpec {
@@ -146,12 +144,9 @@ export function NodeInspector({
   schemaApproximate = false,
   readOnly = false,
   onChange,
-  onRename,
 }: NodeInspectorProps) {
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [isEditingName, setIsEditingName] = useState(false)
-  const [nameDraft, setNameDraft] = useState(node.name)
 
   const fields: FieldSpec[] = descriptor
     ? [
@@ -164,17 +159,9 @@ export function NodeInspector({
   const moreInUse = moreFields.filter((field) => isSet(node.params[field.name])).length
   const [moreOpen, setMoreOpen] = useState(moreInUse > 0)
 
-  const label = nodeLabel(node.type)
   const needsColumns = Object.values(descriptor?.param_meta ?? {}).some(usesColumns)
   const missingSchema = needsColumns && !schemaLoading && !hasSchema(nodeSchema)
   const hint = nodeHint(node.type)
-
-  function submitRename() {
-    const trimmed = nameDraft.trim()
-    setIsEditingName(false)
-    if (trimmed && trimmed !== node.name) onRename(trimmed)
-    else setNameDraft(node.name)
-  }
 
   function setParam(fieldName: string, value: unknown) {
     onChange({ ...node.params, [fieldName]: value })
@@ -257,45 +244,11 @@ export function NodeInspector({
 
   return (
     <div className="insp" data-cat={category}>
-      <div className="insp-top">
-        <div className="insp-head">
-          <span className="cat-tile nt">
-            <NodeIcon type={node.type} category={category} />
-          </span>
-          <div className="insp-id">
-            {isEditingName ? (
-              <input
-                autoFocus
-                value={nameDraft}
-                onChange={(e) => setNameDraft(e.target.value)}
-                onBlur={submitRename}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') submitRename()
-                  if (e.key === 'Escape') {
-                    setNameDraft(node.name)
-                    setIsEditingName(false)
-                  }
-                }}
-                className="insp-name-input"
-              />
-            ) : (
-              <h2
-                className="insp-name m-0"
-                title={readOnly ? undefined : 'Double-click to rename'}
-                onDoubleClick={() => {
-                  if (readOnly) return
-                  setNameDraft(node.name)
-                  setIsEditingName(true)
-                }}
-              >
-                {node.name}
-              </h2>
-            )}
-            {node.name !== label && <small className="insp-kind">{label}</small>}
-          </div>
+      {hint && (
+        <div className="insp-top">
+          <p className="insp-desc">{hint}</p>
         </div>
-        {hint && <p className="insp-desc">{hint}</p>}
-      </div>
+      )}
 
       <div className="insp-scroll thin-scrollbar">
         {missingSchema && <p className="insp-note">Column suggestions appear once the previous step is connected and fully set up.</p>}

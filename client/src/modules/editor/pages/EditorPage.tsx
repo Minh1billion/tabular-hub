@@ -5,7 +5,7 @@ import { useDebounce } from '@/shared/hooks/useDebounce'
 import { ApiError } from '@/shared/lib/api-client'
 import { Badge } from '@/shared/components/ui/Badge'
 import { Button } from '@/shared/components/ui/Button'
-import { CheckIcon, KeyboardIcon, ShareIcon, StarIcon } from '@/shared/components/ui/icons'
+import { KeyboardIcon, ShareIcon, StarIcon } from '@/shared/components/ui/icons'
 import { cn } from '@/shared/lib/cn'
 import { useUpdateWorkspace, useWorkspace, workspaceQueryKey, workspacesQueryKey } from '@/modules/workspace/hooks'
 import { getWorkspace } from '@/modules/workspace/api'
@@ -37,10 +37,12 @@ import { SpecView } from '../components/SpecView'
 import { bind } from '../shortcuts'
 import { useHotkeys } from '@/shared/hooks/useHotkeys'
 import { NodeInspector } from '../nodes/components/NodeInspector'
-import { nodeLabel } from '../nodes/lib/nodeMeta'
+import { InspectorTitle } from '../components/InspectorTitle'
 import { resolveNodeSchema } from '../nodes/lib/schemaFallback'
 import { categoryOf } from '../nodes/category'
 import { shortErrorMessage } from '../lib/errors'
+import { groupErrors } from '../lib/errorGroups'
+import { ErrorsPanel, ValidationStatus } from '../components/ErrorsPanel'
 
 const MAX_SAVE_FAILURES = 5
 const NOTICE_MS = 4000
@@ -56,51 +58,6 @@ function normalizeSpec(spec: GraphSpec): GraphSpec {
 interface LockedElement {
   kind: LockKind
   id: string
-}
-
-function ErrorsTab({
-  spec,
-  result,
-  onFocusNode,
-  onHoverNode,
-}: {
-  spec: GraphSpec
-  result: ValidateResponse | null
-  onFocusNode: (nodeId: string) => void
-  onHoverNode: (nodeId: string | null) => void
-}) {
-  if (!result || result.valid || result.errors.length === 0) {
-    return (
-      <div className="ok-note">
-        <CheckIcon className="w-4 h-4 text-brand" />
-        No errors — the pipeline looks good.
-      </div>
-    )
-  }
-
-  return (
-    <div className="p-4 flex flex-col gap-3 stagger">
-      {result.errors.map((error, index) => {
-        const node = error.node_id ? spec.nodes.find((n) => n.id === error.node_id) : null
-        return (
-          <div
-            key={error.node_id ?? index}
-            className="err-item"
-            onMouseEnter={() => onHoverNode(error.node_id)}
-            onMouseLeave={() => onHoverNode(null)}
-          >
-            {node && (
-              <button type="button" className="err-node" onClick={() => onFocusNode(node.id)}>
-                <b>{node.name}</b>
-                <span>{nodeLabel(node.type)}</span>
-              </button>
-            )}
-            <p>{shortErrorMessage(error.message)}</p>
-          </div>
-        )
-      })}
-    </div>
-  )
 }
 
 export function EditorPage() {
@@ -136,6 +93,7 @@ export function EditorPage() {
     return stored && stored !== 'node' ? stored : 'spec'
   })
   const [focusNodeId, setFocusNodeId] = useState<string | null>(null)
+  const [inspectorOpen, setInspectorOpen] = useState(false)
   const [hoverNodeId, setHoverNodeId] = useState<string | null>(null)
   const [showShortcuts, setShowShortcuts] = useState(false)
   const [showShare, setShowShare] = useState(false)
@@ -449,6 +407,8 @@ export function EditorPage() {
     return map
   }, [nodeLibrary])
 
+  const errorGroups = useMemo(() => (spec && validation && !validation.valid ? groupErrors(spec, validation.errors) : null), [spec, validation])
+
   if (workspaceFailed) {
     const accessLost = workspaceError instanceof ApiError && workspaceError.status === 403
     return (
@@ -488,7 +448,7 @@ export function EditorPage() {
   const selectedSchema = selectedNode
     ? resolveNodeSchema(spec, selectedNode.id, graphSchema?.nodes, selectedMeta?.descriptor?.in_ports, Boolean(selectedMeta?.descriptor?.fan_in))
     : { schema: undefined, approximate: false }
-  const hasErrors = Boolean(validation && !validation.valid && validation.errors.length > 0)
+  const validationStatus: ValidationStatus = validateSpec.isPending ? 'checking' : validateSpec.isError ? 'failed' : validation ? 'ready' : 'idle'
   const saving = updateWorkspace.isPending
 
   const tabs: BottomPanelTab[] = [
@@ -496,8 +456,22 @@ export function EditorPage() {
     {
       id: 'errors',
       label: 'Errors',
-      badge: hasErrors,
-      content: <ErrorsTab spec={spec} result={validation} onFocusNode={setFocusNodeId} onHoverNode={setHoverNodeId} />,
+      badge: errorGroups && errorGroups.problemCount > 0 ? errorGroups.problemCount : undefined,
+      content: (
+        <ErrorsPanel
+          status={validationStatus}
+          valid={Boolean(validation?.valid)}
+          hasNodes={spec.nodes.length > 0}
+          groups={errorGroups}
+          categoryFor={(type) => descriptorFor.get(type)?.category ?? 'Transform'}
+          onRetry={() => validate(spec).catch(() => undefined)}
+          onFocusNode={(id) => {
+            setFocusNodeId(id)
+            setInspectorOpen(true)
+          }}
+          onHoverNode={setHoverNodeId}
+        />
+      ),
     },
     {
       id: 'run',
@@ -560,14 +534,30 @@ export function EditorPage() {
           focusNodeId={focusNodeId}
           highlightNodeId={hoverNodeId}
           selectedNodeId={selectedNodeId}
-          onSelectedNodeIdChange={setSelectedNodeId}
+          onSelectedNodeIdChange={(id) => {
+            setSelectedNodeId(id)
+            if (!id) setInspectorOpen(false)
+          }}
+          onNodeOpen={() => setInspectorOpen(true)}
           onSelectionTargetsChange={readOnly ? () => {} : collab.syncSelection}
           locks={lockHolders}
           actionsRef={actionsRef}
           readOnly={readOnly}
         />
-        {selectedNode && !currentTourStep?.hideInspector && (
-          <FloatingInspector onClose={() => actionsRef.current?.deselect()}>
+        {selectedNode && (inspectorOpen || tour.active) && !currentTourStep?.hideInspector && (
+          <FloatingInspector
+            category={selectedMeta?.category}
+            title={
+              <InspectorTitle
+                key={selectedNode.id}
+                node={selectedNode}
+                category={selectedMeta?.category ?? 'Transform'}
+                readOnly={readOnly}
+                onRename={(name) => !readOnly && actionsRef.current?.rename(selectedNode.id, name)}
+              />
+            }
+            onClose={() => actionsRef.current?.deselect()}
+          >
             <NodeInspector
               key={selectedNode.id}
               workspaceId={workspaceId}
@@ -579,7 +569,6 @@ export function EditorPage() {
               schemaLoading={schemaLoading}
               readOnly={readOnly}
               onChange={(params) => !readOnly && actionsRef.current?.updateParams(selectedNode.id, params)}
-              onRename={(name) => !readOnly && actionsRef.current?.rename(selectedNode.id, name)}
             />
           </FloatingInspector>
         )}

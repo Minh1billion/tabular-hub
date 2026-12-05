@@ -148,6 +148,7 @@ interface CanvasProps {
   highlightNodeId?: string | null
   selectedNodeId: string | null
   onSelectedNodeIdChange: (id: string | null) => void
+  onNodeOpen: (id: string) => void
   onSelectionTargetsChange: (targets: LockTarget[]) => void
   locks: LockMap
   actionsRef: MutableRefObject<CanvasActions | null>
@@ -163,6 +164,7 @@ export function Canvas({
   highlightNodeId,
   selectedNodeId,
   onSelectedNodeIdChange,
+  onNodeOpen,
   onSelectionTargetsChange,
   locks,
   actionsRef,
@@ -657,7 +659,14 @@ export function Canvas({
         onNodeDragStart={() => !readOnly && pushHistory()}
         onSelectionDragStart={() => !readOnly && pushHistory()}
         deleteKeyCode={null}
-        onNodeClick={closeMenu}
+        nodeClickDistance={4}
+        nodeDragThreshold={4}
+        onNodeClick={(event, node) => {
+          closeMenu()
+          if (event.shiftKey || event.metaKey || event.ctrlKey) return
+          if (locksRef.current[lockKey('node', node.id)]) return
+          onNodeOpen(node.id)
+        }}
         onEdgeClick={closeMenu}
         onNodeContextMenu={readOnly ? undefined : onNodeContextMenu}
         onEdgeContextMenu={readOnly ? undefined : onEdgeContextMenu}
