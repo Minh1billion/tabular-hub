@@ -1,3 +1,11 @@
+name: tabular-hub
+
+x-server: &server
+  image: ${DOCKERHUB_USERNAME:-local}/tabular-hub-server:${IMAGE_TAG:-latest}
+  build: ./server
+  restart: unless-stopped
+  env_file:
+    - .env
 
 services:
   db:
@@ -8,27 +16,28 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - db_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
 
   redis:
     image: redis:7
     restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
 
   minio:
     image: pgsty/minio:latest
@@ -39,8 +48,8 @@ services:
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
       MINIO_API_CORS_ALLOW_ORIGIN: ${FRONTEND_URL}
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
     volumes:
       - minio_data:/data
     healthcheck:
@@ -65,33 +74,17 @@ services:
         mc alias set local http://minio:9000 "$${MINIO_ROOT_USER}" "$${MINIO_ROOT_PASSWORD}" &&
         mc mb -p local/tm-resources &&
         mc mb -p local/tm-staging &&
-        mc ilm rule add local/tm-staging --expire-days 1
+        (mc ilm rule ls local/tm-staging 2>/dev/null | grep -q . || mc ilm rule add local/tm-staging --expire-days 1)
 
   server:
-    build: ./server
-    restart: unless-stopped
-    env_file:
-      - .env
-    depends_on:
-      db:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
+    <<: *server
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      RUN_MIGRATIONS: "true"
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - tm_storage:/code/.tm
-      - ./server/app:/code/app
-      - ./server/alembic:/code/alembic
-
-  worker:
-    build: ./server
-    restart: unless-stopped
-    command: ["python", "-m", "app.worker.main"]
-    deploy:
-      replicas: ${WORKER_REPLICAS:-2}
-    env_file:
-      - .env
     depends_on:
       db:
         condition: service_healthy
@@ -99,28 +92,79 @@ services:
         condition: service_healthy
       minio:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+
+  worker:
+    <<: *server
+    command: ["python", "-m", "app.worker.main"]
+    deploy:
+      replicas: ${WORKER_REPLICAS:-2}
+    environment:
+      RUN_MIGRATIONS: "false"
     volumes:
       - tm_storage:/code/.tm
-      - ./server/app:/code/app
-      - ./server/alembic:/code/alembic
+    depends_on:
+      server:
+        condition: service_healthy
 
-  client:
-    build: ./client
+  client-dev:
+    profiles: [development]
+    build:
+      context: ./client
+      target: development
     restart: unless-stopped
     environment:
       VITE_API_URL: ${VITE_API_URL}
     depends_on:
       - server
     ports:
-      - "5173:5173"
+      - "127.0.0.1:5173:5173"
     volumes:
       - ./client/src:/app/src
       - ./client/index.html:/app/index.html
       - ./client/tailwind.config.ts:/app/tailwind.config.ts
       - ./client/vite.config.ts:/app/vite.config.ts
 
+  client:
+    profiles: [production]
+    image: ${DOCKERHUB_USERNAME:-local}/tabular-hub-client:${IMAGE_TAG:-latest}
+    build:
+      context: ./client
+      target: production
+      args:
+        VITE_API_URL: ${VITE_API_URL}
+    restart: unless-stopped
+
+  caddy:
+    profiles: [production]
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      FRONTEND_URL: ${FRONTEND_URL}
+      OAUTH_REDIRECT_BASE_URL: ${OAUTH_REDIRECT_BASE_URL}
+      STAGING_S3_PUBLIC_ENDPOINT_URL: ${STAGING_S3_PUBLIC_ENDPOINT_URL}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - client
+      - server
+      - minio
+
 volumes:
   db_data:
   redis_data:
   minio_data:
   tm_storage:
+  caddy_data:
+  caddy_config:
