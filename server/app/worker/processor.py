@@ -46,6 +46,11 @@ def finalize_run(
     error: str | None = None,
     error_type: str | None = None,
 ) -> bool:
+    """Move a non-terminal run to a terminal status and tell subscribers.
+
+    Returns False when the run was already terminal (or missing), so callers
+    can use it as a compare-and-set.
+    """
     now = datetime.now(timezone.utc)
     values: dict = {"status": status}
     if status == "cancelled":
@@ -122,6 +127,9 @@ def process_task(engine_lifecycle: EngineLifecycle, run_id: str, reclaimed: bool
             return True
 
         if reclaimed and run.status in ("running", "cancelling") and has_fresh_heartbeat(run):
+            # Redelivered while another worker is still alive on it (a long run outlived the
+            # idle window). Leave the message pending instead of executing the run twice;
+            # whichever worker owns the run acks it, or it is re-checked once the heartbeat goes stale.
             logger.info("run %s is still owned by a live worker, skipping redelivery", run_id)
             return False
 
@@ -129,6 +137,7 @@ def process_task(engine_lifecycle: EngineLifecycle, run_id: str, reclaimed: bool
             finalize_run(db, run_id, "cancelled")
             return True
 
+        # `attempt` starts at 1 before any execution, so executions made so far = attempt - 1.
         if reclaimed and run.status == "running" and run.attempt - 1 >= settings.RUN_MAX_ATTEMPTS:
             finalize_run(
                 db,

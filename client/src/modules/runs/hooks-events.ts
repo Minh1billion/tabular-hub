@@ -31,6 +31,9 @@ export function useRunEvents(workspaceId: string | undefined, runId: string | un
 
     let cancelled = false
 
+    // The server replays every persisted event first and then streams live ones,
+    // so the client no longer needs a separate history request (which raced with
+    // the stream and lost events for fast runs).
     const token = getAuthToken()
     const eventsUrl = new URL(`${API_URL}/workspaces/${workspaceId}/runs/${runId}/events`)
     if (token) eventsUrl.searchParams.set('token', token)

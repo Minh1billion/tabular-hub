@@ -13,6 +13,7 @@ export const resourcePreviewQueryKey = (workspaceId: string, key: string, limit:
 const IMPORT_WATCH_INTERVAL_MS = 1500
 const IMPORT_WATCH_TIMEOUT_MS = 5 * 60_000
 
+// Lives outside any component: the list must refresh even if the import dialog is closed while the run is still processing.
 function refreshResourcesWhenRunEnds(queryClient: QueryClient, workspaceId: string, runId: string) {
   const startedAt = Date.now()
   const refresh = () => {
@@ -27,6 +28,7 @@ function refreshResourcesWhenRunEnds(queryClient: QueryClient, workspaceId: stri
         return
       }
     } catch {
+      // transient error: keep polling until timeout
     }
     if (Date.now() - startedAt < IMPORT_WATCH_TIMEOUT_MS) setTimeout(tick, IMPORT_WATCH_INTERVAL_MS)
     else refresh()
