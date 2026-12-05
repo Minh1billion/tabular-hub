@@ -1,4 +1,3 @@
-"""WB-02 - confirm_upload (app/resources/service.py). V(G) = 5, 5 basis paths."""
 import uuid
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -42,7 +41,6 @@ def call(env):
     return rs.confirm_upload(env.db, workspace=env.workspace, run_id=uuid.uuid4())
 
 
-# P1: D1 = T (khong tim thay run)
 def test_wb_tc_12_run_not_found(env):
     env.run = None
     with pytest.raises(HTTPException) as exc:
@@ -51,7 +49,6 @@ def test_wb_tc_12_run_not_found(env):
     env.enqueue.assert_not_called()
 
 
-# P1 (bo sung condition coverage): run ton tai nhung khong phai import
 def test_wb_tc_13_run_is_not_import_kind(env):
     env.run.kind = "export"
     with pytest.raises(HTTPException) as exc:
@@ -60,7 +57,6 @@ def test_wb_tc_13_run_is_not_import_kind(env):
     env.exists.assert_not_called()
 
 
-# P2: file chua co tren staging
 def test_wb_tc_14_upload_missing_in_staging(env):
     env.exists.return_value = False
     with pytest.raises(HTTPException) as exc:
@@ -69,7 +65,6 @@ def test_wb_tc_14_upload_missing_in_staging(env):
     env.size.assert_not_called()
 
 
-# P3: file vuot gioi han 1 file cua goi cuoc
 def test_wb_tc_15_file_exceeds_plan_limit(env):
     env.size.return_value = 101
     with pytest.raises(PayloadTooLargeError):
@@ -78,7 +73,6 @@ def test_wb_tc_15_file_exceeds_plan_limit(env):
     env.enqueue.assert_not_called()
 
 
-# P4: tong dung luong vuot gioi han
 def test_wb_tc_16_total_storage_exceeded(env):
     env.size.return_value = 60
     env.usage.return_value = 950
@@ -88,7 +82,6 @@ def test_wb_tc_16_total_storage_exceeded(env):
     env.enqueue.assert_not_called()
 
 
-# P5: hop le -> xep hang va tra ve run
 def test_wb_tc_17_success(env):
     result = call(env)
     assert result is env.run
@@ -99,9 +92,8 @@ def test_wb_tc_17_success(env):
     env.delete.assert_not_called()
 
 
-# Bo sung (gia tri bien): dung bang gioi han van duoc chap nhan
 def test_wb_tc_18_exact_limits_are_accepted(env):
-    env.size.return_value = 100  # == max_resource_size_bytes
-    env.usage.return_value = 900  # 900 + 100 == max_total_storage_bytes
+    env.size.return_value = 100
+    env.usage.return_value = 900
     assert call(env) is env.run
     env.enqueue.assert_called_once()

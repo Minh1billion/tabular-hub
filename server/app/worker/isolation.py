@@ -1,12 +1,3 @@
-"""Run engine work in a child process so a stuck run can be killed for real.
-
-Polars and boto3 calls block inside native code, where neither a flag check nor a
-thread interrupt can reach them. The parent keeps the heartbeat, the Redis cancel
-flag and the time limit; the child only executes and streams events back.
-
-Keep the module-level imports stdlib-only: the spawned child imports this module
-before it does anything else.
-"""
 import importlib
 import logging
 import multiprocessing
@@ -30,8 +21,6 @@ def _resolve(path: str) -> Callable[..., Iterator[dict[str, Any]]]:
     return getattr(importlib.import_module(module), attr)
 
 def _on_sigterm(signum, frame):
-    # SystemExit unwinds through `except BaseException` handlers in the engine, which
-    # abort multipart uploads and delete temp files before the process goes away.
     raise SystemExit(143)
 
 def _child_main(conn, cancel_event, payload: dict[str, Any]) -> None:
