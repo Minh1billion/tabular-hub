@@ -10,6 +10,7 @@ class NodeDescriptor(BaseModel):
     ports_out: list[str]
     fan_in: bool
     in_ports: list[str] | None
+    listed: bool = True
 
 class NodeLibraryOut(BaseModel):
     builtin: list[NodeDescriptor]

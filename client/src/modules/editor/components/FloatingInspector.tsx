@@ -5,7 +5,9 @@ import { ChevronIcon, CloseIcon } from '@/shared/components/ui/icons'
 
 const STORAGE_KEY = 'inspector.pos'
 const WIDTH = 328
-const HEAD_HEIGHT = 40
+const HEAD_HEIGHT = 49
+const MIN_BODY = 160
+const EDGE_GAP = 12
 
 interface Pos {
   x: number
@@ -16,7 +18,7 @@ function clampPos(x: number, y: number): Pos {
   const top = (document.querySelector('.ed-main')?.getBoundingClientRect().top ?? 0) + 6
   return {
     x: Math.min(window.innerWidth - 120, Math.max(120 - WIDTH, x)),
-    y: Math.min(window.innerHeight - HEAD_HEIGHT - 8, Math.max(top, y)),
+    y: Math.min(window.innerHeight - MIN_BODY - HEAD_HEIGHT, Math.max(top, y)),
   }
 }
 
@@ -34,10 +36,12 @@ function initialPos(): Pos {
 
 interface FloatingInspectorProps {
   children: ReactNode
+  title?: ReactNode
+  category?: string
   onClose: () => void
 }
 
-export function FloatingInspector({ children, onClose }: FloatingInspectorProps) {
+export function FloatingInspector({ children, title, category, onClose }: FloatingInspectorProps) {
   const [pos, setPos] = useState(initialPos)
   const [collapsed, setCollapsed] = useState(false)
 
@@ -60,7 +64,7 @@ export function FloatingInspector({ children, onClose }: FloatingInspectorProps)
   }, [onClose])
 
   function startDrag(event: ReactPointerEvent<HTMLDivElement>) {
-    if ((event.target as HTMLElement).closest('button')) return
+    if ((event.target as HTMLElement).closest('button, input')) return
     event.preventDefault()
     const startX = event.clientX
     const startY = event.clientY
@@ -78,7 +82,7 @@ export function FloatingInspector({ children, onClose }: FloatingInspectorProps)
   }
 
   return (
-    <div className={cn('fi', collapsed && 'collapsed')} style={{ left: pos.x, top: pos.y, width: WIDTH }}>
+    <div className={cn('fi', collapsed && 'collapsed')} data-cat={category} style={{ left: pos.x, top: pos.y, width: WIDTH, maxHeight: Math.max(HEAD_HEIGHT + MIN_BODY, window.innerHeight - pos.y - EDGE_GAP) }}>
       <div className="fi-head" onPointerDown={startDrag}>
         <svg className="fi-grip" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
           <circle cx="5" cy="4" r="1.3" />
@@ -88,7 +92,7 @@ export function FloatingInspector({ children, onClose }: FloatingInspectorProps)
           <circle cx="5" cy="12" r="1.3" />
           <circle cx="11" cy="12" r="1.3" />
         </svg>
-        <span className="fi-title">Inspector</span>
+        {title ?? <span className="fi-title">Inspector</span>}
         <div className="fi-tools">
           <IconButton size="sm" flat className="fold" tip={collapsed ? 'Expand' : 'Collapse'} onClick={() => setCollapsed((current) => !current)}>
             <ChevronIcon />
@@ -98,7 +102,7 @@ export function FloatingInspector({ children, onClose }: FloatingInspectorProps)
           </IconButton>
         </div>
       </div>
-      <div className="fi-body thin-scrollbar">{children}</div>
+      <div className="fi-body">{children}</div>
     </div>
   )
 }

@@ -10,14 +10,14 @@ export const queryClient: QueryClient = new QueryClient({
   queryCache: new QueryCache({
     onError: (error, query) => {
       if (isAccessDenied(error) && query.queryKey[0] !== workspacesQueryKey[0]) {
-        queryClient.invalidateQueries({ queryKey: workspacesQueryKey })
+        queryClient.invalidateQueries({ queryKey: workspacesQueryKey, exact: true })
       }
     },
   }),
   mutationCache: new MutationCache({
     onError: (error) => {
       if (isAccessDenied(error)) {
-        queryClient.invalidateQueries({ queryKey: workspacesQueryKey })
+        queryClient.invalidateQueries({ queryKey: workspacesQueryKey, exact: true })
       }
     },
   }),

@@ -28,14 +28,11 @@ export function useWorkspaces() {
 }
 
 export function useWorkspace(workspaceId: string) {
-  const queryClient = useQueryClient()
-
   return useQuery({
     queryKey: workspaceQueryKey(workspaceId),
     queryFn: async () => {
       const workspace = await getWorkspace(workspaceId)
       touchWorkspace(workspaceId)
-      queryClient.invalidateQueries({ queryKey: workspacesQueryKey })
       return workspace
     },
     enabled: Boolean(workspaceId),
@@ -49,7 +46,7 @@ export function useCreateWorkspace() {
   return useMutation({
     mutationFn: createWorkspace,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: workspacesQueryKey })
+      queryClient.invalidateQueries({ queryKey: workspacesQueryKey, exact: true })
       queryClient.invalidateQueries({ queryKey: subscriptionQueryKey })
     },
   })
@@ -62,7 +59,7 @@ export function useUpdateWorkspace(workspaceId: string) {
     mutationFn: (payload: UpdateWorkspacePayload) => updateWorkspace(workspaceId, payload),
     onSuccess: (workspace) => {
       queryClient.setQueryData(workspaceQueryKey(workspaceId), workspace)
-      queryClient.invalidateQueries({ queryKey: workspacesQueryKey })
+      queryClient.invalidateQueries({ queryKey: workspacesQueryKey, exact: true })
     },
   })
 }
@@ -74,7 +71,7 @@ export function useRenameWorkspace() {
     mutationFn: ({ id, name }: { id: string; name: string }) => updateWorkspace(id, { name }),
     onSuccess: (workspace) => {
       queryClient.setQueryData(workspaceQueryKey(workspace.id), workspace)
-      queryClient.invalidateQueries({ queryKey: workspacesQueryKey })
+      queryClient.invalidateQueries({ queryKey: workspacesQueryKey, exact: true })
     },
   })
 }
@@ -85,7 +82,7 @@ export function useDeleteWorkspace() {
   return useMutation({
     mutationFn: deleteWorkspace,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: workspacesQueryKey })
+      queryClient.invalidateQueries({ queryKey: workspacesQueryKey, exact: true })
       queryClient.invalidateQueries({ queryKey: subscriptionQueryKey })
     },
   })

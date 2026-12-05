@@ -17,7 +17,7 @@ function refreshResourcesWhenRunEnds(queryClient: QueryClient, workspaceId: stri
   const startedAt = Date.now()
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: resourcesQueryKey(workspaceId) })
-    queryClient.invalidateQueries({ queryKey: workspacesQueryKey })
+    queryClient.invalidateQueries({ queryKey: workspacesQueryKey, exact: true })
   }
   const tick = async () => {
     try {
@@ -84,7 +84,7 @@ export function useDeleteResource(workspaceId: string) {
     onSuccess: (_, key) => {
       queryClient.removeQueries({ queryKey: [...resourcesQueryKey(workspaceId), key] })
       queryClient.invalidateQueries({ queryKey: resourcesQueryKey(workspaceId) })
-      queryClient.invalidateQueries({ queryKey: workspacesQueryKey })
+      queryClient.invalidateQueries({ queryKey: workspacesQueryKey, exact: true })
     },
   })
 }

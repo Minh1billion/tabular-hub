@@ -7,6 +7,7 @@ export interface SelectOption {
   value: string
   label: string
   icon?: ReactNode
+  hint?: ReactNode
 }
 
 interface SelectProps {
@@ -28,6 +29,7 @@ interface MenuPosition {
 }
 
 const MENU_MAX = 260
+const MENU_MIN_WITH_HINT = 240
 const GAP = 6
 const EDGE = 8
 
@@ -63,10 +65,12 @@ export function Select({ value, options, onChange, placeholder = 'Select…', em
     const above = rect.top - GAP - EDGE
     const up = below < Math.min(MENU_MAX, 160) && above > below
     const maxHeight = Math.min(MENU_MAX, up ? above : below)
+    const width = options.some((option) => option.hint) ? Math.max(rect.width, MENU_MIN_WITH_HINT) : rect.width
+    const left = Math.max(EDGE, Math.min(rect.left, window.innerWidth - width - EDGE))
     setPosition(
       up
-        ? { left: rect.left, width: rect.width, bottom: window.innerHeight - rect.top + GAP, maxHeight }
-        : { left: rect.left, width: rect.width, top: rect.bottom + GAP, maxHeight },
+        ? { left, width, bottom: window.innerHeight - rect.top + GAP, maxHeight }
+        : { left, width, top: rect.bottom + GAP, maxHeight },
     )
     setActive(Math.max(0, options.findIndex((option) => option.value === value)))
     setOpen(true)
@@ -155,6 +159,7 @@ export function Select({ value, options, onChange, placeholder = 'Select…', em
       >
         {selected?.icon && <span className="sel-ico">{selected.icon}</span>}
         <span className={cn('sel-val', !value && 'ph')}>{selected?.label ?? (value || placeholder)}</span>
+        {selected?.hint && <span className="sel-hint">{selected.hint}</span>}
         {missing && <span className="sel-flag">missing</span>}
         <ChevronIcon className="sel-chev" />
       </button>
@@ -199,6 +204,7 @@ export function Select({ value, options, onChange, placeholder = 'Select…', em
                   >
                     {option.icon && <span className="sel-ico">{option.icon}</span>}
                     <span className="sel-txt">{option.label}</span>
+                    {option.hint && <span className="sel-hint">{option.hint}</span>}
                     {option.value === value && <CheckIcon className="sel-check" />}
                   </div>
                 ))}

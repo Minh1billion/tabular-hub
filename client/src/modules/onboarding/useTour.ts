@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { TOUR_STEPS } from './steps'
 
-const STORAGE_KEY = 'tour.v1'
+const STORAGE_KEY = 'tour.v2'
 
 type Status = 'active' | 'finished' | 'dismissed'
 interface Stored {

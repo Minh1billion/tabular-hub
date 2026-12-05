@@ -180,7 +180,7 @@ export function ResourceSidebarList({ workspaceId, activeKey, readOnly = false, 
           onClose={() => setIsImporting(false)}
           onImported={() => {
             queryClient.invalidateQueries({ queryKey: resourcesQueryKey(workspaceId) })
-            queryClient.invalidateQueries({ queryKey: workspacesQueryKey })
+            queryClient.invalidateQueries({ queryKey: workspacesQueryKey, exact: true })
           }}
         />
       )}

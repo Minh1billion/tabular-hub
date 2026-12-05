@@ -64,6 +64,7 @@ export interface NodeDescriptor {
   ports_out: string[]
   fan_in: boolean
   in_ports: string[] | null
+  listed?: boolean
 }
 
 export interface NodeLibrary {

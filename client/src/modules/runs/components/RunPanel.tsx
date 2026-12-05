@@ -53,7 +53,7 @@ export function RunPanel({ workspaceId, runId, initialStatus }: RunPanelProps) {
     if (status !== 'completed') return
     const refresh = () => {
       queryClient.invalidateQueries({ queryKey: resourcesQueryKey(workspaceId) })
-      queryClient.invalidateQueries({ queryKey: workspacesQueryKey })
+      queryClient.invalidateQueries({ queryKey: workspacesQueryKey, exact: true })
     }
     refresh()
     const timers = [1000, 3000, 6000].map((delay) => setTimeout(refresh, delay))

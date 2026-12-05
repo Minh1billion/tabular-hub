@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom'
 import { cn } from '@/shared/lib/cn'
 import { NodeDescriptor } from '@/modules/editor/types'
 import { NodeIcon } from '../nodes/icons'
+import { toDisplay } from '../nodes/lib/expression'
+import { nodeHint, paramLabel, paramLevel } from '../nodes/lib/nodeMeta'
 
 const GAP = 12
 const EDGE = 8
@@ -42,7 +44,17 @@ export function useHoverRect(delay = 40) {
 
 function preview(value: unknown) {
   if (value === undefined || value === null || value === '') return null
-  const text = typeof value === 'string' ? value : JSON.stringify(value)
+  if (Array.isArray(value) && value.length === 0) return null
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No'
+  if (Array.isArray(value)) return clip(value.map((item) => String(item)).join(', '))
+  if (typeof value === 'object') {
+    const count = Object.keys(value as Record<string, unknown>).length
+    return count === 0 ? null : `${count} item${count === 1 ? '' : 's'}`
+  }
+  return clip(typeof value === 'string' ? toDisplay(value) : String(value))
+}
+
+function clip(text: string) {
   return text.length > 22 ? `${text.slice(0, 21)}…` : text
 }
 
@@ -98,8 +110,8 @@ export function NodeTip({ rect, prefer = 'below', label, nodeType, category, des
   const [position, setPosition] = useState<Position | null>(null)
 
   const isLibrary = params === undefined
-  const required = descriptor ? Object.entries(descriptor.required).filter(([key]) => key !== 'bucket') : []
-  const optional = descriptor ? Object.entries(descriptor.optional) : []
+  const required = descriptor ? Object.entries(descriptor.required).filter(([key]) => paramLevel(nodeType, key) !== 'hidden') : []
+  const optional = descriptor ? Object.entries(descriptor.optional).filter(([key]) => paramLevel(nodeType, key) !== 'hidden') : []
   const missing = isLibrary ? 0 : required.filter(([key]) => preview(params[key]) === null).length
   const optionalSet = isLibrary ? 0 : optional.filter(([key]) => preview(params[key]) !== null).length
   const inPorts = descriptor?.fan_in ? descriptor.in_ports ?? ['a', 'b'] : ['in']
@@ -128,20 +140,20 @@ export function NodeTip({ rect, prefer = 'below', label, nodeType, category, des
         </span>
         <div className="ntip-id">
           <strong>{label}</strong>
-          <small>{nodeType}</small>
+          <small>{nodeHint(nodeType) || category}</small>
         </div>
         {!isLibrary && <span className={cn('ntip-status', status)}>{statusLabel}</span>}
       </div>
 
       {required.length > 0 && (
         <div className="ntip-sec">
-          <h4>{isLibrary ? 'Required' : 'Params'}</h4>
-          {required.map(([key, type]) => {
-            const shown = isLibrary ? type : preview(params[key])
+          <h4>{isLibrary ? 'Needs' : 'Settings'}</h4>
+          {required.map(([key]) => {
+            const shown = isLibrary ? null : preview(params[key])
             return (
               <div key={key} className="ntip-row">
-                <span className="ntip-key">{key}</span>
-                {shown ? <span className={cn('ntip-val', isLibrary && 'type')}>{shown}</span> : <span className="ntip-val miss">not set</span>}
+                <span className="ntip-key">{paramLabel(nodeType, key)}</span>
+                {isLibrary ? null : shown ? <span className="ntip-val">{shown}</span> : <span className="ntip-val miss">not set</span>}
               </div>
             )
           })}
@@ -150,11 +162,10 @@ export function NodeTip({ rect, prefer = 'below', label, nodeType, category, des
 
       {isLibrary && libraryOptional.length > 0 && (
         <div className="ntip-sec">
-          <h4>Optional</h4>
-          {libraryOptional.map(([key, type]) => (
+          <h4>Options</h4>
+          {libraryOptional.map(([key]) => (
             <div key={key} className="ntip-row">
-              <span className="ntip-key">{key}</span>
-              <span className="ntip-val type">{type}</span>
+              <span className="ntip-key">{paramLabel(nodeType, key)}</span>
             </div>
           ))}
           {optional.length > libraryOptional.length && <div className="ntip-more">+{optional.length - libraryOptional.length} more</div>}
@@ -164,7 +175,7 @@ export function NodeTip({ rect, prefer = 'below', label, nodeType, category, des
       {!isLibrary && optionalSet > 0 && (
         <div className="ntip-sec">
           <div className="ntip-row">
-            <span className="ntip-key">optional</span>
+            <span className="ntip-key">Extra options</span>
             <span className="ntip-val">{optionalSet} set</span>
           </div>
         </div>

@@ -1,11 +1,21 @@
 import { GraphSpec } from '@/modules/editor/types'
 import { ValidateResponse } from '@/modules/runs/types'
 import { TOUR_EXPORT_DONE_EVENT } from './events'
+import { nodeLabel } from '../editor/nodes/lib/nodeMeta'
 
 export const DATASET_KEY = 'sample_products'
 export const RESULT_KEY = 'category_summary'
 
 export const PIPELINE_TYPES = ['filter', 'derive', 'group_by', 'sort', 'push_internal'] as const
+export type PipelineType = (typeof PIPELINE_TYPES)[number]
+
+const NODE_PURPOSE: Record<PipelineType, string> = {
+  filter: 'It keeps only the rows that match a condition.',
+  derive: 'It adds a new column computed from existing ones.',
+  group_by: 'It collapses rows into one row per group.',
+  sort: 'It orders the rows.',
+  push_internal: 'It saves the result as a new dataset.',
+}
 
 export const PIPELINE_PARAMS: Record<(typeof PIPELINE_TYPES)[number], Record<string, unknown>> = {
   filter: { expression: 'df.rating >= 4.5' },
@@ -35,6 +45,8 @@ export interface TourContext {
   spec: GraphSpec
   validation: ValidateResponse | null
   hasRun: boolean
+  runStatus?: string
+  selectedNodeType?: string
 }
 
 export interface TourStep {
@@ -46,7 +58,12 @@ export interface TourStep {
   ensureDock?: 'errors' | 'run'
   action?: 'download-sample'
   hint?: 'click' | 'drag' | 'connect'
-  assist?: 'click' | 'import' | 'drop-fetch' | 'drop-nodes' | 'connect' | 'fill' | 'run'
+  assist?: 'click' | 'import' | 'drop-fetch' | 'drop-nodes' | 'connect' | 'fill-node' | 'run'
+  bookend?: boolean
+  outcome?: string
+  autoMs?: number
+  focusAfter?: string
+  nodeType?: PipelineType
   advanceOnClick?: boolean
   closeInspectors?: boolean
   hideInspector?: boolean
@@ -64,6 +81,7 @@ export interface StepView {
   body: string
   targets: string[]
   from?: string
+  hideHint?: boolean
 }
 
 export function nextNodeType(spec: GraphSpec) {
@@ -86,6 +104,19 @@ export function missingConnections(spec: GraphSpec): [string, string][] {
 
 export function stepView(step: TourStep, ctx: TourContext): StepView {
   const base: StepView = { title: step.title, body: step.body, targets: targetsOf(step) }
+  if (step.nodeType) {
+    const node = `[data-tour="canvas-node-${step.nodeType}"]`
+    if (ctx.selectedNodeType !== step.nodeType) {
+      return { title: step.title, body: `Click the **${nodeLabel(step.nodeType)}** node to open its settings.`, targets: [node] }
+    }
+    return { ...base, targets: ['.fi', node], hideHint: true }
+  }
+  if (step.id === 'watch' && (ctx.runStatus === 'failed' || ctx.runStatus === 'cancelled')) {
+    return {
+      ...base,
+      body: `The run **${ctx.runStatus}**. Check the **Errors** and **History** tabs to see why, fix the pipeline and press **Run** again.`,
+    }
+  }
   if (step.id === 'fetch') return { ...base, from: `[data-tour="resource-${DATASET_KEY}"]` }
   if (step.id === 'nodes') {
     const type = nextNodeType(ctx.spec)
@@ -94,7 +125,7 @@ export function stepView(step: TourStep, ctx: TourContext): StepView {
     const item = `[data-tour="node-${type}"]`
     return {
       title: step.title,
-      body: `Drag **${type}** onto the canvas (${placed + 1} of ${PIPELINE_TYPES.length}). Press **/** to search.`,
+      body: `Drag **${nodeLabel(type)}** onto the canvas (${placed + 1} of ${PIPELINE_TYPES.length}). ${NODE_PURPOSE[type]} Press **/** to search.`,
       targets: [item, '.ed-canvas'],
       from: item,
     }
@@ -127,24 +158,32 @@ export function isChain(spec: GraphSpec) {
   return types.length === expected.length && types.every((type, index) => type === expected[index])
 }
 
-function isConfigured(ctx: TourContext) {
-  const filled = PIPELINE_TYPES.every((type) => {
+function isFilled(value: unknown) {
+  if (value === undefined || value === null || value === '') return false
+  if (Array.isArray(value)) return value.length > 0
+  if (typeof value === 'object') return Object.keys(value as object).length > 0
+  return true
+}
+
+function nodeConfigured(type: PipelineType) {
+  return (ctx: TourContext) => {
     const node = ctx.spec.nodes.find((n) => n.type === type)
-    return node && Object.keys(node.params ?? {}).length > 0
-  })
-  return filled && isChain(ctx.spec) && ctx.validation?.valid === true
+    return Boolean(node) && Object.keys(PIPELINE_PARAMS[type]).every((key) => isFilled(node?.params?.[key]))
+  }
 }
 
 export const TOUR_STEPS: TourStep[] = [
   {
     id: 'welcome',
+    bookend: true,
     title: 'Quick tour',
-    body: 'Import a dataset, build a pipeline, **run** it and **export** the result. Every step is a real action.',
+    body: 'In about 3 minutes you will import a dataset, build a 5-step pipeline, **run** it and **export** the result. Three ideas first: a **resource** is a dataset, a **node** is one operation on it, and a **pipeline** is nodes connected left to right.',
   },
   {
     id: 'import',
-    title: '1. Import a dataset',
-    body: `Click **Import dataset**, pick \`sample_products.csv\` and keep the name \`${DATASET_KEY}\`.`,
+    title: 'Import a dataset',
+    body: `Click **Import dataset**, pick \`sample_products.csv\` and keep the name \`${DATASET_KEY}\`. The dialog also lets you choose the format and whether to overwrite an existing dataset.`,
+    outcome: 'The file is stored as a **resource**. Any pipeline in this workspace can read it by name.',
     target: '[data-tour="rs-import"]',
     ensureSidebar: 'resources',
     action: 'download-sample',
@@ -154,9 +193,11 @@ export const TOUR_STEPS: TourStep[] = [
   },
   {
     id: 'preview',
-    title: '2. Preview it',
-    body: `Click **${DATASET_KEY}** to browse its rows and columns.`,
+    title: 'Preview it',
+    body: `Click **${DATASET_KEY}** to open a read-only preview. Look at the column names and types: \`category\`, \`price\`, \`stock\` and \`rating\` are used next.`,
+    outcome: 'Previews load one page at a time, so large datasets stay fast. You can drag and resize this panel.',
     target: `[data-tour="resource-${DATASET_KEY}"]`,
+    focusAfter: '.ri',
     ensureSidebar: 'resources',
     advanceOnClick: true,
     hint: 'click',
@@ -164,8 +205,10 @@ export const TOUR_STEPS: TourStep[] = [
   },
   {
     id: 'fetch',
-    title: '3. Drag it onto the canvas',
-    body: `Drag **${DATASET_KEY}** from the sidebar onto the **canvas**. It becomes a \`fetch_internal\` node.`,
+    title: 'Drag it onto the canvas',
+    body: `Drag **${DATASET_KEY}** from the sidebar onto the **canvas**. A resource becomes a **Load dataset** node, the source of your pipeline.`,
+    outcome: 'Every pipeline starts from a source node. Data flows from left to right.',
+    autoMs: 4500,
     target: [`[data-tour="resource-${DATASET_KEY}"]`, '.ed-canvas'],
     ensureSidebar: 'resources',
     closeInspectors: true,
@@ -176,8 +219,10 @@ export const TOUR_STEPS: TourStep[] = [
   },
   {
     id: 'nodes',
-    title: '4. Add the processing nodes',
-    body: 'Drag these 5 nodes onto the canvas: `filter`, `derive`, `group_by`, `sort`, `push_internal`. Press **/** to search.',
+    title: 'Add the processing nodes',
+    body: 'Drag these 5 nodes onto the canvas: **Filter rows** keeps matching rows, **Calculate column** adds a column, **Group & summarize** aggregates, **Sort rows** orders, **Save as dataset** saves the result. Press **/** to search.',
+    outcome: 'All five nodes are on the canvas. Next you wire them together.',
+    autoMs: 4500,
     target: '.ed-canvas',
     ensureSidebar: 'nodes',
     closeInspectors: true,
@@ -188,8 +233,9 @@ export const TOUR_STEPS: TourStep[] = [
   },
   {
     id: 'connect',
-    title: '5. Connect them in order',
-    body: 'Drag from a node’s **right dot** to the next node’s **left dot**: `fetch_internal → filter → derive → group_by → sort → push_internal`.',
+    title: 'Connect them in order',
+    body: 'Drag from a node’s **right dot** to the next node’s **left dot**: **Load dataset → Filter rows → Calculate column → Group & summarize → Sort rows → Save as dataset**.',
+    outcome: 'The chain is complete. Each node receives the output of the node before it, so order matters.',
     target: '.react-flow',
     closeInspectors: true,
     hideInspector: true,
@@ -198,18 +244,67 @@ export const TOUR_STEPS: TourStep[] = [
     isDone: (ctx) => isChain(ctx.spec),
   },
   {
-    id: 'configure',
-    title: '6. Configure and validate',
-    body: 'Nodes with a **!** badge still need settings, and the **Errors** tab lists them. Set them by hand, or let the tour fill them in.',
-    target: ['[data-tour="dock"]', '.react-flow'],
+    id: 'errors',
+    title: 'Find what is missing',
+    body: 'Nodes with a **!** badge still need settings. The **Errors** tab lists each problem, and clicking one jumps to its node. You will fix them one node at a time.',
+    target: '[data-tour="dock"]',
     ensureDock: 'errors',
-    assist: 'fill',
-    isDone: isConfigured,
+  },
+  {
+    id: 'cfg-filter',
+    title: 'Set up Filter rows',
+    body: 'Pick the column **rating**, choose the operator **≥** and type the value **4.5**.',
+    outcome: 'Rows rated below 4.5 are dropped before the next node sees the data.',
+    nodeType: 'filter',
+    hint: 'click',
+    assist: 'fill-node',
+    isDone: nodeConfigured('filter'),
+  },
+  {
+    id: 'cfg-derive',
+    title: 'Set up Calculate column',
+    body: 'Set **New column name** to `inventory_value`, then in **Formula** pick **price**, choose **×** and pick **stock**.',
+    outcome: 'A new column `inventory_value` now exists. Each node’s inspector lists the columns available at that point in the chain.',
+    nodeType: 'derive',
+    hint: 'click',
+    assist: 'fill-node',
+    isDone: nodeConfigured('derive'),
+  },
+  {
+    id: 'cfg-group_by',
+    title: 'Set up Group & summarize',
+    body: 'Set **Group by** to `category`, then add calculations: `inventory_value` → **Sum** and `rating` → **Average**.',
+    outcome: 'The data now has one row per category, with the total inventory value and the average rating.',
+    nodeType: 'group_by',
+    hint: 'click',
+    assist: 'fill-node',
+    isDone: nodeConfigured('group_by'),
+  },
+  {
+    id: 'cfg-sort',
+    title: 'Set up Sort rows',
+    body: 'Set **Sort by** to `inventory_value` and turn on **Largest first**.',
+    outcome: 'The biggest categories come first, so Electronics should lead.',
+    nodeType: 'sort',
+    hint: 'click',
+    assist: 'fill-node',
+    isDone: nodeConfigured('sort'),
+  },
+  {
+    id: 'cfg-push_internal',
+    title: 'Set up Save as dataset',
+    body: `Set **Dataset name** to \`${RESULT_KEY}\`. This is the name of the output dataset.`,
+    outcome: 'The output name is set. After the run it will appear in **Resources**, ready to preview and export.',
+    nodeType: 'push_internal',
+    hint: 'click',
+    assist: 'fill-node',
+    isDone: nodeConfigured('push_internal'),
   },
   {
     id: 'run',
-    title: '7. Run it',
-    body: 'Press **Run** (Ctrl/Cmd + Enter).',
+    title: 'Run it',
+    body: 'Press **Run** (Ctrl/Cmd + Enter). The pipeline is validated first, and if something is missing the **Errors** tab opens instead.',
+    outcome: 'The run is queued and a worker picks it up. Changes are autosaved, so the run uses exactly what you see.',
     target: '[data-tour="run-btn"]',
     hint: 'click',
     assist: 'run',
@@ -217,18 +312,21 @@ export const TOUR_STEPS: TourStep[] = [
   },
   {
     id: 'watch',
-    title: '8. Watch it progress',
-    body: 'The **Run** tab shows each node starting and finishing. Wait for **completed**, then **category_summary** appears in the **Resources** tab.',
+    title: 'Watch it progress',
+    body: 'The **Run** tab lists events as they happen: validating, parsing, compiled, then each node starting and finishing. Wait for **completed**.',
+    outcome: `**${RESULT_KEY}** was written to **Resources**. The **HISTORY** line in the output lists every step that produced it.`,
     target: ['[data-tour="dock"]', '[data-tour="rail-resources"]'],
     ensureDock: 'run',
     ensureSidebar: 'resources',
-    isDone: (ctx) => ctx.resourceKeys.includes(RESULT_KEY),
+    isDone: (ctx) => ctx.runStatus === 'completed',
   },
   {
     id: 'result',
-    title: '9. Inspect the result',
+    title: 'Inspect the result',
     body: `Click **${RESULT_KEY}** to preview it. **Electronics** should come first (about 29,725.87).`,
+    outcome: 'Electronics leads because it has the highest total of price × stock among products rated 4.5 or higher.',
     target: `[data-tour="resource-${RESULT_KEY}"]`,
+    focusAfter: '.ri',
     ensureSidebar: 'resources',
     advanceOnClick: true,
     hint: 'click',
@@ -236,8 +334,9 @@ export const TOUR_STEPS: TourStep[] = [
   },
   {
     id: 'export',
-    title: '10. Export it',
+    title: 'Export it',
     body: 'Click the **export icon**, choose a format, then press **Download**.',
+    outcome: 'Exports run as background jobs too, so this one is also listed in **History**.',
     target: `[data-tour="resource-${RESULT_KEY}"] [data-tour="resource-export"]`,
     ensureSidebar: 'resources',
     hint: 'click',
@@ -246,7 +345,8 @@ export const TOUR_STEPS: TourStep[] = [
   },
   {
     id: 'done',
+    bookend: true,
     title: 'You are all set',
-    body: 'Next: **History** for past runs, **Share** to invite a teammate, **?** for shortcuts. Replay this tour from the **Tour** button.',
+    body: 'Next: **History** lists every run, **Share** invites teammates (viewers can look, members can edit) and **?** shows shortcuts. Try changing the rating threshold in **filter** and press **Run** again. Replay this tour from the **Tour** button.',
   },
 ]

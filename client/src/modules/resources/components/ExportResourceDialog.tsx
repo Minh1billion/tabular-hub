@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react'
+import { FormEvent, useEffect, useRef, useState } from 'react'
 import { Modal } from '@/shared/components/ui/Modal'
 import { Button } from '@/shared/components/ui/Button'
 import { Badge } from '@/shared/components/ui/Badge'
@@ -11,6 +11,7 @@ import { useRunEventHistory } from '@/modules/runs/hooks-event-history'
 import { useExportDownloadUrl, useExportResource } from '../hooks'
 import { TOUR_EXPORT_DONE_EVENT } from '@/modules/onboarding/events'
 
+const AUTO_CLOSE_MS = 900
 const FORMATS = ['csv', 'parquet', 'arrow', 'json'].map((value) => ({ value, label: value }))
 
 interface ExportResourceDialogProps {
@@ -21,6 +22,10 @@ interface ExportResourceDialogProps {
 
 export function ExportResourceDialog({ workspaceId, resourceKey, onClose }: ExportResourceDialogProps) {
   const [format, setFormat] = useState('csv')
+  const [downloaded, setDownloaded] = useState(false)
+  const downloadedRef = useRef(false)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
 
   const exportResource = useExportResource(workspaceId, resourceKey)
   const { data: run } = useRunTracking(workspaceId, exportResource.data?.id)
@@ -42,7 +47,28 @@ export function ExportResourceDialog({ workspaceId, resourceKey, onClose }: Expo
   const errorMessage = failed ? (lastEvent?.data?.error as string | undefined) : undefined
   const downloadFilename = `${resourceKey}.${format}`
 
+  useEffect(() => {
+    if (!completed || !downloadUrl || downloadedRef.current) return
+    downloadedRef.current = true
+    const link = document.createElement('a')
+    link.href = downloadUrl
+    link.download = downloadFilename
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.dispatchEvent(new Event(TOUR_EXPORT_DONE_EVENT))
+    setDownloaded(true)
+  }, [completed, downloadUrl, downloadFilename])
+
+  useEffect(() => {
+    if (!downloaded) return
+    const timer = setTimeout(() => onCloseRef.current(), AUTO_CLOSE_MS)
+    return () => clearTimeout(timer)
+  }, [downloaded])
+
   function handleFormatChange(nextFormat: string) {
+    downloadedRef.current = false
+    setDownloaded(false)
     setFormat(nextFormat)
     if (exportResource.data || exportResource.isError) {
       exportResource.reset()
@@ -92,7 +118,7 @@ export function ExportResourceDialog({ workspaceId, resourceKey, onClose }: Expo
             </Badge>
             {failed && <span className="grow">{errorMessage ?? 'Export failed'}</span>}
             {completed && (
-              <span className="grow">{downloadUrl ? `Ready: ${downloadFilename}` : 'Preparing download link…'}</span>
+              <span className="grow">{downloadUrl ? `Downloading ${downloadFilename}…` : 'Preparing download link…'}</span>
             )}
           </div>
         )}
@@ -109,7 +135,7 @@ export function ExportResourceDialog({ workspaceId, resourceKey, onClose }: Expo
                 className="btn btn-primary btn-sm"
                 onClick={() => window.dispatchEvent(new Event(TOUR_EXPORT_DONE_EVENT))}
               >
-                Download
+                Download again
               </a>
             ) : isDownloadError ? (
               <Button type="button" size="sm" onClick={() => refetchDownloadUrl()}>
