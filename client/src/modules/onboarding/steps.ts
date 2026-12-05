@@ -218,9 +218,10 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 'watch',
     title: '8. Watch it progress',
-    body: 'The **Run** tab shows each node starting and finishing. Wait for **completed**.',
-    target: '[data-tour="dock"]',
+    body: 'The **Run** tab shows each node starting and finishing. Wait for **completed**, then **category_summary** appears in the **Resources** tab.',
+    target: ['[data-tour="dock"]', '[data-tour="rail-resources"]'],
     ensureDock: 'run',
+    ensureSidebar: 'resources',
     isDone: (ctx) => ctx.resourceKeys.includes(RESULT_KEY),
   },
   {

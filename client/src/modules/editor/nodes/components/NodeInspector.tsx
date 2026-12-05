@@ -237,7 +237,7 @@ export function NodeInspector({
       ) : required.length === 0 && optional.length === 0 ? (
         <p className="dock-empty">No params for this node.</p>
       ) : (
-        <fieldset disabled={readOnly} className="insp-grid border-0 p-0 m-0 min-w-0">
+        <fieldset disabled={readOnly} className="insp-grid border-0 m-0 min-w-0">
           {required.map(([f, t]) => renderField(f, t, true))}
           {optional.map(([f, t]) => renderField(f, t, false))}
         </fieldset>

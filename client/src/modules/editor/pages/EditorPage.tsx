@@ -330,7 +330,10 @@ export function EditorPage() {
       }
     },
     onAccessLost: () => queryClient.invalidateQueries({ queryKey: workspaceQueryKey(workspaceId) }),
-    onResourcesChanged: () => {
+    onResourcesChanged: (key, action) => {
+      if (action === 'deleted' && key) {
+        queryClient.removeQueries({ queryKey: [...resourcesQueryKey(workspaceId), key] })
+      }
       queryClient.invalidateQueries({ queryKey: resourcesQueryKey(workspaceId) })
       queryClient.invalidateQueries({ queryKey: workspacesQueryKey })
     },

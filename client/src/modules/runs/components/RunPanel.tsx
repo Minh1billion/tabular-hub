@@ -5,6 +5,7 @@ import { ApiError } from '@/shared/lib/api-client'
 import { useRunEvents } from '../hooks-events'
 import { TERMINAL_RUN_EVENTS } from '../types'
 import { resourcesQueryKey } from '@/modules/resources/hooks'
+import { workspacesQueryKey } from '@/modules/workspace/hooks'
 import { useCancelRun, useRun } from '../hooks'
 import { RunBadge } from './RunBadge'
 import { RunEventTimeline } from './RunEventTimeline'
@@ -49,10 +50,15 @@ export function RunPanel({ workspaceId, runId, initialStatus }: RunPanelProps) {
   }, [finished, hasTerminalEvent, runId, refresh])
 
   useEffect(() => {
-    if (status === 'completed') {
+    if (status !== 'completed') return
+    const refresh = () => {
       queryClient.invalidateQueries({ queryKey: resourcesQueryKey(workspaceId) })
+      queryClient.invalidateQueries({ queryKey: workspacesQueryKey })
     }
-  }, [status, workspaceId])
+    refresh()
+    const timers = [1000, 3000, 6000].map((delay) => setTimeout(refresh, delay))
+    return () => timers.forEach(clearTimeout)
+  }, [status, workspaceId, runId])
 
   const canCancel = status === 'queued' || status === 'running'
 
