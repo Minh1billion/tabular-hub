@@ -211,10 +211,16 @@ def process_task(engine_lifecycle: EngineLifecycle, run_id: str, reclaimed: bool
                                 else:
                                     db.add(ResourceUsage(workspace_id=run.workspace_id, key=run.spec["key"], size_bytes=run.spec["size_bytes"]))
                             db.commit()
-                            if event["event"] == "completed" and run.kind == "import":
+                            if event["event"] == "completed" and run.kind in ("import", "pipeline"):
+                                is_import = run.kind == "import"
                                 try:
                                     publish_workspace_event(
-                                        run.workspace_id, {"type": "resource.changed", "action": "imported", "key": run.spec["key"]}
+                                        run.workspace_id,
+                                        {
+                                            "type": "resource.changed",
+                                            "action": "imported" if is_import else "created",
+                                            "key": run.spec["key"] if is_import else "",
+                                        },
                                     )
                                 except Exception:
                                     logger.warning("failed to publish resource.changed for run %s", run_id, exc_info=True)

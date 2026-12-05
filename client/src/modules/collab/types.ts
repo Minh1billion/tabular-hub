@@ -45,7 +45,7 @@ export type ServerMessage =
   | ({ type: 'lock.denied'; reason: string } & Partial<LockEntry> & LockTarget)
   | ({ type: 'lock.lost' } & LockTarget)
   | { type: 'spec.updated'; version: number; spec: unknown; actor_id: string }
-  | { type: 'resource.changed'; action: 'imported' | 'deleted'; key: string }
+  | { type: 'resource.changed'; action: 'imported' | 'created' | 'deleted'; key: string }
   | { type: 'kicked'; reason: string }
   | { type: 'pong' }
   | { type: 'error'; message: string }

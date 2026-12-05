@@ -81,7 +81,8 @@ export function useDeleteResource(workspaceId: string) {
 
   return useMutation({
     mutationFn: (key: string) => deleteResource(workspaceId, key),
-    onSuccess: () => {
+    onSuccess: (_, key) => {
+      queryClient.removeQueries({ queryKey: [...resourcesQueryKey(workspaceId), key] })
       queryClient.invalidateQueries({ queryKey: resourcesQueryKey(workspaceId) })
       queryClient.invalidateQueries({ queryKey: workspacesQueryKey })
     },
