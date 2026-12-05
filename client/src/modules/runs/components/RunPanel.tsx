@@ -22,6 +22,7 @@ function isTerminal(status: string | undefined) {
 export function RunPanel({ workspaceId, runId, initialStatus }: RunPanelProps) {
   const [status, setStatus] = useState(initialStatus)
   const { events, latestEvent, refresh } = useRunEvents(workspaceId, runId)
+  // Polling fallback: if the live stream drops or misses the final event the status still converges.
   const { data: polledRun } = useRun(workspaceId, runId)
   const cancelRun = useCancelRun(workspaceId)
   const queryClient = useQueryClient()
@@ -42,6 +43,7 @@ export function RunPanel({ workspaceId, runId, initialStatus }: RunPanelProps) {
   const finished = isTerminal(status)
   const hasTerminalEvent = Boolean(latestEvent && isTerminal(latestEvent.event))
 
+  // Finished according to polling but the timeline never saw the final events: load them from history.
   useEffect(() => {
     if (!finished || hasTerminalEvent || refreshedForRef.current === runId) return
     refreshedForRef.current = runId

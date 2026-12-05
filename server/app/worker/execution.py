@@ -10,6 +10,11 @@ def execute_events(
     cancel_check: Callable[[], bool],
     lifecycle=None,
 ) -> Iterator[dict[str, Any]]:
+    """Run one unit of engine work and stream its events.
+
+    Without ``lifecycle`` the process-wide engine is started on demand, which is
+    what the isolated child process does.
+    """
     if lifecycle is None:
         from app.core.engine import engine_lifecycle
 

@@ -23,7 +23,7 @@ if [[ "${1:-}" == "--no-build" ]]; then
 fi
 
 echo "==> Starting docker compose stack..."
-docker compose --profile "${NODE_ENV:-development}" up -d ${BUILD_FLAG}
+docker compose up -d ${BUILD_FLAG}
 
 echo "==> Waiting for server to become healthy on :8000..."
 for i in $(seq 1 30); do

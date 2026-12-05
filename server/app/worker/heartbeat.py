@@ -16,6 +16,7 @@ def aware(value: datetime | None) -> datetime | None:
     return value
 
 def has_fresh_heartbeat(run: Run, now: datetime | None = None) -> bool:
+    """True when some worker refreshed this run's heartbeat recently enough to be presumed alive."""
     beat = aware(run.heartbeat_at)
     if beat is None:
         return False
@@ -23,6 +24,13 @@ def has_fresh_heartbeat(run: Run, now: datetime | None = None) -> bool:
     return beat >= now - timedelta(seconds=settings.RUN_STALE_AFTER_SECONDS)
 
 class RunHeartbeat:
+    """Refreshes ``runs.heartbeat_at`` from a background thread while a run executes.
+
+    The refresh is fenced on ``attempt`` and on a live status. When it matches no
+    row, the run was finalized or taken over elsewhere (watchdog, timeout, another
+    worker) and ``lost`` turns true so the executor can stop writing results.
+    """
+
     def __init__(self, run_id, attempt: int, interval: float | None = None):
         self._run_id = run_id
         self._attempt = attempt

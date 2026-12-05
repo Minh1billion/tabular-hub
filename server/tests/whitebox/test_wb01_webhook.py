@@ -1,3 +1,4 @@
+"""WB-01 - handle_webhook_event (app/billing/service.py). V(G) = 10, 10 basis paths."""
 import uuid
 from datetime import datetime, timezone
 from types import SimpleNamespace
@@ -22,6 +23,7 @@ def make_sub(tier="pro", status="active"):
 
 
 def make_db(*first_results):
+    """db.query(...).filter(...).first() lan luot tra ve cac gia tri truyen vao."""
     db = MagicMock()
     db.query.return_value.filter.return_value.first.side_effect = list(first_results)
     return db
@@ -61,6 +63,7 @@ def recorded_event_id(db):
     return added.stripe_event_id
 
 
+# P1: D1 = T (su kien da xu ly) -> thoat som
 def test_wb_tc_01_duplicate_event_is_ignored(stripe_event):
     stripe_event(event("invoice.payment_failed", {"customer": "cus_1"}))
     db = make_db(object())
@@ -69,6 +72,7 @@ def test_wb_tc_01_duplicate_event_is_ignored(stripe_event):
     db.commit.assert_not_called()
 
 
+# P2: checkout.session.completed
 def test_wb_tc_02_checkout_completed(stripe_event, monkeypatch):
     sub = make_sub(tier="free", status="incomplete")
     sub.stripe_subscription_id = None
@@ -82,6 +86,7 @@ def test_wb_tc_02_checkout_completed(stripe_event, monkeypatch):
     assert recorded_event_id(db) == "evt_1"
 
 
+# P3: subscription created/updated, tim thay sub, tier hop le
 @pytest.mark.parametrize("etype", ["customer.subscription.created", "customer.subscription.updated"])
 def test_wb_tc_03_subscription_updated_with_known_price(stripe_event, etype):
     sub = make_sub(tier="free")
@@ -95,6 +100,7 @@ def test_wb_tc_03_subscription_updated_with_known_price(stripe_event, etype):
     recorded_event_id(db)
 
 
+# P4: tim thay sub nhung price khong khop tier nao -> giu nguyen tier
 def test_wb_tc_04_subscription_updated_with_unknown_price(stripe_event):
     sub = make_sub(tier="pro")
     stripe_event(event("customer.subscription.updated", updated_obj("price_other", "past_due")))
@@ -105,14 +111,16 @@ def test_wb_tc_04_subscription_updated_with_unknown_price(stripe_event):
     recorded_event_id(db)
 
 
+# P5: subscription updated nhung khong co sub trong DB
 def test_wb_tc_05_subscription_updated_but_sub_not_found(stripe_event):
     stripe_event(event("customer.subscription.updated", updated_obj()))
     db = make_db(None, None)
     service.handle_webhook_event(db, b"{}", "sig")
-    assert db.commit.call_count == 1
+    assert db.commit.call_count == 1  # chi commit khi ghi nhan event da xu ly
     recorded_event_id(db)
 
 
+# P6: subscription deleted, tim thay sub
 def test_wb_tc_06_subscription_deleted(stripe_event):
     sub = make_sub(tier="pro")
     stripe_event(event("customer.subscription.deleted", {"id": SUB_ID}))
@@ -122,6 +130,7 @@ def test_wb_tc_06_subscription_deleted(stripe_event):
     recorded_event_id(db)
 
 
+# P7: subscription deleted nhung khong co sub
 def test_wb_tc_07_subscription_deleted_but_sub_not_found(stripe_event):
     stripe_event(event("customer.subscription.deleted", {"id": SUB_ID}))
     db = make_db(None, None)
@@ -130,6 +139,7 @@ def test_wb_tc_07_subscription_deleted_but_sub_not_found(stripe_event):
     recorded_event_id(db)
 
 
+# P8: invoice.payment_failed, tim thay sub
 def test_wb_tc_08_payment_failed(stripe_event):
     sub = make_sub(tier="pro", status="active")
     stripe_event(event("invoice.payment_failed", {"customer": "cus_1"}))
@@ -140,6 +150,7 @@ def test_wb_tc_08_payment_failed(stripe_event):
     recorded_event_id(db)
 
 
+# P9: invoice.payment_failed nhung khong co sub
 def test_wb_tc_09_payment_failed_but_sub_not_found(stripe_event):
     stripe_event(event("invoice.payment_failed", {"customer": "cus_x"}))
     db = make_db(None, None)
@@ -148,14 +159,16 @@ def test_wb_tc_09_payment_failed_but_sub_not_found(stripe_event):
     recorded_event_id(db)
 
 
+# P10: loai su kien khong duoc ho tro -> chi ghi nhan da xu ly
 def test_wb_tc_10_unknown_event_type(stripe_event):
     stripe_event(event("charge.succeeded", {}))
     db = make_db(None)
     service.handle_webhook_event(db, b"{}", "sig")
-    assert db.query.call_count == 1
+    assert db.query.call_count == 1  # chi truy van kiem tra trung lap
     recorded_event_id(db)
 
 
+# Bo sung: chu ky khong hop le -> ngoai le lan truyen, khong ghi DB
 def test_wb_tc_11_invalid_signature_raises(monkeypatch):
     def boom(*a, **k):
         raise ValueError("bad signature")

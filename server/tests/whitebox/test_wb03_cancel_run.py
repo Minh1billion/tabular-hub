@@ -1,3 +1,4 @@
+"""WB-03 - request_cancel_run (app/run/service.py). V(G) = 5, 5 basis paths."""
 import uuid
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -22,6 +23,7 @@ def make_run(status):
     return SimpleNamespace(id=uuid.uuid4(), status=status)
 
 
+# P1: dang cancelling -> tra ve ngay (idempotent)
 def test_wb_tc_19_already_cancelling_is_idempotent():
     db = make_db(1)
     run = make_run("cancelling")
@@ -30,6 +32,7 @@ def test_wb_tc_19_already_cancelling_is_idempotent():
     db.query.assert_not_called()
 
 
+# P2: run dang queued -> cancelled
 def test_wb_tc_20_cancel_queued_run():
     db = make_db(1)
     run = make_run("queued")
@@ -41,6 +44,7 @@ def test_wb_tc_20_cancel_queued_run():
     db.refresh.assert_called_once_with(run)
 
 
+# P3: run dang running -> cancelling
 def test_wb_tc_21_cancel_running_run():
     db = make_db(1)
     run = make_run("running")
@@ -49,6 +53,7 @@ def test_wb_tc_21_cancel_running_run():
     db.commit.assert_called_once()
 
 
+# P4: trang thai khac (da ket thuc / pending_upload) -> ConflictError
 @pytest.mark.parametrize("status", ["completed", "failed", "cancelled", "pending_upload"])
 def test_wb_tc_22_cancel_in_other_status_conflicts(status):
     db = make_db(1)
@@ -59,6 +64,7 @@ def test_wb_tc_22_cancel_in_other_status_conflicts(status):
     db.commit.assert_not_called()
 
 
+# P5: queued nhung bi worker doi trang thai truoc (updated == 0) -> ConflictError
 def test_wb_tc_23_race_condition_on_queued_run():
     db = make_db(0)
     run = make_run("queued")
@@ -67,6 +73,7 @@ def test_wb_tc_23_race_condition_on_queued_run():
     db.commit.assert_called_once()
 
 
+# Bo sung: race condition o nhanh running
 def test_wb_tc_24_race_condition_on_running_run():
     db = make_db(0)
     run = make_run("running")
