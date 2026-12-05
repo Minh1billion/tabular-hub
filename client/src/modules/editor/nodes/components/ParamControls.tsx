@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Checkbox } from '@/shared/components/ui/Checkbox'
 import { IconButton } from '@/shared/components/ui/IconButton'
 import { Input } from '@/shared/components/ui/Input'
@@ -20,9 +20,11 @@ import {
   parseNumber,
   valueKind,
 } from '../lib/params'
+import { defaultMapValue, enumLabel, orderedEnum, paramInfo } from '../lib/nodeMeta'
 
 export interface ParamContext {
   workspaceId: string
+  nodeType: string
   params: Record<string, unknown>
   schema?: NodeSchema
   inPorts: string[] | null
@@ -32,6 +34,7 @@ export interface ParamContext {
 export interface ControlProps {
   meta: ParamMeta
   typeName: string
+  field: string
   value: unknown
   onChange: (value: unknown) => void
   ctx: ParamContext
@@ -43,7 +46,31 @@ type Meta<K extends ParamMeta['kind']> = Extract<ParamMeta, { kind: K }>
 
 type SubProps<K extends ParamMeta['kind']> = Omit<ControlProps, 'meta' | 'typeName'> & { meta: Meta<K> }
 
-type MapRow = [string, unknown]
+interface MapRow {
+  id: number
+  key: string
+  value: unknown
+}
+
+let rowSequence = 0
+
+function blankRow(): MapRow {
+  rowSequence += 1
+  return { id: rowSequence, key: '', value: undefined }
+}
+
+function rowsFrom(value: unknown): MapRow[] {
+  const entries = isRecord(value) ? Object.entries(value) : []
+  if (entries.length === 0) return [blankRow()]
+  return entries.map(([key, entryValue]) => {
+    rowSequence += 1
+    return { id: rowSequence, key, value: entryValue }
+  })
+}
+
+function snapshot(value: unknown) {
+  return JSON.stringify(value ?? null)
+}
 
 function ListTextInput({ value, onChange }: { value: unknown; onChange: (value: unknown) => void }) {
   const [draft, setDraft] = useState<string | null>(null)
@@ -52,7 +79,7 @@ function ListTextInput({ value, onChange }: { value: unknown; onChange: (value: 
   return (
     <Input
       value={text}
-      placeholder="col_a, col_b"
+      placeholder="Column names, separated by commas"
       onChange={(e) => {
         setDraft(e.target.value)
         onChange(
@@ -70,7 +97,7 @@ function ColumnSelect({ meta, value, onChange, ctx, placeholder, exclude }: SubP
   const current = typeof value === 'string' ? value : ''
 
   if (!hasSchema(ctx.schema) && !ctx.loading) {
-    return <Input value={current} placeholder="column name" onChange={(e) => onChange(e.target.value)} />
+    return <Input value={current} placeholder="Column name" onChange={(e) => onChange(e.target.value)} />
   }
 
   const options = inputColumns(ctx.schema, meta.scope, ctx.inPorts)
@@ -89,9 +116,52 @@ function ColumnSelect({ meta, value, onChange, ctx, placeholder, exclude }: SubP
   )
 }
 
-function ColumnPicker({ meta, value, onChange, ctx }: SubProps<'columns'>) {
+function ColumnChips({ meta, value, onChange, ctx }: SubProps<'columns'>) {
+  const selected = asStringList(value)
+
+  if (!hasSchema(ctx.schema) && !ctx.loading) {
+    return <ListTextInput value={value} onChange={onChange} />
+  }
+
+  const columns = inputColumns(ctx.schema, meta.scope, ctx.inPorts)
+  const known = new Set(columns.map((column) => column.name))
+  const options = columns
+    .filter((column) => matchesDtype(column, meta.dtype) && !selected.includes(column.name))
+    .map((column) => ({ value: column.name, label: column.name, hint: <DtypeBadge column={column} /> }))
+
+  return (
+    <div className="chips">
+      {selected.length > 0 && (
+        <div className="chips-row thin-scrollbar">
+          {selected.map((name) => (
+            <span key={name} className={cn('chip', !known.has(name) && !ctx.loading && 'gone')}>
+              <span className="chip-text">{name}</span>
+              <button type="button" aria-label={`Remove ${name}`} onClick={() => onChange(selected.filter((item) => item !== name))}>
+                <CloseIcon />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      <Select
+        value=""
+        options={options}
+        onChange={(name) => onChange([...selected, name])}
+        placeholder={selected.length > 0 ? 'Add another column' : 'Select a column'}
+        emptyText={selected.length > 0 ? 'No more columns' : emptyColumnsText(ctx.schema, meta.dtype)}
+        loading={ctx.loading}
+      />
+    </div>
+  )
+}
+
+function ColumnPicker({ meta, value, onChange, ctx, field }: SubProps<'columns'>) {
   const [query, setQuery] = useState('')
   const selected = asStringList(value)
+
+  if (paramInfo(ctx.nodeType, field)?.display === 'chips') {
+    return <ColumnChips meta={meta} value={value} onChange={onChange} ctx={ctx} field={field} />
+  }
 
   if (!hasSchema(ctx.schema) && !ctx.loading) {
     return <ListTextInput value={value} onChange={onChange} />
@@ -158,11 +228,14 @@ function ColumnPicker({ meta, value, onChange, ctx }: SubProps<'columns'>) {
   )
 }
 
-function EnumSelect({ meta, value, onChange, placeholder }: SubProps<'enum'>) {
+function EnumSelect({ meta, value, onChange, ctx, field, placeholder }: SubProps<'enum'>) {
   return (
     <Select
       value={typeof value === 'string' ? value : ''}
-      options={meta.options.map((option) => ({ value: option, label: option }))}
+      options={orderedEnum(ctx.nodeType, field, meta.options).map((option) => ({
+        value: option,
+        label: enumLabel(ctx.nodeType, field, option),
+      }))}
       onChange={onChange}
       placeholder={placeholder ?? 'Select…'}
     />
@@ -189,7 +262,7 @@ function NumberField({
       <Input
         inputMode="decimal"
         value={text}
-        placeholder={typeName}
+        placeholder="Number"
         onChange={(e) => {
           const next = e.target.value
           setDraft(next)
@@ -229,7 +302,7 @@ function TypedValue({ meta, value, onChange, ctx, placeholder }: SubProps<'value
     return <NumberField typeName="float" value={value} onChange={onChange} />
   }
 
-  return <TextField value={value} onChange={onChange} placeholder={placeholder ?? column?.dtype ?? 'value'} />
+  return <TextField value={value} onChange={onChange} placeholder={placeholder ?? 'Value'} />
 }
 
 function ResourceSelect({ value, onChange, ctx }: SubProps<'resource'>) {
@@ -240,80 +313,97 @@ function ResourceSelect({ value, onChange, ctx }: SubProps<'resource'>) {
       value={typeof value === 'string' ? value : ''}
       options={(data?.keys ?? []).map((key) => ({ value: key, label: key, icon: <TableIcon /> }))}
       onChange={onChange}
-      placeholder="Select a resource"
+      placeholder="Select a dataset"
       emptyText="No datasets yet — import one from the Resources tab"
       loading={isLoading}
     />
   )
 }
 
-function MapEditor({ meta, value, onChange, ctx }: SubProps<'map'>) {
-  const [rows, setRows] = useState<MapRow[]>(() => {
-    const initial: MapRow[] = isRecord(value) ? Object.entries(value) : []
-    const blank: MapRow[] = [['', undefined]]
-    return initial.length > 0 ? initial : blank
-  })
+function MapEditor({ meta, value, onChange, ctx, field }: SubProps<'map'>) {
+  const [rows, setRows] = useState<MapRow[]>(() => rowsFrom(value))
+  const emitted = useRef(snapshot(value))
+  const listRef = useRef<HTMLDivElement>(null)
+  const previousCount = useRef(rows.length)
+  const info = paramInfo(ctx.nodeType, field)
+  const reserved = info?.exclude ? new Set(asStringList(ctx.params[info.exclude])) : new Set<string>()
+
+  useEffect(() => {
+    const incoming = snapshot(value)
+    if (incoming === emitted.current) return
+    emitted.current = incoming
+    setRows(rowsFrom(value))
+  }, [value])
+
+  useEffect(() => {
+    if (rows.length > previousCount.current) listRef.current?.scrollTo({ top: listRef.current.scrollHeight })
+    previousCount.current = rows.length
+  }, [rows.length])
 
   function commit(next: MapRow[]) {
-    const rest = next.length > 0 ? next : [['', undefined] as MapRow]
-    setRows(rest)
-    const filled = rest.filter(([key]) => key !== '')
-    onChange(filled.length > 0 ? Object.fromEntries(filled) : undefined)
+    const kept = next.length > 0 ? next : [blankRow()]
+    setRows(kept)
+    const filled = kept.filter((row) => row.key !== '')
+    const result = filled.length > 0 ? Object.fromEntries(filled.map((row) => [row.key, row.value])) : undefined
+    emitted.current = snapshot(result)
+    onChange(result)
   }
 
-  function update(index: number, key: string, entryValue: unknown) {
-    const nextRow: MapRow = [key, entryValue]
-    commit(rows.map((row, i): MapRow => (i === index ? nextRow : row)))
+  function setKey(row: MapRow, key: string) {
+    const group = inputColumns(ctx.schema, undefined, ctx.inPorts).find((column) => column.name === key)?.group
+    const entry = row.value === undefined ? defaultMapValue(ctx.nodeType, field, group) : row.value
+    commit(rows.map((item) => (item.id === row.id ? { ...item, key, value: entry } : item)))
+  }
+
+  function setEntry(row: MapRow, entry: unknown) {
+    commit(rows.map((item) => (item.id === row.id ? { ...item, value: entry } : item)))
   }
 
   return (
     <div className="kv">
-      {rows.map(([key, entryValue], index) => (
-        <div className="kv-row" key={index}>
-          <MetaControl
-            meta={meta.key}
-            typeName="str"
-            value={key}
-            onChange={(next) => update(index, next == null ? '' : String(next), entryValue)}
-            ctx={ctx}
-            exclude={new Set(rows.filter((_, i) => i !== index).map(([otherKey]) => otherKey))}
-          />
-          <MetaControl
-            meta={meta.value}
-            typeName="str"
-            value={entryValue}
-            onChange={(next) => update(index, key, next)}
-            ctx={ctx}
-          />
-          <IconButton size="sm" flat tip="Remove" onClick={() => commit(rows.filter((_, i) => i !== index))}>
-            <CloseIcon />
-          </IconButton>
-        </div>
-      ))}
-      <button type="button" className="cols-link kv-add" onClick={() => setRows([...rows, ['', undefined]])}>
-        + Add row
+      <div ref={listRef} className="kv-list thin-scrollbar">
+        {rows.map((row) => (
+          <div className="kv-row" key={row.id}>
+            <MetaControl
+              meta={meta.key}
+              typeName="str"
+              field={field}
+              value={row.key}
+              onChange={(next) => setKey(row, next == null ? '' : String(next))}
+              ctx={ctx}
+              exclude={new Set([...reserved, ...rows.filter((item) => item.id !== row.id).map((item) => item.key)])}
+            />
+            <MetaControl meta={meta.value} typeName="str" field={field} value={row.value} onChange={(next) => setEntry(row, next)} ctx={ctx} />
+            <IconButton size="sm" flat tip="Remove" onClick={() => commit(rows.filter((item) => item.id !== row.id))}>
+              <CloseIcon />
+            </IconButton>
+          </div>
+        ))}
+      </div>
+      <button type="button" className="cols-link kv-add" onClick={() => setRows([...rows, blankRow()])}>
+        + {info?.add ?? 'Add row'}
       </button>
     </div>
   )
 }
 
-export function MetaControl({ meta, typeName, value, onChange, ctx, placeholder, exclude }: ControlProps) {
+export function MetaControl({ meta, typeName, field, value, onChange, ctx, placeholder, exclude }: ControlProps) {
   switch (meta.kind) {
     case 'column':
-      return <ColumnSelect meta={meta} value={value} onChange={onChange} ctx={ctx} placeholder={placeholder} exclude={exclude} />
+      return <ColumnSelect meta={meta} field={field} value={value} onChange={onChange} ctx={ctx} placeholder={placeholder} exclude={exclude} />
     case 'columns':
-      return <ColumnPicker meta={meta} value={value} onChange={onChange} ctx={ctx} />
+      return <ColumnPicker meta={meta} field={field} value={value} onChange={onChange} ctx={ctx} />
     case 'enum':
-      return <EnumSelect meta={meta} value={value} onChange={onChange} ctx={ctx} placeholder={placeholder} />
+      return <EnumSelect meta={meta} field={field} value={value} onChange={onChange} ctx={ctx} placeholder={placeholder} />
     case 'number':
       return <NumberField typeName={typeName} minimum={meta.min} value={value} onChange={onChange} />
     case 'text':
       return <TextField value={value} onChange={onChange} placeholder={placeholder} />
     case 'value':
-      return <TypedValue meta={meta} value={value} onChange={onChange} ctx={ctx} placeholder={placeholder} />
+      return <TypedValue meta={meta} field={field} value={value} onChange={onChange} ctx={ctx} placeholder={placeholder} />
     case 'resource':
-      return <ResourceSelect meta={meta} value={value} onChange={onChange} ctx={ctx} />
+      return <ResourceSelect meta={meta} field={field} value={value} onChange={onChange} ctx={ctx} />
     case 'map':
-      return <MapEditor meta={meta} value={value} onChange={onChange} ctx={ctx} />
+      return <MapEditor meta={meta} field={field} value={value} onChange={onChange} ctx={ctx} />
   }
 }

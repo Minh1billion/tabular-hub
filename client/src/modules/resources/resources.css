@@ -58,7 +58,7 @@
 .dt .dt-bool.t { background: var(--brand-tint-2); }
 
 .dlg-status { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding: 10px 12px; font-size: 13px; background: var(--surface-2); border: var(--edge-soft); border-radius: var(--r-m); }
-.dlg-status .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dlg-status .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .dlg-status.fail { color: var(--warn); background: var(--warn-tint); border-color: var(--warn); }
 .dlg-status.ok { background: var(--brand-tint); }
 .dlg-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; flex-wrap: wrap; }

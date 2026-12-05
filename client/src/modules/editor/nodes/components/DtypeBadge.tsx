@@ -11,7 +11,7 @@ function glyph(column: SchemaColumn): string {
 
 export function DtypeBadge({ column }: { column: SchemaColumn }) {
   return (
-    <span className="dt" data-group={column.group} title={column.dtype} aria-label={column.dtype}>
+    <span className="dtype" data-group={column.group} title={column.dtype} aria-label={column.dtype}>
       {glyph(column)}
     </span>
   )

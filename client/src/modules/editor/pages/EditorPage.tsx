@@ -37,6 +37,8 @@ import { bind } from '../shortcuts'
 import { useHotkeys } from '@/shared/hooks/useHotkeys'
 import { IconButton } from '@/shared/components/ui/IconButton'
 import { NodeInspector } from '../nodes/components/NodeInspector'
+import { nodeLabel } from '../nodes/lib/nodeMeta'
+import { resolveNodeSchema } from '../nodes/lib/schemaFallback'
 import { categoryOf } from '../nodes/category'
 import { shortErrorMessage } from '../lib/errors'
 
@@ -90,7 +92,7 @@ function ErrorsTab({
             {node && (
               <button type="button" className="err-node" onClick={() => onFocusNode(node.id)}>
                 <b>{node.name}</b>
-                <span>{node.type}</span>
+                <span>{nodeLabel(node.type)}</span>
               </button>
             )}
             <p>{shortErrorMessage(error.message)}</p>
@@ -224,10 +226,14 @@ export function EditorPage() {
           true,
         )
         return
-      case 'connect':
+      case 'connect': {
         if (!current) return
         for (const [from, to] of missingConnections(current)) actionsRef.current?.connectNodes(from, to)
+        const start = current.nodes.find((n) => n.type === 'fetch_internal' && n.params?.key === DATASET_KEY)
+        const ordered = [start, ...PIPELINE_TYPES.map((type) => current.nodes.find((n) => n.type === type))]
+        if (ordered.every(Boolean)) actionsRef.current?.arrangeChain(ordered.map((n) => n!.id))
         return
+      }
       case 'fill-node': {
         const type = step.nodeType
         if (!type) return
@@ -479,6 +485,9 @@ export function EditorPage() {
 
   const selectedNode = selectedNodeId && lockHolders[lockKey('node', selectedNodeId)] ? null : spec.nodes.find((n) => n.id === selectedNodeId) ?? null
   const selectedMeta = selectedNode ? descriptorFor.get(selectedNode.type) : undefined
+  const selectedSchema = selectedNode
+    ? resolveNodeSchema(spec, selectedNode.id, graphSchema?.nodes, selectedMeta?.descriptor?.in_ports, Boolean(selectedMeta?.descriptor?.fan_in))
+    : { schema: undefined, approximate: false }
   const hasErrors = Boolean(validation && !validation.valid && validation.errors.length > 0)
   const saving = updateWorkspace.isPending
 
@@ -564,7 +573,8 @@ export function EditorPage() {
               node={selectedNode}
               descriptor={selectedMeta?.descriptor}
               category={selectedMeta?.category}
-              nodeSchema={graphSchema?.nodes[selectedNode.id]}
+              nodeSchema={selectedSchema.schema}
+              schemaApproximate={selectedSchema.approximate}
               schemaLoading={schemaLoading}
               readOnly={readOnly}
               onChange={(params) => !readOnly && actionsRef.current?.updateParams(selectedNode.id, params)}

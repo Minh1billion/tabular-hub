@@ -1,6 +1,7 @@
 import { GraphSpec } from '@/modules/editor/types'
 import { ValidateResponse } from '@/modules/runs/types'
 import { TOUR_EXPORT_DONE_EVENT } from './events'
+import { nodeLabel } from '../editor/nodes/lib/nodeMeta'
 
 export const DATASET_KEY = 'sample_products'
 export const RESULT_KEY = 'category_summary'
@@ -106,7 +107,7 @@ export function stepView(step: TourStep, ctx: TourContext): StepView {
   if (step.nodeType) {
     const node = `[data-tour="canvas-node-${step.nodeType}"]`
     if (ctx.selectedNodeType !== step.nodeType) {
-      return { title: step.title, body: `Click the **${step.nodeType}** node to open its settings.`, targets: [node] }
+      return { title: step.title, body: `Click the **${nodeLabel(step.nodeType)}** node to open its settings.`, targets: [node] }
     }
     return { ...base, targets: ['.fi', node], hideHint: true }
   }
@@ -124,7 +125,7 @@ export function stepView(step: TourStep, ctx: TourContext): StepView {
     const item = `[data-tour="node-${type}"]`
     return {
       title: step.title,
-      body: `Drag **${type}** onto the canvas (${placed + 1} of ${PIPELINE_TYPES.length}). ${NODE_PURPOSE[type]} Press **/** to search.`,
+      body: `Drag **${nodeLabel(type)}** onto the canvas (${placed + 1} of ${PIPELINE_TYPES.length}). ${NODE_PURPOSE[type]} Press **/** to search.`,
       targets: [item, '.ed-canvas'],
       from: item,
     }
@@ -205,7 +206,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 'fetch',
     title: 'Drag it onto the canvas',
-    body: `Drag **${DATASET_KEY}** from the sidebar onto the **canvas**. A resource becomes a \`fetch_internal\` node, the source of your pipeline.`,
+    body: `Drag **${DATASET_KEY}** from the sidebar onto the **canvas**. A resource becomes a **Load dataset** node, the source of your pipeline.`,
     outcome: 'Every pipeline starts from a source node. Data flows from left to right.',
     autoMs: 4500,
     target: [`[data-tour="resource-${DATASET_KEY}"]`, '.ed-canvas'],
@@ -219,7 +220,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 'nodes',
     title: 'Add the processing nodes',
-    body: 'Drag these 5 nodes onto the canvas: `filter` keeps matching rows, `derive` adds a column, `group_by` aggregates, `sort` orders, `push_internal` saves the result. Press **/** to search.',
+    body: 'Drag these 5 nodes onto the canvas: **Filter rows** keeps matching rows, **Calculate column** adds a column, **Group & summarize** aggregates, **Sort rows** orders, **Save as dataset** saves the result. Press **/** to search.',
     outcome: 'All five nodes are on the canvas. Next you wire them together.',
     autoMs: 4500,
     target: '.ed-canvas',
@@ -233,7 +234,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 'connect',
     title: 'Connect them in order',
-    body: 'Drag from a node’s **right dot** to the next node’s **left dot**: `fetch_internal → filter → derive → group_by → sort → push_internal`.',
+    body: 'Drag from a node’s **right dot** to the next node’s **left dot**: **Load dataset → Filter rows → Calculate column → Group & summarize → Sort rows → Save as dataset**.',
     outcome: 'The chain is complete. Each node receives the output of the node before it, so order matters.',
     target: '.react-flow',
     closeInspectors: true,
@@ -251,8 +252,8 @@ export const TOUR_STEPS: TourStep[] = [
   },
   {
     id: 'cfg-filter',
-    title: 'Configure filter',
-    body: 'Set **expression** to `df.rating >= 4.5`. Columns are written as `df.<column>`.',
+    title: 'Set up Filter rows',
+    body: 'Pick the column **rating**, choose the operator **≥** and type the value **4.5**.',
     outcome: 'Rows rated below 4.5 are dropped before the next node sees the data.',
     nodeType: 'filter',
     hint: 'click',
@@ -261,8 +262,8 @@ export const TOUR_STEPS: TourStep[] = [
   },
   {
     id: 'cfg-derive',
-    title: 'Configure derive',
-    body: 'Set **column** to `inventory_value` and **expression** to `df.price * df.stock`.',
+    title: 'Set up Calculate column',
+    body: 'Set **New column name** to `inventory_value`, then in **Formula** pick **price**, choose **×** and pick **stock**.',
     outcome: 'A new column `inventory_value` now exists. Each node’s inspector lists the columns available at that point in the chain.',
     nodeType: 'derive',
     hint: 'click',
@@ -271,8 +272,8 @@ export const TOUR_STEPS: TourStep[] = [
   },
   {
     id: 'cfg-group_by',
-    title: 'Configure group_by',
-    body: 'Set **by** to `category`, then add aggregations: `inventory_value` → `sum` and `rating` → `mean`.',
+    title: 'Set up Group & summarize',
+    body: 'Set **Group by** to `category`, then add calculations: `inventory_value` → **Sum** and `rating` → **Average**.',
     outcome: 'The data now has one row per category, with the total inventory value and the average rating.',
     nodeType: 'group_by',
     hint: 'click',
@@ -281,8 +282,8 @@ export const TOUR_STEPS: TourStep[] = [
   },
   {
     id: 'cfg-sort',
-    title: 'Configure sort',
-    body: 'Set **by** to `inventory_value` and turn on **descending**.',
+    title: 'Set up Sort rows',
+    body: 'Set **Sort by** to `inventory_value` and turn on **Largest first**.',
     outcome: 'The biggest categories come first, so Electronics should lead.',
     nodeType: 'sort',
     hint: 'click',
@@ -291,8 +292,8 @@ export const TOUR_STEPS: TourStep[] = [
   },
   {
     id: 'cfg-push_internal',
-    title: 'Configure push_internal',
-    body: `Set **key** to \`${RESULT_KEY}\`. This is the name of the output dataset.`,
+    title: 'Set up Save as dataset',
+    body: `Set **Dataset name** to \`${RESULT_KEY}\`. This is the name of the output dataset.`,
     outcome: 'The output name is set. After the run it will appear in **Resources**, ready to preview and export.',
     nodeType: 'push_internal',
     hint: 'click',

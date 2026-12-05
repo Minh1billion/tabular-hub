@@ -11,6 +11,7 @@ const GAP = 16
 const PAD = 6
 const MERGE_GAP = 2
 const EDGE_MARGIN = 3
+const DEMO_MS = 950
 const MASK_ID = 'tour-mask'
 const ARROW_ID = 'tour-arrow'
 
@@ -238,13 +239,14 @@ function FastForwardIcon() {
   )
 }
 
-function HintLayer({ hint }: { hint: Hint }) {
+function HintLayer({ hint, once = false }: { hint: Hint; once?: boolean }) {
+  const mode = once ? ' once' : ''
   if (hint.kind === 'click') {
     return (
       <>
-        <span className="tour-ripple" style={at(hint.from)} />
-        <span className="tour-ripple late" style={at(hint.from)} />
-        <span className="tour-cursor tap" style={at(hint.from)}>
+        <span className={`tour-ripple${mode}`} style={at(hint.from)} />
+        <span className={`tour-ripple late${mode}`} style={at(hint.from)} />
+        <span className={`tour-cursor tap${mode}`} style={at(hint.from)}>
           <Cursor />
         </span>
       </>
@@ -261,9 +263,9 @@ function HintLayer({ hint }: { hint: Hint }) {
         </defs>
         <line x1={hint.from.x} y1={hint.from.y} x2={hint.to.x} y2={hint.to.y} markerEnd={`url(#${ARROW_ID})`} />
       </svg>
-      <span className="tour-ripple" style={at(hint.from)} />
-      {hint.kind === 'connect' ? <span className="tour-ripple late" style={at(hint.to)} /> : <span className="tour-drop" style={at(hint.to)} />}
-      <span className="tour-cursor travel" style={travel}>
+      <span className={`tour-ripple${mode}`} style={at(hint.from)} />
+      {hint.kind === 'connect' ? <span className={`tour-ripple late${mode}`} style={at(hint.to)} /> : <span className={`tour-drop${mode}`} style={at(hint.to)} />}
+      <span className={`tour-cursor travel${mode}`} style={travel}>
         <Cursor />
       </span>
     </>
@@ -273,6 +275,7 @@ function HintLayer({ hint }: { hint: Hint }) {
 export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: TourOverlayProps) {
   const [boxes, setBoxes] = useState<Box[]>([])
   const [hint, setHint] = useState<Hint | null>(null)
+  const [demo, setDemo] = useState<Hint | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
   const [eventDone, setEventDone] = useState(false)
   const [paused, setPaused] = useState(false)
@@ -280,10 +283,13 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
   const [popHeight, setPopHeight] = useState(POPOVER_H)
   const popRef = useRef<HTMLDivElement>(null)
   const ctxRef = useRef(ctx)
+  const onAssistRef = useRef(onAssist)
+  const demoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const scrolledRef = useRef<string | null>(null)
   const baselineRef = useRef<{ id: string; done: boolean } | null>(null)
   const viewRef = useRef<StepView>({ title: '', body: '', targets: [] })
   ctxRef.current = ctx
+  onAssistRef.current = onAssist
 
   if (baselineRef.current?.id !== step.id) {
     baselineRef.current = { id: step.id, done: step.isDone ? step.isDone(ctx) : false }
@@ -307,7 +313,16 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
     return () => document.body.classList.remove('tour-active')
   }, [])
 
+  useEffect(() => () => {
+    if (demoTimerRef.current) clearTimeout(demoTimerRef.current)
+  }, [])
+
   useEffect(() => {
+    if (demoTimerRef.current) {
+      clearTimeout(demoTimerRef.current)
+      demoTimerRef.current = null
+    }
+    setDemo(null)
     setShift({ x: 0, y: 0 })
     setEventDone(false)
     setPaused(false)
@@ -386,12 +401,26 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
     window.addEventListener('pointerup', onUp)
   }
 
-  const centered = targets.length === 0
+  const centered = view.targets.length === 0
   const waiting = !centered && boxes.length === 0
   const manual = !step.isDone && !step.advanceOnClick && !step.doneEvent
   const spots = useSmoothSpots(mergeSpots(boxes))
   const pos = placePopover(centered ? [] : boxes, modalOpen, popHeight)
   const popStyle = { left: pos.left, top: pos.top, translate: `${shift.x}px ${shift.y}px` } as CSSProperties
+
+  function runAssist() {
+    if (demo) return
+    if (!hint || modalOpen) {
+      onAssistRef.current(step)
+      return
+    }
+    setDemo(hint)
+    demoTimerRef.current = setTimeout(() => {
+      demoTimerRef.current = null
+      setDemo(null)
+      onAssistRef.current(step)
+    }, DEMO_MS)
+  }
 
   function renderAction() {
     if (completed) {
@@ -410,7 +439,7 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
     }
     if (step.assist) {
       return (
-        <button type="button" className="tour-assist" onClick={() => onAssist(step)}>
+        <button type="button" className="tour-assist" disabled={Boolean(demo)} onClick={runAssist}>
           <FastForwardIcon /> Do it for me
         </button>
       )
@@ -455,7 +484,7 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
         </>
       )}
 
-      {hint && !modalOpen && <HintLayer hint={hint} />}
+      {!modalOpen && (demo ? <HintLayer key="demo" hint={demo} once /> : hint ? <HintLayer hint={hint} /> : null)}
 
       <div ref={popRef} className="tour-pop" style={popStyle} role="dialog" aria-label="Guided tour">
         <div className="tour-top" onPointerDown={startDrag} title="Drag to move">

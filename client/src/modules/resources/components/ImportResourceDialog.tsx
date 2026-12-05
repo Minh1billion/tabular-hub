@@ -14,6 +14,7 @@ import { useRunTracking } from '@/modules/runs/hooks-tracking'
 import { useRunEventHistory } from '@/modules/runs/hooks-event-history'
 import { useImportResource, useResources } from '../hooks'
 
+const AUTO_CLOSE_MS = 900
 const FORMATS = ['csv', 'parquet', 'arrow', 'json'] as const
 type ResourceFormat = (typeof FORMATS)[number]
 const FORMAT_OPTIONS = FORMATS.map((value) => ({ value: value as string, label: value }))
@@ -134,6 +135,8 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
   const [dropKey, setDropKey] = useState(0)
   const keyEditedRef = useRef(false)
   const notifiedRef = useRef(false)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
 
   const { data: subscription } = useSubscription()
   const { data: resources } = useResources(workspaceId)
@@ -165,6 +168,12 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
       onImported()
     }
   }, [completed, onImported])
+
+  useEffect(() => {
+    if (!completed) return
+    const timer = setTimeout(() => onCloseRef.current(), AUTO_CLOSE_MS)
+    return () => clearTimeout(timer)
+  }, [completed])
 
   useEffect(() => {
     if (!isUploading) {
@@ -390,11 +399,7 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
           <Button type="button" variant="outline" size="sm" onClick={handleRequestClose}>
             {completed ? 'Close' : 'Cancel'}
           </Button>
-          {completed ? (
-            <Button type="button" size="sm" onClick={onClose}>
-              Done
-            </Button>
-          ) : (
+          {!completed && (
             <Button
               type="submit"
               size="sm"
