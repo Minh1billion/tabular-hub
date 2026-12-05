@@ -5,7 +5,7 @@ import { useDebounce } from '@/shared/hooks/useDebounce'
 import { ApiError } from '@/shared/lib/api-client'
 import { Badge } from '@/shared/components/ui/Badge'
 import { Button } from '@/shared/components/ui/Button'
-import { CheckIcon, HelpIcon, ShareIcon } from '@/shared/components/ui/icons'
+import { CheckIcon, KeyboardIcon, ShareIcon, StarIcon } from '@/shared/components/ui/icons'
 import { cn } from '@/shared/lib/cn'
 import { useUpdateWorkspace, useWorkspace, workspaceQueryKey, workspacesQueryKey } from '@/modules/workspace/hooks'
 import { getWorkspace } from '@/modules/workspace/api'
@@ -26,6 +26,7 @@ import { useTour } from '@/modules/onboarding/useTour'
 import { DATASET_KEY, PIPELINE_PARAMS, PIPELINE_TYPES, PipelineType, SAMPLE_CSV, TOUR_STEPS, TourContext, TourStep, missingConnections, targetsOf } from '@/modules/onboarding/steps'
 import { NODE_DROP_EVENT, NODE_TILE, NODE_WIDTH, PaletteDrop } from '@/modules/editor/nodes/lib/usePaletteDrag'
 import { TopbarPortal } from '@/app/layouts/TopbarSlot'
+import { HelpMenu } from '@/app/layouts/components/HelpMenu'
 import { GraphSpec } from '../types'
 import { Canvas, CanvasActions } from '../components/Canvas'
 import { BottomPanel, BottomPanelTab } from '../components/BottomPanel'
@@ -35,7 +36,6 @@ import { ShortcutsDialog } from '../components/ShortcutsDialog'
 import { SpecView } from '../components/SpecView'
 import { bind } from '../shortcuts'
 import { useHotkeys } from '@/shared/hooks/useHotkeys'
-import { IconButton } from '@/shared/components/ui/IconButton'
 import { NodeInspector } from '../nodes/components/NodeInspector'
 import { nodeLabel } from '../nodes/lib/nodeMeta'
 import { resolveNodeSchema } from '../nodes/lib/schemaFallback'
@@ -520,21 +520,16 @@ export function EditorPage() {
       <TopbarPortal>
         {workspace?.role === 'member' && <Badge tone="team">Shared</Badge>}
         {readOnly && <Badge tone="personal">View only</Badge>}
+        {collab.status !== 'connecting' && <PresenceBar users={collab.users} meId={collab.me?.id} status={collab.status} />}
         {workspace?.role === 'owner' && (
           <Button type="button" variant="outline" size="sm" onClick={() => setShowShare(true)}>
             <ShareIcon className="w-3.5 h-3.5" />
             Share
           </Button>
         )}
-        <Button type="button" variant="ghost" size="sm" onClick={tour.start}>
-          Tour
-        </Button>
-        <IconButton size="sm" className="help-btn" tip="Keyboard shortcuts" tipSide="bottom" onClick={() => setShowShortcuts(true)}>
-          <HelpIcon className="w-4 h-4" />
-        </IconButton>
-        {collab.status !== 'connecting' && <PresenceBar users={collab.users} meId={collab.me?.id} status={collab.status} />}
         {!readOnly && (
           <>
+            <span className="topbar-sep" aria-hidden="true" />
             <span className={cn('save-state', saving && 'busy')} title={notice ?? undefined}>
               <i />
               {notice ?? (saving ? 'Saving…' : 'Saved')}
@@ -547,6 +542,12 @@ export function EditorPage() {
             </Button>
           </>
         )}
+        <HelpMenu
+          items={[
+            { label: 'Product tour', icon: <StarIcon className="w-4 h-4" />, onSelect: tour.start },
+            { label: 'Keyboard shortcuts', icon: <KeyboardIcon className="w-4 h-4" />, onSelect: () => setShowShortcuts(true) },
+          ]}
+        />
       </TopbarPortal>
 
       <div className="ed-main">

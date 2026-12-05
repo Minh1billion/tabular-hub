@@ -317,8 +317,8 @@ body.pal-dragging, body.pal-dragging * { cursor: grabbing !important; user-selec
 .ntip-warn small { display: block; margin-top: 6px; font-size: 11px; opacity: 0.75; }
 
 .presence { display: inline-flex; align-items: center; gap: 8px; }
-.presence-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--brand); }
-.presence.offline .presence-dot { background: var(--muted); }
+.presence-state { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+.presence-state::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--accent-gold); }
 .presence.offline .presence-list { opacity: 0.55; }
 .presence-list { display: flex; align-items: center; margin: 0; padding: 0; list-style: none; }
 .presence-item { display: grid; place-items: center; margin-left: -6px; padding: 2px; background: var(--user, var(--brand)); border-radius: 50%; box-shadow: 0 0 0 2px var(--white); }
