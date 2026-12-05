@@ -73,6 +73,7 @@ export function PipelineNode({ id, data, selected, dragging }: NodeProps) {
       className={cn('nx', selected && 'selected', hasError && 'error', needsSetup && 'setup', highlighted && 'hl', Boolean(lockedBy) && 'locked')}
       style={lockedBy ? ({ '--lock': lockedBy.color } as CSSProperties) : undefined}
       data-cat={category}
+      data-tour={`canvas-node-${nodeType}`}
       onPointerEnter={(event) => !dragging && show(event.currentTarget)}
       onPointerLeave={hide}
     >

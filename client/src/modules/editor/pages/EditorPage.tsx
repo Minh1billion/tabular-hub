@@ -16,14 +16,14 @@ import { mergeSpecs, specsEqual } from '@/modules/collab/lib/merge'
 import { LockHolder, LockKind, LockTarget, lockKey } from '@/modules/collab/types'
 import { ShareDialog } from '@/modules/workspace/components/ShareDialog'
 import { useGraphSchema, useNodeLibrary } from '@/modules/editor/nodes/hooks'
-import { useCreateRun, useValidateSpec } from '@/modules/runs/hooks'
+import { useCreateRun, useRun, useValidateSpec } from '@/modules/runs/hooks'
 import { ValidateResponse } from '@/modules/runs/types'
 import { RunPanel } from '@/modules/runs/components/RunPanel'
 import { RunHistoryPanel } from '@/modules/runs/components/RunHistoryPanel'
 import { resourcesQueryKey, useImportResource, useResources } from '@/modules/resources/hooks'
 import { TourOverlay } from '@/modules/onboarding/TourOverlay'
 import { useTour } from '@/modules/onboarding/useTour'
-import { DATASET_KEY, PIPELINE_PARAMS, PIPELINE_TYPES, SAMPLE_CSV, TOUR_STEPS, TourContext, TourStep, missingConnections, targetsOf } from '@/modules/onboarding/steps'
+import { DATASET_KEY, PIPELINE_PARAMS, PIPELINE_TYPES, PipelineType, SAMPLE_CSV, TOUR_STEPS, TourContext, TourStep, missingConnections, targetsOf } from '@/modules/onboarding/steps'
 import { NODE_DROP_EVENT, NODE_TILE, NODE_WIDTH, PaletteDrop } from '@/modules/editor/nodes/lib/usePaletteDrag'
 import { TopbarPortal } from '@/app/layouts/TopbarSlot'
 import { GraphSpec } from '../types'
@@ -126,6 +126,8 @@ export function EditorPage() {
   const validationSeqRef = useRef(0)
   const createRun = useCreateRun(workspaceId)
   const [activeRun, setActiveRun] = useState<{ id: string; status: string } | null>(null)
+  const { data: polledActiveRun } = useRun(workspaceId, activeRun?.id)
+  const runStatus = polledActiveRun?.id === activeRun?.id ? polledActiveRun?.status ?? activeRun?.status : activeRun?.status
   const [panelOpen, setPanelOpen] = useState(() => localStorage.getItem('bottomPanel.isOpen') === 'true')
   const [tabId, setTabId] = useState(() => {
     const stored = localStorage.getItem('bottomPanel.tab')
@@ -171,10 +173,10 @@ export function EditorPage() {
     }
   }, [importSample.data, workspaceId])
 
-  function fillTourParams() {
+  function fillTourParams(types: readonly PipelineType[] = PIPELINE_TYPES) {
     const current = latestSpecRef.current ?? spec
     if (!current) return
-    for (const type of PIPELINE_TYPES) {
+    for (const type of types) {
       const node = current.nodes.find((n) => n.type === type)
       if (node) actionsRef.current?.updateParams(node.id, PIPELINE_PARAMS[type])
     }
@@ -237,9 +239,13 @@ export function EditorPage() {
         if (!current) return
         for (const [from, to] of missingConnections(current)) actionsRef.current?.connectNodes(from, to)
         return
-      case 'fill':
-        fillTourParams()
+      case 'fill-node': {
+        const type = step.nodeType
+        if (!type) return
+        document.querySelector<HTMLElement>(`[data-tour="canvas-node-${type}"]`)?.click()
+        fillTourParams([type])
         return
+      }
       case 'run':
         handleRun()
         return
@@ -588,7 +594,7 @@ export function EditorPage() {
         <TourOverlay
           step={TOUR_STEPS[tour.stepIndex]}
           index={tour.stepIndex}
-          ctx={{ resourceKeys, spec, validation, hasRun: activeRun !== null } satisfies TourContext}
+          ctx={{ resourceKeys, spec, validation, hasRun: activeRun !== null, runStatus, selectedNodeType: selectedNode?.type } satisfies TourContext}
           onGoTo={tour.goTo}
           onStop={tour.stop}
           onAssist={assistTour}

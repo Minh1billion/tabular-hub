@@ -6,6 +6,7 @@ import { SAMPLE_CSV, StepView, TOUR_STEPS, TourContext, TourStep, missingConnect
 
 const POPOVER_W = 340
 const POPOVER_H = 190
+const BODY_STEPS = TOUR_STEPS.filter((item) => !item.bookend)
 const GAP = 16
 const PAD = 6
 const MERGE_GAP = 2
@@ -94,7 +95,7 @@ function centerOf(el: Element): Point {
 }
 
 function computeHint(step: TourStep, view: StepView, ctx: TourContext): Hint | null {
-  if (!step.hint) return null
+  if (!step.hint || view.hideHint) return null
   if (step.hint === 'click') {
     const el = view.targets[0] ? document.querySelector(view.targets[0]) : null
     return el ? { kind: 'click', from: centerOf(el) } : null
@@ -160,26 +161,61 @@ function downloadSample() {
   URL.revokeObjectURL(url)
 }
 
-function placePopover(boxes: Box[], modalOpen: boolean): CSSProperties {
+function placePopover(boxes: Box[], modalOpen: boolean, height: number): { left: number; top: number } {
   const vw = window.innerWidth
   const vh = window.innerHeight
-  if (boxes.length === 0) return { left: '50%', top: '50%', transform: 'translate(-50%, -50%)' }
-  if (modalOpen) return { right: 20, bottom: 20 }
+  const width = Math.min(POPOVER_W, vw - 24)
+  const clampTop = (top: number) => Math.min(Math.max(12, top), Math.max(12, vh - height - 12))
+  const clampLeft = (left: number) => Math.min(Math.max(12, left), Math.max(12, vw - width - 12))
+  if (boxes.length === 0) return { left: clampLeft((vw - width) / 2), top: clampTop((vh - height) / 2) }
+  if (modalOpen) return { left: clampLeft(vw - width - 20), top: clampTop(vh - height - 20) }
 
   const [box] = boxes
   const big = boxes.length > 1 || box.width * box.height > vw * vh * 0.35
-  if (big) return { right: 16, top: 68 }
+  if (big) return { left: clampLeft(vw - width - 16), top: 68 }
 
-  const clampTop = (top: number) => Math.min(Math.max(12, top), vh - POPOVER_H - 12)
-  const clampLeft = (left: number) => Math.min(Math.max(12, left), vw - POPOVER_W - 12)
-  const centerY = box.top + box.height / 2 - POPOVER_H / 2
-  const centerX = box.left + box.width / 2 - POPOVER_W / 2
+  const centerY = box.top + box.height / 2 - height / 2
+  const centerX = box.left + box.width / 2 - width / 2
 
-  if (box.left + box.width + GAP + POPOVER_W <= vw) return { left: box.left + box.width + GAP, top: clampTop(centerY) }
-  if (box.left - GAP - POPOVER_W >= 0) return { left: box.left - GAP - POPOVER_W, top: clampTop(centerY) }
-  if (box.top + box.height + GAP + POPOVER_H <= vh) return { left: clampLeft(centerX), top: box.top + box.height + GAP }
-  if (box.top - GAP - POPOVER_H >= 0) return { left: clampLeft(centerX), top: box.top - GAP - POPOVER_H }
-  return { right: 16, top: 68 }
+  if (box.left + box.width + GAP + width <= vw) return { left: box.left + box.width + GAP, top: clampTop(centerY) }
+  if (box.left - GAP - width >= 0) return { left: box.left - GAP - width, top: clampTop(centerY) }
+  if (box.top + box.height + GAP + height <= vh) return { left: clampLeft(centerX), top: box.top + box.height + GAP }
+  if (box.top - GAP - height >= 0) return { left: clampLeft(centerX), top: box.top - GAP - height }
+  return { left: clampLeft(vw - width - 16), top: 68 }
+}
+
+function useSmoothSpots(target: Box[]): Box[] {
+  const [shown, setShown] = useState<Box[]>(target)
+  const targetRef = useRef(target)
+  const shownRef = useRef(shown)
+  targetRef.current = target
+
+  useEffect(() => {
+    let frame = 0
+    const ease = (from: number, to: number) => (Math.abs(to - from) < 0.5 ? to : from + (to - from) * 0.28)
+    function tick() {
+      const goal = targetRef.current
+      const current = shownRef.current
+      const next =
+        goal.length !== current.length
+          ? goal
+          : current.map((box, i) => ({
+              top: ease(box.top, goal[i].top),
+              left: ease(box.left, goal[i].left),
+              width: ease(box.width, goal[i].width),
+              height: ease(box.height, goal[i].height),
+            }))
+      if (!sameBoxes(next, current)) {
+        shownRef.current = next
+        setShown(next)
+      }
+      frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [])
+
+  return shown
 }
 
 function at(point: Point): CSSProperties {
@@ -239,15 +275,32 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
   const [hint, setHint] = useState<Hint | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
   const [eventDone, setEventDone] = useState(false)
+  const [paused, setPaused] = useState(false)
   const [shift, setShift] = useState({ x: 0, y: 0 })
+  const [popHeight, setPopHeight] = useState(POPOVER_H)
+  const popRef = useRef<HTMLDivElement>(null)
   const ctxRef = useRef(ctx)
   const scrolledRef = useRef<string | null>(null)
+  const baselineRef = useRef<{ id: string; done: boolean } | null>(null)
+  const viewRef = useRef<StepView>({ title: '', body: '', targets: [] })
   ctxRef.current = ctx
-  const view = stepView(step, ctx)
-  const done = (step.isDone ? step.isDone(ctx) : false) || eventDone
+
+  if (baselineRef.current?.id !== step.id) {
+    baselineRef.current = { id: step.id, done: step.isDone ? step.isDone(ctx) : false }
+  }
+  const completed = (step.isDone ? step.isDone(ctx) : false) || eventDone
+  const fresh = !baselineRef.current.done || eventDone
+  const baseView = stepView(step, ctx)
+  const view: StepView = completed
+    ? { ...baseView, hideHint: true, targets: step.focusAfter ? [step.focusAfter] : baseView.targets }
+    : baseView
+  viewRef.current = view
   const total = TOUR_STEPS.length
   const isLast = index === total - 1
   const targets = targetsOf(step)
+  const position = BODY_STEPS.indexOf(step) + 1
+  const label = step.bookend ? (index === 0 ? 'Welcome' : 'All set') : `Step ${position} of ${BODY_STEPS.length}`
+  const progress = step.bookend ? (index === 0 ? 0 : 100) : (position / BODY_STEPS.length) * 100
 
   useEffect(() => {
     document.body.classList.add('tour-active')
@@ -257,6 +310,7 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
   useEffect(() => {
     setShift({ x: 0, y: 0 })
     setEventDone(false)
+    setPaused(false)
     scrolledRef.current = null
     if (!step.doneEvent) return
     const handler = () => setEventDone(true)
@@ -270,45 +324,50 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
   }, [step])
 
   useEffect(() => {
-    function measure() {
-      const current = ctxRef.current
-      const currentView = stepView(step, current)
-      if (step.id === 'nodes') revealNodeItem(currentView.from, scrolledRef)
+    function measure(full: boolean) {
+      const currentView = viewRef.current
+      if (full && step.id === 'nodes') revealNodeItem(currentView.from, scrolledRef)
       const next = currentView.targets
         .map((selector) => document.querySelector(selector))
         .filter((el): el is Element => Boolean(el))
         .map((el) => toBox(el.getBoundingClientRect()))
         .filter((box) => box.width > 0 && box.height > 0)
       setBoxes((prev) => (sameBoxes(prev, next) ? prev : next))
-      const nextHint = computeHint(step, currentView, current)
+      if (!full) return
+      const nextHint = computeHint(step, currentView, ctxRef.current)
       setHint((prev) => (JSON.stringify(prev) === JSON.stringify(nextHint) ? prev : nextHint))
       setModalOpen(Boolean(document.querySelector('[role="dialog"][aria-modal="true"]')))
     }
-    measure()
-    const timer = setInterval(measure, 200)
-    window.addEventListener('resize', measure)
-    return () => {
-      clearInterval(timer)
-      window.removeEventListener('resize', measure)
+    let frame = 0
+    let count = 0
+    function loop() {
+      measure(count % 6 === 0)
+      count += 1
+      frame = requestAnimationFrame(loop)
     }
+    loop()
+    return () => cancelAnimationFrame(frame)
   }, [step])
 
   useEffect(() => {
-    if (!done) return
-    const timer = setTimeout(() => onGoTo(index + 1), 700)
-    return () => clearTimeout(timer)
-  }, [done, index, onGoTo])
+    const el = popRef.current
+    if (!el) return
+    setPopHeight(el.offsetHeight)
+    const observer = new ResizeObserver(() => setPopHeight(el.offsetHeight))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [paused])
 
   useEffect(() => {
     if (!step.advanceOnClick || targets.length === 0) return
     const selector = targets[0]
     function onClick(event: MouseEvent) {
       const target = event.target as Element | null
-      if (target?.closest(selector)) setTimeout(() => onGoTo(index + 1), 200)
+      if (target?.closest(selector)) setTimeout(() => setEventDone(true), 150)
     }
     document.addEventListener('click', onClick, true)
     return () => document.removeEventListener('click', onClick, true)
-  }, [step, index, onGoTo])
+  }, [step])
 
   function startDrag(event: ReactPointerEvent<HTMLDivElement>) {
     if ((event.target as HTMLElement).closest('button')) return
@@ -330,15 +389,16 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
   const centered = targets.length === 0
   const waiting = !centered && boxes.length === 0
   const manual = !step.isDone && !step.advanceOnClick && !step.doneEvent
-  const spots = mergeSpots(boxes)
-  const popStyle = { ...placePopover(centered ? [] : boxes, modalOpen), translate: `${shift.x}px ${shift.y}px` } as CSSProperties
+  const spots = useSmoothSpots(mergeSpots(boxes))
+  const pos = placePopover(centered ? [] : boxes, modalOpen, popHeight)
+  const popStyle = { left: pos.left, top: pos.top, translate: `${shift.x}px ${shift.y}px` } as CSSProperties
 
   function renderAction() {
-    if (done) {
+    if (completed) {
       return (
-        <span className="tour-done">
-          <CheckIcon className="w-4 h-4" /> Done
-        </span>
+        <Button type="button" size="sm" variant="primary" onClick={() => onGoTo(index + 1)}>
+          Continue
+        </Button>
       )
     }
     if (manual) {
@@ -359,6 +419,17 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
       <button type="button" className="tour-back" onClick={() => onGoTo(index + 1)}>
         Next
       </button>
+    )
+  }
+
+  if (paused) {
+    return createPortal(
+      <div className="tour-layer">
+        <button type="button" className="tour-pill" onClick={() => setPaused(false)}>
+          Tour paused · Resume
+        </button>
+      </div>,
+      document.body,
     )
   }
 
@@ -386,24 +457,43 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
 
       {hint && !modalOpen && <HintLayer hint={hint} />}
 
-      <div className="tour-pop" style={popStyle} role="dialog" aria-label="Guided tour">
+      <div ref={popRef} className="tour-pop" style={popStyle} role="dialog" aria-label="Guided tour">
         <div className="tour-top" onPointerDown={startDrag} title="Drag to move">
-          <span className="tour-count">
-            Step {index + 1} of {total}
+          <span className="tour-count">{label}</span>
+          <span className="tour-tools">
+            <button type="button" className="tour-x" onClick={() => setPaused(true)}>
+              Pause
+            </button>
+            <button type="button" className="tour-x" onClick={onStop}>
+              Skip tour
+            </button>
           </span>
-          <button type="button" className="tour-x" onClick={onStop}>
-            Skip tour
-          </button>
+        </div>
+        <div className="tour-progress">
+          <i style={{ width: `${progress}%` }} />
         </div>
         <h4>{view.title}</h4>
         <p>{renderRich(view.body)}</p>
         {waiting && <p className="tour-note">Waiting for this part of the screen to appear…</p>}
 
-        {step.action === 'download-sample' && (
+        {step.action === 'download-sample' && !completed && (
           <div className="tour-actions">
             <Button type="button" variant="outline" size="sm" onClick={downloadSample}>
               Download sample_products.csv
             </Button>
+          </div>
+        )}
+
+        {completed && (
+          <div className="tour-outcome">
+            <CheckIcon className="w-4 h-4" />
+            <span>{fresh ? renderRich(step.outcome ?? 'Done.') : 'You already have this, nothing to do here.'}</span>
+          </div>
+        )}
+
+        {completed && fresh && step.autoMs && (
+          <div className="tour-auto">
+            <i key={step.id} style={{ animationDuration: `${step.autoMs}ms` }} onAnimationEnd={() => onGoTo(index + 1)} />
           </div>
         )}
 
