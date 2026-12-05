@@ -7,6 +7,7 @@ import { EdgeToggle } from '@/shared/components/ui/EdgeToggle'
 import { NodesIcon, TableIcon } from '@/shared/components/ui/icons'
 import { NodePalette } from '@/modules/editor/nodes/components/NodePalette'
 import { ResourceSidebarList } from '@/modules/resources/components/ResourceSidebarList'
+import { useResources } from '@/modules/resources/hooks'
 import { ResourceInspector } from '@/modules/resources/components/ResourceInspector'
 
 type ToolTab = 'nodes' | 'resources'
@@ -34,6 +35,13 @@ export function ToolSidebar({ workspaceId, nodeLibrary, readOnly = false }: Tool
     if (activeResourceKey) localStorage.setItem(`toolSidebar.activeResourceKey:${workspaceId}`, activeResourceKey)
     else localStorage.removeItem(`toolSidebar.activeResourceKey:${workspaceId}`)
   }, [workspaceId, activeResourceKey])
+
+  const { data: resourceList, isSuccess: resourcesLoaded } = useResources(workspaceId)
+
+  useEffect(() => {
+    if (!resourcesLoaded || !activeResourceKey) return
+    if (!resourceList.keys.includes(activeResourceKey)) setActiveResourceKey(null)
+  }, [resourcesLoaded, resourceList, activeResourceKey])
 
   useHotkeys(bind('sidebar', () => setIsOpen((open) => !open)))
 
