@@ -6,6 +6,7 @@ import { NodeIcon } from '../icons'
 import { NodeDescriptor } from '@/modules/editor/types'
 import { GraphNode, NodeSchema } from '../../types'
 import { MetaControl, ParamContext } from './ParamControls'
+import { ExpressionField } from './ExpressionField'
 
 interface NodeInspectorProps {
   workspaceId: string
@@ -170,6 +171,23 @@ export function NodeInspector({
             onChange={(value) => setParam(fieldName, value)}
             ctx={paramContext}
             placeholder={required ? undefined : 'Default'}
+          />
+        </div>
+      )
+    }
+
+    if (fieldName === 'expression' && (typeName === 'str' || typeName === 'string')) {
+      return (
+        <div key={fieldName} className="field">
+          <label className="field-label">
+            {fieldName}
+            {required && <i>*</i>}
+          </label>
+          <ExpressionField
+            value={node.params[fieldName]}
+            onChange={(value) => setParam(fieldName, value)}
+            ctx={paramContext}
+            nodeType={node.type}
           />
         </div>
       )

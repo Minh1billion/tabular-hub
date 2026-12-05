@@ -7,6 +7,7 @@ import { CloseIcon, TableIcon } from '@/shared/components/ui/icons'
 import { cn } from '@/shared/lib/cn'
 import { useResources } from '@/modules/resources/hooks'
 import { NodeSchema, ParamMeta } from '../../types'
+import { DtypeBadge } from './DtypeBadge'
 import {
   asStringList,
   emptyColumnsText,
@@ -74,7 +75,7 @@ function ColumnSelect({ meta, value, onChange, ctx, placeholder, exclude }: SubP
 
   const options = inputColumns(ctx.schema, meta.scope, ctx.inPorts)
     .filter((column) => matchesDtype(column, meta.dtype) && !exclude?.has(column.name))
-    .map((column) => ({ value: column.name, label: `${column.name} · ${column.dtype}` }))
+    .map((column) => ({ value: column.name, label: column.name, hint: <DtypeBadge column={column} /> }))
 
   return (
     <Select
@@ -145,7 +146,10 @@ function ColumnPicker({ meta, value, onChange, ctx }: SubProps<'columns'>) {
                 disabled={!allowed}
                 onChange={() => toggle(column.name)}
               />
-              <span className="cols-type">{allowed ? column.dtype : `${column.dtype} · ${meta.dtype} only`}</span>
+              <span className="cols-meta">
+                {!allowed && <span className="cols-type">{meta.dtype} only</span>}
+                <DtypeBadge column={column} />
+              </span>
             </div>
           )
         })}

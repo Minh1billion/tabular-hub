@@ -162,17 +162,6 @@ export function EditorPage() {
 
   const importSample = useImportResource(workspaceId)
 
-  useEffect(() => {
-    if (!importSample.data) return
-    const refresh = () => queryClient.invalidateQueries({ queryKey: resourcesQueryKey(workspaceId) })
-    const timer = setInterval(refresh, 1500)
-    const stop = setTimeout(() => clearInterval(timer), 45000)
-    return () => {
-      clearInterval(timer)
-      clearTimeout(stop)
-    }
-  }, [importSample.data, workspaceId])
-
   function fillTourParams(types: readonly PipelineType[] = PIPELINE_TYPES) {
     const current = latestSpecRef.current ?? spec
     if (!current) return
@@ -341,7 +330,7 @@ export function EditorPage() {
         queryClient.removeQueries({ queryKey: [...resourcesQueryKey(workspaceId), key] })
       }
       queryClient.invalidateQueries({ queryKey: resourcesQueryKey(workspaceId) })
-      queryClient.invalidateQueries({ queryKey: workspacesQueryKey })
+      queryClient.invalidateQueries({ queryKey: workspacesQueryKey, exact: true })
     },
     onLockDenied: handleLockDenied,
   })
