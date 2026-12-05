@@ -42,7 +42,6 @@ def publish_event(run_id: str, event: dict) -> None:
     _client.publish(f"run:{run_id}", json.dumps(event))
 
 def publish_workspace_event(workspace_id, event: dict) -> None:
-    # Same channel as app.collab.store.channel(); the collab hub forwards every message to connected clients.
     _client.publish(f"collab:ws:{workspace_id}", json.dumps(event, default=str))
 
 def request_cancel(run_id: str) -> None:

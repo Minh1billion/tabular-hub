@@ -471,7 +471,6 @@ export function Canvas({
         return { ...node, data: { ...node.data, descriptor: descriptors.get(type), category: categories.get(type) ?? 'Transform' } }
       }),
     )
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [descriptors, categories])
 
   useEffect(() => {
@@ -499,7 +498,6 @@ export function Canvas({
     if (target && reactFlowInstance.current) {
       reactFlowInstance.current.setCenter(target.position.x + 80, target.position.y, { zoom: 1, duration: 300 })
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusNodeId])
 
   const onConnect = useCallback(
@@ -556,7 +554,6 @@ export function Canvas({
 
     window.addEventListener(NODE_DROP_EVENT, onPaletteDrop)
     return () => window.removeEventListener(NODE_DROP_EVENT, onPaletteDrop)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [descriptors, categories, setNodes, pushHistory])
 
   const onNodeContextMenu = useCallback((event: React.MouseEvent, node: Node) => {
@@ -611,7 +608,6 @@ export function Canvas({
     if (serialized === lastPushedSpecRef.current) return
     lastPushedSpecRef.current = serialized
     onSpecChange(nextSpec)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nodes, edges, readOnly])
 
   const closeMenu = () => setContextMenu(null)
