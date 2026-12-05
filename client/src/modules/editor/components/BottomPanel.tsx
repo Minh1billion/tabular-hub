@@ -12,7 +12,7 @@ export interface BottomPanelTab {
   id: string
   label: string
   content: ReactNode
-  badge?: boolean
+  badge?: boolean | number
   icon?: ReactNode
 }
 
@@ -76,7 +76,7 @@ export function BottomPanel({ tabs, open, onOpenChange, activeTabId, onActiveTab
           >
             {tab.icon}
             {tab.label}
-            {tab.badge && <span className="dot" />}
+            {typeof tab.badge === 'number' ? <span className="count">{tab.badge}</span> : tab.badge && <span className="dot" />}
           </button>
         ))}
         <div className="spacer" />

@@ -6,6 +6,7 @@ import { LockHolder } from '@/modules/collab/types'
 import { NodeDescriptor } from '@/modules/editor/types'
 import { NodeIcon, PencilIcon, TrashIcon } from '../nodes/icons'
 import { NodeTip, countMissingParams, useHoverRect } from './NodeTip'
+import { nodeLabel } from '../nodes/lib/nodeMeta'
 
 export const NODE_DELETE_EVENT = 'canvas-node-delete'
 
@@ -73,6 +74,7 @@ export function PipelineNode({ id, data, selected, dragging }: NodeProps) {
       className={cn('nx', selected && 'selected', hasError && 'error', needsSetup && 'setup', highlighted && 'hl', Boolean(lockedBy) && 'locked')}
       style={lockedBy ? ({ '--lock': lockedBy.color } as CSSProperties) : undefined}
       data-cat={category}
+      data-tour={`canvas-node-${nodeType}`}
       onPointerEnter={(event) => !dragging && show(event.currentTarget)}
       onPointerLeave={hide}
     >
@@ -152,7 +154,7 @@ export function PipelineNode({ id, data, selected, dragging }: NodeProps) {
           </span>
         )}
       </div>
-      <small className="nx-type">{nodeType}</small>
+      {category !== 'Custom' && nodeLabel(nodeType) !== label && <small className="nx-type">{nodeLabel(nodeType)}</small>}
 
       {rect && !isEditing && !dragging && (
         <NodeTip rect={rect} label={label} nodeType={nodeType} category={category} descriptor={descriptor} params={params} hasError={hasError} errorMessages={errorMessages} />

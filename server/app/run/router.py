@@ -15,7 +15,7 @@ from app.core.queue import enqueue_run, request_cancel, subscribe_run_events
 from app.database import get_db
 from app.dependencies import get_current_user, resolve_workspace_access
 from app.run.policy import require_history_access, require_run_permission
-from app.run.spec import assert_web_supported_nodes, strip_bucket_params
+from app.run.spec import assert_web_supported_nodes, coerce_param_types, strip_bucket_params
 from app.run import service
 from app.run.schemas import RunCreate, RunEventRead, RunRead, SchemaResponse, ValidateRequest, ValidateResponse
 from app.workspace.models import Workspace
@@ -31,8 +31,9 @@ def create(
     engine: Engine = Depends(get_engine),
     db: Session = Depends(get_db),
 ):
-    spec = strip_bucket_params(payload.spec)
-    assert_web_supported_nodes(spec, engine.registry_provider.get(str(workspace.id)))
+    registry = engine.registry_provider.get(str(workspace.id))
+    spec = coerce_param_types(strip_bucket_params(payload.spec), registry)
+    assert_web_supported_nodes(spec, registry)
     run = service.create_run(db, workspace=workspace, spec=spec, idempotency_key=payload.idempotency_key)
     if run.status == "queued":
         enqueue_run(str(run.id))
@@ -44,8 +45,9 @@ def validate(
     workspace: Workspace = Depends(require_history_access),
     engine: Engine = Depends(get_engine),
 ):
-    spec = strip_bucket_params(payload.spec)
-    assert_web_supported_nodes(spec, engine.registry_provider.get(str(workspace.id)))
+    registry = engine.registry_provider.get(str(workspace.id))
+    spec = coerce_param_types(strip_bucket_params(payload.spec), registry)
+    assert_web_supported_nodes(spec, registry)
     result = None
     for event in engine.execution.validate(spec, bucket=str(workspace.id)):
         result = event
@@ -62,8 +64,9 @@ def infer_schema(
     workspace: Workspace = Depends(require_history_access),
     engine: Engine = Depends(get_engine),
 ):
-    spec = strip_bucket_params(payload.spec)
-    assert_web_supported_nodes(spec, engine.registry_provider.get(str(workspace.id)))
+    registry = engine.registry_provider.get(str(workspace.id))
+    spec = coerce_param_types(strip_bucket_params(payload.spec), registry)
+    assert_web_supported_nodes(spec, registry)
     result = None
     for event in engine.execution.infer_schemas(spec, bucket=str(workspace.id)):
         result = event

@@ -5,7 +5,7 @@ import { useDebounce } from '@/shared/hooks/useDebounce'
 import { ApiError } from '@/shared/lib/api-client'
 import { Badge } from '@/shared/components/ui/Badge'
 import { Button } from '@/shared/components/ui/Button'
-import { CheckIcon, HelpIcon, ShareIcon } from '@/shared/components/ui/icons'
+import { KeyboardIcon, ShareIcon, StarIcon } from '@/shared/components/ui/icons'
 import { cn } from '@/shared/lib/cn'
 import { useUpdateWorkspace, useWorkspace, workspaceQueryKey, workspacesQueryKey } from '@/modules/workspace/hooks'
 import { getWorkspace } from '@/modules/workspace/api'
@@ -16,16 +16,17 @@ import { mergeSpecs, specsEqual } from '@/modules/collab/lib/merge'
 import { LockHolder, LockKind, LockTarget, lockKey } from '@/modules/collab/types'
 import { ShareDialog } from '@/modules/workspace/components/ShareDialog'
 import { useGraphSchema, useNodeLibrary } from '@/modules/editor/nodes/hooks'
-import { useCreateRun, useValidateSpec } from '@/modules/runs/hooks'
+import { useCreateRun, useRun, useValidateSpec } from '@/modules/runs/hooks'
 import { ValidateResponse } from '@/modules/runs/types'
 import { RunPanel } from '@/modules/runs/components/RunPanel'
 import { RunHistoryPanel } from '@/modules/runs/components/RunHistoryPanel'
 import { resourcesQueryKey, useImportResource, useResources } from '@/modules/resources/hooks'
 import { TourOverlay } from '@/modules/onboarding/TourOverlay'
 import { useTour } from '@/modules/onboarding/useTour'
-import { DATASET_KEY, PIPELINE_PARAMS, PIPELINE_TYPES, SAMPLE_CSV, TOUR_STEPS, TourContext, TourStep, missingConnections, targetsOf } from '@/modules/onboarding/steps'
+import { DATASET_KEY, PIPELINE_PARAMS, PIPELINE_TYPES, PipelineType, SAMPLE_CSV, TOUR_STEPS, TourContext, TourStep, missingConnections, targetsOf } from '@/modules/onboarding/steps'
 import { NODE_DROP_EVENT, NODE_TILE, NODE_WIDTH, PaletteDrop } from '@/modules/editor/nodes/lib/usePaletteDrag'
 import { TopbarPortal } from '@/app/layouts/TopbarSlot'
+import { HelpMenu } from '@/app/layouts/components/HelpMenu'
 import { GraphSpec } from '../types'
 import { Canvas, CanvasActions } from '../components/Canvas'
 import { BottomPanel, BottomPanelTab } from '../components/BottomPanel'
@@ -35,10 +36,13 @@ import { ShortcutsDialog } from '../components/ShortcutsDialog'
 import { SpecView } from '../components/SpecView'
 import { bind } from '../shortcuts'
 import { useHotkeys } from '@/shared/hooks/useHotkeys'
-import { IconButton } from '@/shared/components/ui/IconButton'
 import { NodeInspector } from '../nodes/components/NodeInspector'
+import { InspectorTitle } from '../components/InspectorTitle'
+import { resolveNodeSchema } from '../nodes/lib/schemaFallback'
 import { categoryOf } from '../nodes/category'
 import { shortErrorMessage } from '../lib/errors'
+import { groupErrors } from '../lib/errorGroups'
+import { ErrorsPanel, ValidationStatus } from '../components/ErrorsPanel'
 
 const MAX_SAVE_FAILURES = 5
 const NOTICE_MS = 4000
@@ -54,51 +58,6 @@ function normalizeSpec(spec: GraphSpec): GraphSpec {
 interface LockedElement {
   kind: LockKind
   id: string
-}
-
-function ErrorsTab({
-  spec,
-  result,
-  onFocusNode,
-  onHoverNode,
-}: {
-  spec: GraphSpec
-  result: ValidateResponse | null
-  onFocusNode: (nodeId: string) => void
-  onHoverNode: (nodeId: string | null) => void
-}) {
-  if (!result || result.valid || result.errors.length === 0) {
-    return (
-      <div className="ok-note">
-        <CheckIcon className="w-4 h-4 text-brand" />
-        No errors — the pipeline looks good.
-      </div>
-    )
-  }
-
-  return (
-    <div className="p-4 flex flex-col gap-3 stagger">
-      {result.errors.map((error, index) => {
-        const node = error.node_id ? spec.nodes.find((n) => n.id === error.node_id) : null
-        return (
-          <div
-            key={error.node_id ?? index}
-            className="err-item"
-            onMouseEnter={() => onHoverNode(error.node_id)}
-            onMouseLeave={() => onHoverNode(null)}
-          >
-            {node && (
-              <button type="button" className="err-node" onClick={() => onFocusNode(node.id)}>
-                <b>{node.name}</b>
-                <span>{node.type}</span>
-              </button>
-            )}
-            <p>{shortErrorMessage(error.message)}</p>
-          </div>
-        )
-      })}
-    </div>
-  )
 }
 
 export function EditorPage() {
@@ -126,12 +85,15 @@ export function EditorPage() {
   const validationSeqRef = useRef(0)
   const createRun = useCreateRun(workspaceId)
   const [activeRun, setActiveRun] = useState<{ id: string; status: string } | null>(null)
+  const { data: polledActiveRun } = useRun(workspaceId, activeRun?.id)
+  const runStatus = polledActiveRun?.id === activeRun?.id ? polledActiveRun?.status ?? activeRun?.status : activeRun?.status
   const [panelOpen, setPanelOpen] = useState(() => localStorage.getItem('bottomPanel.isOpen') === 'true')
   const [tabId, setTabId] = useState(() => {
     const stored = localStorage.getItem('bottomPanel.tab')
     return stored && stored !== 'node' ? stored : 'spec'
   })
   const [focusNodeId, setFocusNodeId] = useState<string | null>(null)
+  const [inspectorOpen, setInspectorOpen] = useState(false)
   const [hoverNodeId, setHoverNodeId] = useState<string | null>(null)
   const [showShortcuts, setShowShortcuts] = useState(false)
   const [showShare, setShowShare] = useState(false)
@@ -160,21 +122,10 @@ export function EditorPage() {
 
   const importSample = useImportResource(workspaceId)
 
-  useEffect(() => {
-    if (!importSample.data) return
-    const refresh = () => queryClient.invalidateQueries({ queryKey: resourcesQueryKey(workspaceId) })
-    const timer = setInterval(refresh, 1500)
-    const stop = setTimeout(() => clearInterval(timer), 45000)
-    return () => {
-      clearInterval(timer)
-      clearTimeout(stop)
-    }
-  }, [importSample.data, workspaceId])
-
-  function fillTourParams() {
+  function fillTourParams(types: readonly PipelineType[] = PIPELINE_TYPES) {
     const current = latestSpecRef.current ?? spec
     if (!current) return
-    for (const type of PIPELINE_TYPES) {
+    for (const type of types) {
       const node = current.nodes.find((n) => n.type === type)
       if (node) actionsRef.current?.updateParams(node.id, PIPELINE_PARAMS[type])
     }
@@ -233,13 +184,21 @@ export function EditorPage() {
           true,
         )
         return
-      case 'connect':
+      case 'connect': {
         if (!current) return
         for (const [from, to] of missingConnections(current)) actionsRef.current?.connectNodes(from, to)
+        const start = current.nodes.find((n) => n.type === 'fetch_internal' && n.params?.key === DATASET_KEY)
+        const ordered = [start, ...PIPELINE_TYPES.map((type) => current.nodes.find((n) => n.type === type))]
+        if (ordered.every(Boolean)) actionsRef.current?.arrangeChain(ordered.map((n) => n!.id))
         return
-      case 'fill':
-        fillTourParams()
+      }
+      case 'fill-node': {
+        const type = step.nodeType
+        if (!type) return
+        document.querySelector<HTMLElement>(`[data-tour="canvas-node-${type}"]`)?.click()
+        fillTourParams([type])
         return
+      }
       case 'run':
         handleRun()
         return
@@ -335,7 +294,7 @@ export function EditorPage() {
         queryClient.removeQueries({ queryKey: [...resourcesQueryKey(workspaceId), key] })
       }
       queryClient.invalidateQueries({ queryKey: resourcesQueryKey(workspaceId) })
-      queryClient.invalidateQueries({ queryKey: workspacesQueryKey })
+      queryClient.invalidateQueries({ queryKey: workspacesQueryKey, exact: true })
     },
     onLockDenied: handleLockDenied,
   })
@@ -448,6 +407,8 @@ export function EditorPage() {
     return map
   }, [nodeLibrary])
 
+  const errorGroups = useMemo(() => (spec && validation && !validation.valid ? groupErrors(spec, validation.errors) : null), [spec, validation])
+
   if (workspaceFailed) {
     const accessLost = workspaceError instanceof ApiError && workspaceError.status === 403
     return (
@@ -484,7 +445,10 @@ export function EditorPage() {
 
   const selectedNode = selectedNodeId && lockHolders[lockKey('node', selectedNodeId)] ? null : spec.nodes.find((n) => n.id === selectedNodeId) ?? null
   const selectedMeta = selectedNode ? descriptorFor.get(selectedNode.type) : undefined
-  const hasErrors = Boolean(validation && !validation.valid && validation.errors.length > 0)
+  const selectedSchema = selectedNode
+    ? resolveNodeSchema(spec, selectedNode.id, graphSchema?.nodes, selectedMeta?.descriptor?.in_ports, Boolean(selectedMeta?.descriptor?.fan_in))
+    : { schema: undefined, approximate: false }
+  const validationStatus: ValidationStatus = validateSpec.isPending ? 'checking' : validateSpec.isError ? 'failed' : validation ? 'ready' : 'idle'
   const saving = updateWorkspace.isPending
 
   const tabs: BottomPanelTab[] = [
@@ -492,8 +456,22 @@ export function EditorPage() {
     {
       id: 'errors',
       label: 'Errors',
-      badge: hasErrors,
-      content: <ErrorsTab spec={spec} result={validation} onFocusNode={setFocusNodeId} onHoverNode={setHoverNodeId} />,
+      badge: errorGroups && errorGroups.problemCount > 0 ? errorGroups.problemCount : undefined,
+      content: (
+        <ErrorsPanel
+          status={validationStatus}
+          valid={Boolean(validation?.valid)}
+          hasNodes={spec.nodes.length > 0}
+          groups={errorGroups}
+          categoryFor={(type) => descriptorFor.get(type)?.category ?? 'Transform'}
+          onRetry={() => validate(spec).catch(() => undefined)}
+          onFocusNode={(id) => {
+            setFocusNodeId(id)
+            setInspectorOpen(true)
+          }}
+          onHoverNode={setHoverNodeId}
+        />
+      ),
     },
     {
       id: 'run',
@@ -516,21 +494,16 @@ export function EditorPage() {
       <TopbarPortal>
         {workspace?.role === 'member' && <Badge tone="team">Shared</Badge>}
         {readOnly && <Badge tone="personal">View only</Badge>}
+        {collab.status !== 'connecting' && <PresenceBar users={collab.users} meId={collab.me?.id} status={collab.status} />}
         {workspace?.role === 'owner' && (
           <Button type="button" variant="outline" size="sm" onClick={() => setShowShare(true)}>
             <ShareIcon className="w-3.5 h-3.5" />
             Share
           </Button>
         )}
-        <Button type="button" variant="ghost" size="sm" onClick={tour.start}>
-          Tour
-        </Button>
-        <IconButton size="sm" className="help-btn" tip="Keyboard shortcuts" tipSide="bottom" onClick={() => setShowShortcuts(true)}>
-          <HelpIcon className="w-4 h-4" />
-        </IconButton>
-        {collab.status !== 'connecting' && <PresenceBar users={collab.users} meId={collab.me?.id} status={collab.status} />}
         {!readOnly && (
           <>
+            <span className="topbar-sep" aria-hidden="true" />
             <span className={cn('save-state', saving && 'busy')} title={notice ?? undefined}>
               <i />
               {notice ?? (saving ? 'Saving…' : 'Saved')}
@@ -543,6 +516,12 @@ export function EditorPage() {
             </Button>
           </>
         )}
+        <HelpMenu
+          items={[
+            { label: 'Product tour', icon: <StarIcon className="w-4 h-4" />, onSelect: tour.start },
+            { label: 'Keyboard shortcuts', icon: <KeyboardIcon className="w-4 h-4" />, onSelect: () => setShowShortcuts(true) },
+          ]}
+        />
       </TopbarPortal>
 
       <div className="ed-main">
@@ -555,25 +534,41 @@ export function EditorPage() {
           focusNodeId={focusNodeId}
           highlightNodeId={hoverNodeId}
           selectedNodeId={selectedNodeId}
-          onSelectedNodeIdChange={setSelectedNodeId}
+          onSelectedNodeIdChange={(id) => {
+            setSelectedNodeId(id)
+            if (!id) setInspectorOpen(false)
+          }}
+          onNodeOpen={() => setInspectorOpen(true)}
           onSelectionTargetsChange={readOnly ? () => {} : collab.syncSelection}
           locks={lockHolders}
           actionsRef={actionsRef}
           readOnly={readOnly}
         />
-        {selectedNode && !currentTourStep?.hideInspector && (
-          <FloatingInspector onClose={() => actionsRef.current?.deselect()}>
+        {selectedNode && (inspectorOpen || tour.active) && !currentTourStep?.hideInspector && (
+          <FloatingInspector
+            category={selectedMeta?.category}
+            title={
+              <InspectorTitle
+                key={selectedNode.id}
+                node={selectedNode}
+                category={selectedMeta?.category ?? 'Transform'}
+                readOnly={readOnly}
+                onRename={(name) => !readOnly && actionsRef.current?.rename(selectedNode.id, name)}
+              />
+            }
+            onClose={() => actionsRef.current?.deselect()}
+          >
             <NodeInspector
               key={selectedNode.id}
               workspaceId={workspaceId}
               node={selectedNode}
               descriptor={selectedMeta?.descriptor}
               category={selectedMeta?.category}
-              nodeSchema={graphSchema?.nodes[selectedNode.id]}
+              nodeSchema={selectedSchema.schema}
+              schemaApproximate={selectedSchema.approximate}
               schemaLoading={schemaLoading}
               readOnly={readOnly}
               onChange={(params) => !readOnly && actionsRef.current?.updateParams(selectedNode.id, params)}
-              onRename={(name) => !readOnly && actionsRef.current?.rename(selectedNode.id, name)}
             />
           </FloatingInspector>
         )}
@@ -588,7 +583,7 @@ export function EditorPage() {
         <TourOverlay
           step={TOUR_STEPS[tour.stepIndex]}
           index={tour.stepIndex}
-          ctx={{ resourceKeys, spec, validation, hasRun: activeRun !== null } satisfies TourContext}
+          ctx={{ resourceKeys, spec, validation, hasRun: activeRun !== null, runStatus, selectedNodeType: selectedNode?.type } satisfies TourContext}
           onGoTo={tour.goTo}
           onStop={tour.stop}
           onAssist={assistTour}

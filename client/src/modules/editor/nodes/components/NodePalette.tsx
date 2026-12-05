@@ -11,6 +11,7 @@ import { CATEGORY_ORDER, CategoryIcon, NodeCategory, categoryOf } from '../categ
 import { RegisterNodeDialog } from './RegisterNodeDialog'
 import { usePaletteDrag } from '../lib/usePaletteDrag'
 import { NodeIcon } from '../icons'
+import { TRANSFORM_GROUPS, nodeGroup, nodeHint, nodeLabel } from '../lib/nodeMeta'
 
 function groupByCategory(descriptors: NodeDescriptor[]) {
   const groups = new Map<NodeCategory, NodeDescriptor[]>()
@@ -30,8 +31,9 @@ interface NodeItemProps {
 
 function NodeItem({ descriptor, category, readOnly = false, onDelete }: NodeItemProps) {
   const { rect, show, hide } = useHoverRect()
-  const required = Object.keys(descriptor.required).filter((key) => key !== 'bucket')
-  const { drag, ghost, onPointerDown } = usePaletteDrag({ nodeType: descriptor.type, label: descriptor.type, category, onStart: hide })
+  const label = category === 'Custom' ? descriptor.type : nodeLabel(descriptor.type)
+  const hint = category === 'Custom' ? '' : nodeHint(descriptor.type)
+  const { drag, ghost, onPointerDown } = usePaletteDrag({ nodeType: descriptor.type, label, category, onStart: hide })
 
   return (
     <div
@@ -46,8 +48,8 @@ function NodeItem({ descriptor, category, readOnly = false, onDelete }: NodeItem
         <NodeIcon type={descriptor.type} category={category} />
       </span>
       <div className="grow">
-        <b>{descriptor.type}</b>
-        {required.length > 0 && <small>{required.join(', ')}</small>}
+        <b>{label}</b>
+        {hint && <small>{hint}</small>}
       </div>
       {onDelete && (
         <IconButton size="sm" flat tone="danger" className="x" tip="Delete" aria-label={`Delete custom node ${descriptor.type}`} onClick={onDelete}>
@@ -57,9 +59,26 @@ function NodeItem({ descriptor, category, readOnly = false, onDelete }: NodeItem
         </IconButton>
       )}
       {ghost}
-      {rect && !drag && <NodeTip rect={rect} prefer="right" label={descriptor.type} nodeType={descriptor.type} category={category} descriptor={descriptor} />}
+      {rect && !drag && <NodeTip rect={rect} prefer="right" label={label} nodeType={descriptor.type} category={category} descriptor={descriptor} />}
     </div>
   )
+}
+
+function matchesQuery(descriptor: NodeDescriptor, category: NodeCategory, query: string) {
+  if (descriptor.listed === false) return false
+  if (query === '') return true
+  const label = category === 'Custom' ? descriptor.type : nodeLabel(descriptor.type)
+  return descriptor.type.includes(query) || label.toLowerCase().includes(query) || nodeHint(descriptor.type).toLowerCase().includes(query)
+}
+
+function sortedByLabel(descriptors: NodeDescriptor[]) {
+  return [...descriptors].sort((a, b) => nodeLabel(a.type).localeCompare(nodeLabel(b.type)))
+}
+
+function transformSections(descriptors: NodeDescriptor[]) {
+  const sections = TRANSFORM_GROUPS.map((name) => [name, sortedByLabel(descriptors.filter((d) => nodeGroup(d.type) === name))] as const)
+  const others = sortedByLabel(descriptors.filter((d) => !TRANSFORM_GROUPS.some((name) => name === nodeGroup(d.type))))
+  return others.length > 0 ? [...sections, ['Other', others] as const] : sections
 }
 
 interface GroupProps {
@@ -105,8 +124,11 @@ export function NodePalette({ workspaceId, nodeLibrary, readOnly = false }: Node
   const searchRef = useRef<HTMLInputElement>(null)
 
   const query = search.trim().toLowerCase()
-  const builtin = useMemo(() => nodeLibrary?.builtin.filter((d) => d.type.includes(query)) ?? [], [nodeLibrary, query])
-  const custom = useMemo(() => nodeLibrary?.custom.filter((d) => d.type.includes(query)) ?? [], [nodeLibrary, query])
+  const builtin = useMemo(
+    () => nodeLibrary?.builtin.filter((d) => matchesQuery(d, categoryOf(d), query)) ?? [],
+    [nodeLibrary, query],
+  )
+  const custom = useMemo(() => nodeLibrary?.custom.filter((d) => matchesQuery(d, 'Custom', query)) ?? [], [nodeLibrary, query])
   const grouped = useMemo(() => groupByCategory(builtin), [builtin])
 
   useEffect(() => {
@@ -166,9 +188,20 @@ export function NodePalette({ workspaceId, nodeLibrary, readOnly = false }: Node
       <div className="ed-side-scroll">
         {grouped.map(([label, list]) => (
           <Group key={label} category={label} count={list.length} open={isOpen(label)} onToggle={() => toggle(label)}>
-            {list.map((descriptor) => (
-              <NodeItem key={descriptor.type} descriptor={descriptor} category={label} readOnly={readOnly} />
-            ))}
+            {label === 'Transform'
+              ? transformSections(list).map(([section, items]) =>
+                  items.length > 0 ? (
+                    <div key={section} className="pal-section">
+                      <div className="pal-sub">{section}</div>
+                      {items.map((descriptor) => (
+                        <NodeItem key={descriptor.type} descriptor={descriptor} category={label} readOnly={readOnly} />
+                      ))}
+                    </div>
+                  ) : null,
+                )
+              : sortedByLabel(list).map((descriptor) => (
+                  <NodeItem key={descriptor.type} descriptor={descriptor} category={label} readOnly={readOnly} />
+                ))}
           </Group>
         ))}
 

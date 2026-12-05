@@ -24,10 +24,12 @@ import { CategoryIcon, categoryOf } from '../nodes/category'
 import { GraphConnection, GraphNode, GraphSpec } from '../types'
 import { useHotkeys } from '@/shared/hooks/useHotkeys'
 import { bind } from '../shortcuts'
+import { nodeLabel } from '../nodes/lib/nodeMeta'
 import { NODE_DELETE_EVENT, PipelineNode, PipelineNodeData } from './PipelineNode'
 
 const HISTORY_LIMIT = 100
 const PASTE_STEP = 32
+const CHAIN_SPACING = 190
 
 type CanvasContextMenu =
   | { type: 'node'; id: string; x: number; y: number }
@@ -38,6 +40,7 @@ export interface CanvasActions {
   rename: (id: string, name: string) => void
   deselect: () => void
   connectNodes: (source: string, target: string) => void
+  arrangeChain: (ids: string[]) => void
   deselectElements: (targets: LockTarget[]) => void
   applyRemote: (merged: GraphSpec, previousBase: GraphSpec, remote: GraphSpec) => void
 }
@@ -145,6 +148,7 @@ interface CanvasProps {
   highlightNodeId?: string | null
   selectedNodeId: string | null
   onSelectedNodeIdChange: (id: string | null) => void
+  onNodeOpen: (id: string) => void
   onSelectionTargetsChange: (targets: LockTarget[]) => void
   locks: LockMap
   actionsRef: MutableRefObject<CanvasActions | null>
@@ -160,6 +164,7 @@ export function Canvas({
   highlightNodeId,
   selectedNodeId,
   onSelectedNodeIdChange,
+  onNodeOpen,
   onSelectionTargetsChange,
   locks,
   actionsRef,
@@ -390,6 +395,21 @@ export function Canvas({
       pushHistory()
       setEdges((current) => addEdge({ source, target, sourceHandle: null, targetHandle: null }, current))
     },
+    arrangeChain: (ids) => {
+      if (readOnlyRef.current || ids.length === 0) return
+      const first = latestRef.current.nodes.find((node) => node.id === ids[0])
+      if (!first) return
+      pushHistory()
+      const index = new Map(ids.map((id, i) => [id, i]))
+      setNodes((current) =>
+        current.map((node) => {
+          const i = index.get(node.id)
+          if (i === undefined || locksRef.current[lockKey('node', node.id)]) return node
+          return { ...node, position: { x: first.position.x + i * CHAIN_SPACING, y: first.position.y } }
+        }),
+      )
+      setTimeout(() => reactFlowInstance.current?.fitView({ duration: 400, padding: 0.25, maxZoom: 1.2 }), 80)
+    },
     deselect: () => {
       setNodes((current) => current.map((node) => (node.selected ? { ...node, selected: false } : node)))
       setEdges((current) => current.map((edge) => (edge.selected ? { ...edge, selected: false } : edge)))
@@ -541,7 +561,7 @@ export function Canvas({
           type: 'pipeline',
           position,
           data: {
-            label: label ?? nodeType,
+            label: label ?? nodeLabel(nodeType),
             nodeType,
             category: categories.get(nodeType) ?? 'Transform',
             params: params ?? {},
@@ -639,7 +659,14 @@ export function Canvas({
         onNodeDragStart={() => !readOnly && pushHistory()}
         onSelectionDragStart={() => !readOnly && pushHistory()}
         deleteKeyCode={null}
-        onNodeClick={closeMenu}
+        nodeClickDistance={4}
+        nodeDragThreshold={4}
+        onNodeClick={(event, node) => {
+          closeMenu()
+          if (event.shiftKey || event.metaKey || event.ctrlKey) return
+          if (locksRef.current[lockKey('node', node.id)]) return
+          onNodeOpen(node.id)
+        }}
         onEdgeClick={closeMenu}
         onNodeContextMenu={readOnly ? undefined : onNodeContextMenu}
         onEdgeContextMenu={readOnly ? undefined : onEdgeContextMenu}
