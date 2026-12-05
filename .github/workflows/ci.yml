@@ -61,13 +61,9 @@ jobs:
           .venv/bin/python -m compileall -q app alembic
           .venv/bin/python -c "import app.main; print('Loaded:', app.main.app.title)"
 
-      - name: Run pytest (when tests are present)
-        run: |
-          if find tests -name "test_*.py" | grep -q .; then
-            .venv/bin/pytest -v
-          else
-            echo "No test_*.py files found in server/tests, skipping pytest."
-          fi
+      - name: Run pytest
+        working-directory: .
+        run: server/.venv/bin/pytest -v
 
   docker:
     name: Docker Build Check

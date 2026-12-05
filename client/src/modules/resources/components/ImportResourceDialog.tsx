@@ -196,7 +196,6 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
     if (!file) return
     const sizeError = getSizeError(file)
     if (sizeError) rejectFile(sizeError)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file, maxResourceSize, maxTotalStorage, storageUsed])
 
   function rejectFile(message: string) {

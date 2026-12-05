@@ -52,7 +52,6 @@ export function useRunTracking(workspaceId: string | undefined, runId: string | 
     }
 
     return () => source.close()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspaceId, runId, status])
 
   return query

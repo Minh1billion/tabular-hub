@@ -42,7 +42,6 @@ export function PipelineNode({ id, data, selected, dragging }: NodeProps) {
       setDraft(label)
       setIsEditing(true)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [renameSignal])
 
   function startEditing() {
