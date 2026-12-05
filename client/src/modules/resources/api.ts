@@ -36,12 +36,8 @@ function postToStaging(
       return
     }
 
-    const formData = new FormData()
-    Object.entries(fields).forEach(([field, value]) => formData.append(field, value))
-    formData.append('file', file)
-
     const xhr = new XMLHttpRequest()
-    xhr.open('POST', uploadUrl)
+    xhr.open('PUT', uploadUrl)
 
     const handleAbort = () => {
       xhr.abort()
@@ -70,7 +66,7 @@ function postToStaging(
       signal?.removeEventListener('abort', handleAbort)
       reject(new DOMException('Upload cancelled', 'AbortError'))
     }
-    xhr.send(formData)
+    xhr.send(file)
   })
 }
 

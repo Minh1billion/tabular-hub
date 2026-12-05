@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
@@ -107,6 +107,17 @@ async def post_staging_file(staging_key: str, file: UploadFile = File(...)):
     dest.parent.mkdir(parents=True, exist_ok=True)
     with dest.open("wb") as f:
         while chunk := await file.read(1024 * 1024):
+            f.write(chunk)
+
+
+@staging_router.put("/{staging_key:path}", status_code=status.HTTP_204_NO_CONTENT)
+async def put_staging_file(staging_key: str, request: Request):
+    if not staging.is_local():
+        raise HTTPException(status_code=404, detail="Local staging disabled")
+    dest = staging.local_path(staging_key)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with dest.open("wb") as f:
+        async for chunk in request.stream():
             f.write(chunk)
 
 

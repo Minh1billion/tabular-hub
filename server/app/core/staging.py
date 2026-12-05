@@ -46,12 +46,14 @@ def presign_post(key: str, max_size_bytes: int) -> dict:
     if is_local():
         base = settings.OAUTH_REDIRECT_BASE_URL.rstrip("/")
         return {"url": f"{base}/staging/{quote(key, safe='/')}", "fields": {}}
-    return _presign_client.generate_presigned_post(
-        Bucket=settings.STAGING_S3_BUCKET_NAME,
-        Key=key,
-        Conditions=[["content-length-range", 0, max_size_bytes]],
+    # Presigned PUT (works on Cloudflare R2, MinIO and AWS S3). R2 does not
+    # support POST policies. Size is re-validated in confirm-upload.
+    url = _presign_client.generate_presigned_url(
+        "put_object",
+        Params={"Bucket": settings.STAGING_S3_BUCKET_NAME, "Key": key},
         ExpiresIn=settings.STAGING_URL_TTL_SECONDS,
     )
+    return {"url": url, "fields": {}}
 
 
 def presign_get(key: str, filename: str) -> str:
