@@ -105,7 +105,7 @@ A workflow is built by picking processing steps from a library - either built-in
 
 ```mermaid
 flowchart LR
-    R[Read dataset] --> F[Filter rows]
+    R[Read dataset] --> F[Filter]
     F --> J[Join with second source]
     J --> AGG[Aggregate]
     AGG --> W[Write result]
