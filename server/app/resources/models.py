@@ -1,4 +1,4 @@
-from sqlalchemy import Column, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import BigInteger, Column, ForeignKey, String, UniqueConstraint
 
 from app.database import Base
 from app.shared.models import GUID, UUIDPKMixin
@@ -11,4 +11,4 @@ class ResourceUsage(Base, UUIDPKMixin):
 
     workspace_id = Column(GUID(), ForeignKey("workspaces.id"), nullable=False)
     key = Column(String, nullable=False)
-    size_bytes = Column(Integer, nullable=False)
+    size_bytes = Column(BigInteger, nullable=False)

@@ -41,7 +41,7 @@ export function UserMenu() {
           </div>
           <Link to="/billing" role="menuitem" onClick={() => setOpen(false)}>
             <CardIcon className="w-4 h-4" />
-            Plan &amp; billing
+            Plan &amp; Billing
           </Link>
           <button
             type="button"

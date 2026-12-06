@@ -6,11 +6,11 @@ import { AlertIcon, ArrowLeftIcon } from '@/shared/components/ui/icons'
 import { useCheckout, usePlans, usePortal, useSubscription } from '../hooks'
 import { PlanCard } from '../components/PlanCard'
 import { UsageMeter } from '../components/UsageMeter'
+import { UsageStat } from '../components/UsageStat'
 import { NeedHelpCard } from '../components/NeedHelpCard'
 import { ReportIssueCard } from '../components/ReportIssueCard'
 import { formatBytes } from '../lib/format'
-
-const TIER_ORDER = ['free', 'pro', 'team']
+import { TIER_ORDER } from '../lib/plans'
 
 export function BillingPage() {
   const { data: subscription, isLoading: subscriptionLoading } = useSubscription()
@@ -115,8 +115,8 @@ export function BillingPage() {
               <div className="usage-grid">
                 <UsageMeter label="Workspaces" used={subscription.workspace_count} max={subscription.max_workspaces} formatValue={(value) => String(value)} />
                 <UsageMeter label="Storage" used={subscription.storage_used_bytes} max={subscription.max_total_storage_bytes} formatValue={formatBytes} />
+                <UsageStat label="Max file size" value={formatBytes(subscription.max_resource_size_bytes)} description="Largest single dataset you can upload" />
               </div>
-              <p className="usage-note">Max file size on your plan: {formatBytes(subscription.max_resource_size_bytes)}</p>
             </section>
           </div>
 

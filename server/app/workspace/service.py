@@ -16,8 +16,8 @@ from app.core.exceptions import (
     ConflictError,
     ElementLockedError,
     NotFoundError,
-    PlanLimitExceededError,
     SpecConflictError,
+    WorkspaceLimitExceededError,
 )
 from app.mail import service as mail_service
 from app.resources.models import ResourceUsage
@@ -66,7 +66,7 @@ def create_workspace(db: Session, *, owner_id: uuid.UUID, name: str) -> Workspac
     limits = billing_service.get_plan_limits(db, owner_id)
     workspace_count = billing_service.count_owned_workspaces(db, owner_id)
     if workspace_count >= limits["max_workspaces"]:
-        raise PlanLimitExceededError(f"Workspace limit reached ({limits['max_workspaces']})")
+        raise WorkspaceLimitExceededError(f"Workspace limit reached ({limits['max_workspaces']})")
 
     workspace = Workspace(name=name, owner_id=owner_id)
     db.add(workspace)
