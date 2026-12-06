@@ -55,8 +55,8 @@
 .pal-item:active { cursor: grabbing; transform: none; box-shadow: none; }
 .pal-item .cat-tile { width: 30px; height: 30px; border: 1px solid var(--line-2); border-radius: 6px; }
 .pal-item .cat-tile svg { width: 15px; height: 15px; }
-.pal-item b { display: block; font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pal-item small { display: block; font-size: 11px; color: var(--slate); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pal-item b { display: block; font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; }
+.pal-item small { display: block; margin-top: 1px; font-size: 11px; line-height: 1.35; color: var(--slate); overflow-wrap: anywhere; }
 .pal-item .grow { flex: 1; min-width: 0; }
 .pal-item .x { opacity: 0; }
 .pal-item:hover .x { opacity: 1; }
@@ -302,8 +302,8 @@ body.pal-dragging, body.pal-dragging * { cursor: grabbing !important; user-selec
 .ntip-head .cat-tile { width: 30px; height: 30px; border-width: 1px; border-style: solid; border-radius: 8px; }
 .ntip-head .cat-tile svg { width: 17px; height: 17px; }
 .ntip-id { flex: 1; min-width: 0; }
-.ntip-id strong { display: block; font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ntip-id small { display: block; color: var(--muted); font-family: var(--font-mono); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ntip-id strong { display: block; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+.ntip-id small { display: block; color: var(--muted); font-family: var(--font-mono); font-size: 10.5px; line-height: 1.4; overflow-wrap: anywhere; }
 .ntip-status { flex: none; padding: 1px 8px; font-family: var(--font-mono); font-size: 9.5px; font-weight: 600; letter-spacing: 0.04em; border-radius: 999px; }
 .ntip-status.ok { color: var(--brand-deep); background: var(--brand-tint); }
 .ntip-status.warn { color: #6b5420; background: color-mix(in srgb, var(--accent-gold) 20%, var(--white)); }

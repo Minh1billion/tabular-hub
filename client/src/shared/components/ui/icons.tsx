@@ -196,6 +196,14 @@ export const FitIcon = (p: SVGProps<SVGSVGElement>) => (
     <rect x="9" y="9" width="6" height="6" rx="1" />
   </Icon>
 )
+export const LayoutIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <rect x="3.5" y="9.5" width="5" height="5" rx="1.2" />
+    <rect x="15.5" y="3.5" width="5" height="5" rx="1.2" />
+    <rect x="15.5" y="15.5" width="5" height="5" rx="1.2" />
+    <path d="M8.5 12H12M12 6h3.5M12 18h3.5M12 6v12" />
+  </Icon>
+)
 export const ZoomIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}>
     <circle cx="11" cy="11" r="6.5" />
