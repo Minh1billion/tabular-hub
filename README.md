@@ -202,9 +202,9 @@ Tabular Hub offers a free tier as well as paid plans for people who need more ro
 
 | Plan | Workspaces | Max size per dataset | Total storage (all your workspaces) |
 | --- | --- | --- | --- |
-| **Free** | 3 | 50 MB | 500 MB |
-| **Pro** | 10 | 500 MB | 20 GB |
-| **Team** | 50 | 2 GB | 200 GB |
+| **Free** | 5 | 100 MB | 1 GB |
+| **Pro** | 20 | 1 GB | 50 GB |
+| **Team** | 100 | 2 GB | 500 GB |
 
 Limits follow the plan of the workspace owner, and a subscription that is no longer active falls back to the Free limits. A user's current usage against their plan's limits is visible from within the app, and upgrading or managing a subscription can be done at any time from the billing section.
 
