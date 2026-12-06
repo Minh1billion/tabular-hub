@@ -689,11 +689,27 @@ export function Canvas({
       {nodes.length === 0 && (
         <div className="empty-canvas">
           <div className="card rise">
-            <div className="cat-tile" data-cat="Transform">
-              <CategoryIcon category="Transform" className="w-5 h-5" />
+            <div className="empty-flow" aria-hidden="true">
+              <span className="cat-tile" data-cat="IO">
+                <CategoryIcon category="IO" className="w-5 h-5" />
+              </span>
+              <i />
+              <span className="cat-tile" data-cat="Transform">
+                <CategoryIcon category="Transform" className="w-5 h-5" />
+              </span>
+              <i />
+              <span className="cat-tile" data-cat="IO">
+                <CategoryIcon category="IO" className="w-5 h-5" />
+              </span>
             </div>
-            <h3 className="m-0 mb-1 text-[15px] font-bold">Start your pipeline</h3>
-            <p className="m-0 text-[13px] text-slate">Drag a node from the library onto the canvas.</p>
+            <h3>{readOnly ? 'This pipeline is empty' : 'Start your pipeline'}</h3>
+            <p>{readOnly ? 'Nodes added by the workspace members will appear here.' : 'Drag a node from the library onto the canvas and connect it to build your first flow.'}</p>
+            {!readOnly && (
+              <span className="empty-hint">
+                <kbd>/</kbd>
+                search nodes
+              </span>
+            )}
           </div>
         </div>
       )}

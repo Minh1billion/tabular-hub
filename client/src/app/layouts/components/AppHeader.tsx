@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router-dom'
-import logo from '@/assets/logo.svg'
 import { UsageTracker } from '@/modules/billing/components/UsageTracker'
+import { Brand } from './Brand'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
 import { UserMenu } from './UserMenu'
 import { HelpMenu } from './HelpMenu'
@@ -16,27 +16,22 @@ export function AppHeader({ slotRef }: AppHeaderProps) {
 
   return (
     <header className="topbar">
-      <Link to="/" className="brand" aria-label="Tabular Hub home">
-        <img src={logo} alt="" />
-        <span>
-          Tabular<b>Hub</b>
-        </span>
-      </Link>
+      <nav className="crumbs" aria-label="Breadcrumb">
+        <Brand />
 
-      <span className="crumb-sep">/</span>
-      {inWorkspaceEditor ? (
-        <>
-          <Link to="/app" className="topbar-crumb">
-            Workspaces
-          </Link>
-          <span className="crumb-sep">/</span>
-          <WorkspaceSwitcher />
-        </>
-      ) : inWorkspaces ? (
-        <h1 className="topbar-title">Workspaces</h1>
-      ) : (
-        <h1 className="topbar-title">Plan &amp; billing</h1>
-      )}
+        {inWorkspaceEditor ? (
+          <>
+            <Link to="/app" className="topbar-crumb">
+              Workspaces
+            </Link>
+            <WorkspaceSwitcher />
+          </>
+        ) : inWorkspaces ? (
+          <h1 className="topbar-title">Workspaces</h1>
+        ) : (
+          <h1 className="topbar-title">Plan &amp; billing</h1>
+        )}
+      </nav>
 
       <div className="topbar-spacer" />
 

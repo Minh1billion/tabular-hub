@@ -188,8 +188,19 @@
 
 
 .empty-canvas { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 5; }
-.empty-canvas .card { max-width: 300px; padding: 22px 26px; text-align: center; background: var(--white); border: 1px dashed var(--line-2); box-shadow: none; }
-.empty-canvas .cat-tile { width: 44px; height: 44px; margin: 0 auto 12px; border: var(--edge-thin); border-radius: 12px; }
+.empty-canvas .card { display: flex; flex-direction: column; align-items: center; max-width: 340px; padding: 26px 30px 22px; text-align: center; background: var(--white); border: var(--edge); border-radius: var(--r-l); box-shadow: var(--shadow-2); }
+.empty-canvas h3 { margin: 0 0 4px; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+.empty-canvas p { margin: 0; font-size: 13px; line-height: 1.55; color: var(--slate); }
+.empty-flow { display: flex; align-items: center; margin-bottom: 18px; }
+.empty-flow .cat-tile { width: 40px; height: 40px; border: var(--edge-thin); border-radius: 11px; }
+.empty-flow i { width: 22px; border-top: 2px dashed var(--line-2); }
+.empty-hint { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; padding: 3px 12px 3px 4px; font-size: 12px; font-weight: 500; color: var(--slate); background: var(--surface); border: var(--edge-thin); border-radius: 999px; }
+.empty-hint kbd { min-width: 20px; padding: 1px 6px; font: 600 11px/1.4 var(--font-mono); text-align: center; color: var(--ink); background: var(--white); border: var(--edge-thin); border-bottom-width: 2px; border-radius: 5px; }
+@media (prefers-reduced-motion: no-preference) {
+  .empty-flow .cat-tile { animation: float-y 3s ease-in-out infinite; }
+  .empty-flow .cat-tile:nth-of-type(2) { animation-delay: 0.4s; }
+  .empty-flow .cat-tile:nth-of-type(3) { animation-delay: 0.8s; }
+}
 
 .fi { position: fixed; z-index: 45; display: flex; flex-direction: column; max-height: calc(100vh - 100px); overflow: hidden; background: var(--white); border: var(--edge); border-radius: var(--r-l); box-shadow: var(--shadow-pop); animation: pop-in 0.22s var(--ease-out); }
 .fi { border-top: 3px solid var(--cat, var(--brand)); }
