@@ -11,6 +11,7 @@ from app.core import staging
 from app.core.engine import drain_events
 from app.core.exceptions import PayloadTooLargeError
 from app.core.queue import enqueue_run, publish_workspace_event
+from app.core.units import format_bytes
 from app.resources.models import ResourceUsage
 from app.run import service as run_service
 from app.run.models import Run
@@ -102,6 +103,12 @@ def delete_resource(db: Session, engine: Engine, workspace_id: uuid.UUID, key: s
         logger.warning("failed to publish resource.changed for %s", key, exc_info=True)
 
 def export_resource(db: Session, *, workspace: Workspace, key: str, format: str, idempotency_key: str) -> Run:
+    limits = _get_limits_by_workspace(db, workspace)
+    usage = db.query(ResourceUsage).filter(ResourceUsage.workspace_id == workspace.id, ResourceUsage.key == key).first()
+    if usage is not None and usage.size_bytes > limits["max_export_bytes"]:
+        raise PayloadTooLargeError(
+            f"Dataset is {format_bytes(usage.size_bytes)}, above the {format_bytes(limits['max_export_bytes'])} export limit of your plan"
+        )
     staging_key = staging.new_key(str(workspace.id), f"{key}.{format}")
     run = run_service.create_run(
         db,

@@ -102,10 +102,17 @@ services:
   worker:
     <<: *server
     command: ["python", "-m", "app.worker.main"]
+    memswap_limit: ${WORKER_MEM_LIMIT:-5g}
     deploy:
       replicas: ${WORKER_REPLICAS:-2}
+      resources:
+        limits:
+          cpus: ${WORKER_CPUS:-3}
+          memory: ${WORKER_MEM_LIMIT:-5g}
     environment:
       RUN_MIGRATIONS: "false"
+      POLARS_MAX_THREADS: ${WORKER_POLARS_THREADS:-3}
+      RUN_MEMORY_CEILING_MB: ${WORKER_RUN_MEMORY_CEILING_MB:-3072}
     volumes:
       - tm_storage:/code/.tm
     depends_on:
