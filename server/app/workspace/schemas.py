@@ -20,6 +20,7 @@ class WorkspaceOwner(BaseModel):
     id: uuid.UUID
     email: str
     display_name: str | None
+    avatar_url: str | None = None
 
 class WorkspaceRead(BaseModel):
     model_config = {"from_attributes": True}

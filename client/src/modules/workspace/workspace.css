@@ -34,9 +34,10 @@ select.input.sh-role-inline { padding: 4px 26px 4px 8px; min-width: 100px; font-
 .ws-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 
 .ws-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 18px; }
-.ws-card { position: relative; display: flex; flex-direction: column; gap: 14px; padding: 18px; background: var(--white); border: var(--edge-thin); border-radius: var(--r-l); cursor: pointer; transition: transform 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out), border-color 0.2s; }
-.ws-card:hover { transform: translate(-1px, -1px); border-color: var(--ink); box-shadow: var(--shadow-1); }
-.ws-card:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; border-color: var(--ink); }
+.ws-card { position: relative; display: flex; flex-direction: column; gap: 14px; padding: 18px; background: var(--white); border: var(--edge); border-radius: var(--r-l); box-shadow: var(--shadow-1); cursor: pointer; transition: transform 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out); }
+.ws-card:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--ink); }
+.ws-card:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--ink); }
+.ws-card:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
 .ws-card-top { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
 .ws-card-avatar { border-radius: var(--r-s); background: var(--brand); border-color: transparent; font-size: 14px; }
 .ws-card-title { flex: 1; min-width: 0; }
@@ -59,4 +60,4 @@ select.input.sh-role-inline { padding: 4px 26px 4px 8px; min-width: 100px; font-
 .ws-empty h2 { margin: 0 0 8px; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
 .ws-empty p { margin: 0 0 20px; font-size: 13.5px; color: var(--slate); line-height: 1.6; }
 
-.ws-skel .skeleton { border: var(--edge-thin); border-radius: var(--r-l); }
+.ws-skel .skeleton { border: var(--edge); border-radius: var(--r-l); box-shadow: var(--shadow-1); }

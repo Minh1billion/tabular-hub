@@ -302,18 +302,18 @@ def tc_11(h):
 
 
 def tc_12(h):
-    c = Case("TC_12", "Verify the Free plan workspace limit (at most 3)",
+    c = Case("TC_12", "Verify the Free plan workspace limit (at most 5)",
              "Boundary value analysis (count)",
              ["The user is logged in on the Free plan", "The user has no workspace yet",
-              "Free plan limit: max_workspaces = 3"],
-             ['name = "WS1", "WS2", "WS3", "WS4"'])
+              "Free plan limit: max_workspaces = 5"],
+             ['name = "WS1", "WS2", "WS3", "WS4", "WS5", "WS6"'])
     cl = h.client(h.user())
-    for i in (1, 2, 3):
+    for i in (1, 2, 3, 4, 5):
         r = cl.post("/workspaces", json={"name": f"WS{i}"})
         check(c, f"Create workspace number {i} (currently {i - 1}).", "The API returns HTTP 201.", r, 201)
-    r = cl.post("/workspaces", json={"name": "WS4"})
-    check(c, "Create workspace number 4 (the limit of 3 is reached).",
-          'The API returns HTTP 402 with detail = "Workspace limit reached (3)".', r, 402, "Workspace limit reached (3)")
+    r = cl.post("/workspaces", json={"name": "WS6"})
+    check(c, "Create workspace number 6 (the limit of 5 is reached).",
+          'The API returns HTTP 402 with detail = "Workspace limit reached (5)".', r, 402, "Workspace limit reached (5)")
     return c
 
 
@@ -426,16 +426,16 @@ def tc_19(h):
     return c
 
 
-UP_PRE = ["The user is logged in on the Free plan", "Free plan limits: 50 MB per file, 500 MB total storage"]
+UP_PRE = ["The user is logged in on the Free plan", "Free plan limits: 100 MB per file, 1 GB total storage"]
 
 
 def tc_20(h):
-    c = Case("TC_20", "Verify the valid boundaries of the upload file size (1 byte and exactly 50 MB)",
+    c = Case("TC_20", "Verify the valid boundaries of the upload file size (1 byte and exactly 100 MB)",
              "Boundary value analysis (lower and upper bound)", UP_PRE,
-             ["content_length 1 = 1", f"content_length 2 = {50 * MB} (50 MB)"])
+             ["content_length 1 = 1", f"content_length 2 = {100 * MB} (100 MB)"])
     cl = h.client(h.user())
     ws = h.workspace(cl)
-    for size, label in ((1, "1 byte"), (50 * MB, "exactly 50 MB")):
+    for size, label in ((1, "1 byte"), (100 * MB, "exactly 100 MB")):
         r = h.presign(cl, ws["id"], size)
         b = r.json() if r.status_code == 201 else {}
         c.step(f"Send POST presign-upload with content_length = {label}.",
@@ -446,12 +446,12 @@ def tc_20(h):
 
 
 def tc_21(h):
-    c = Case("TC_21", "Verify a file above the Free plan 50 MB limit is rejected",
-             "Boundary value analysis (upper bound + 1)", UP_PRE, [f"content_length = {50 * MB + 1} (50 MB + 1 byte)"])
+    c = Case("TC_21", "Verify a file above the Free plan 100 MB limit is rejected",
+             "Boundary value analysis (upper bound + 1)", UP_PRE, [f"content_length = {100 * MB + 1} (100 MB + 1 byte)"])
     cl = h.client(h.user())
     ws = h.workspace(cl)
-    r = h.presign(cl, ws["id"], 50 * MB + 1)
-    check(c, "Send POST presign-upload with content_length = 50 MB + 1 byte.",
+    r = h.presign(cl, ws["id"], 100 * MB + 1)
+    check(c, "Send POST presign-upload with content_length = 100 MB + 1 byte.",
           'The API returns HTTP 413 with a detail starting with "File exceeds plan limit".', r, 413, "File exceeds plan limit")
     return c
 
@@ -472,17 +472,17 @@ def tc_22(h):
 
 
 def tc_23(h):
-    c = Case("TC_23", "Verify the Free plan 500 MB total storage limit (exactly at the limit and 1 byte over)",
-             "Boundary value analysis (total storage)", UP_PRE + ["The workspace already holds 480 MB of data"],
-             ["used storage = 480 MB", f"content_length 1 = {20 * MB} (20 MB)", f"content_length 2 = {20 * MB + 1}"])
+    c = Case("TC_23", "Verify the Free plan 1 GB total storage limit (exactly at the limit and 1 byte over)",
+             "Boundary value analysis (total storage)", UP_PRE + ["The workspace already holds 1004 MB of data"],
+             ["used storage = 1004 MB", f"content_length 1 = {20 * MB} (20 MB)", f"content_length 2 = {20 * MB + 1}"])
     cl = h.client(h.user())
     ws = h.workspace(cl)
-    h.add_usage(ws["id"], 480 * MB)
+    h.add_usage(ws["id"], 1004 * MB)
     r = h.presign(cl, ws["id"], 20 * MB)
-    check(c, "Send presign-upload with a 20 MB file (total = 500 MB, exactly the limit).",
+    check(c, "Send presign-upload with a 20 MB file (total = 1024 MB, exactly the limit).",
           "The API returns HTTP 201 (exactly at the limit is still accepted).", r, 201)
     r = h.presign(cl, ws["id"], 20 * MB + 1)
-    check(c, "Send presign-upload with a 20 MB + 1 byte file (total exceeds 500 MB by 1 byte).",
+    check(c, "Send presign-upload with a 20 MB + 1 byte file (total exceeds 1 GB by 1 byte).",
           'The API returns HTTP 413 with a detail starting with "Workspace storage limit".', r, 413, "Workspace storage limit")
     return c
 
@@ -629,11 +629,11 @@ def tc_32(h):
     h.workspace(cl, "B")
     r = cl.get("/billing/subscription")
     b = r.json() if r.status_code == 200 else {}
-    exp = {"tier": "free", "status": "active", "max_workspaces": 3, "workspace_count": 2,
-           "max_resource_size_bytes": 50 * MB, "max_total_storage_bytes": 500 * MB, "storage_used_bytes": 0}
+    exp = {"tier": "free", "status": "active", "max_workspaces": 5, "workspace_count": 2,
+           "max_resource_size_bytes": 100 * MB, "max_total_storage_bytes": 1024 * MB, "storage_used_bytes": 0}
     c.step("Send GET /billing/subscription.",
-           "The API returns HTTP 200: tier = free, status = active, max_workspaces = 3, workspace_count = 2, "
-           "file limit 50 MB, total limit 500 MB, 0 bytes used.",
+           "The API returns HTTP 200: tier = free, status = active, max_workspaces = 5, workspace_count = 2, "
+           "file limit 100 MB, total limit 1 GB, 0 bytes used.",
            show(r) + "; " + ", ".join(f"{k} = {b.get(k)}" for k in exp) if b else show(r),
            r.status_code == 200 and all(b.get(k) == v for k, v in exp.items()))
     return c

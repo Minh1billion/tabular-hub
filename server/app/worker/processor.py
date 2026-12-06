@@ -4,9 +4,12 @@ from datetime import datetime, timezone
 
 from sqlalchemy import func
 
+from app.billing import service as billing_service
+from app.billing.plans import run_memory_limit_bytes
 from app.config import settings
 from app.core import staging
-from app.core.engine import EngineLifecycle
+from app.core.engine import EngineLifecycle, drain_events
+from app.core.resource_store import stored_size
 from app.core.queue import clear_cancel, is_cancel_requested, publish_event, publish_workspace_event
 from app.database import SessionLocal
 from app.resources.models import ResourceUsage
@@ -14,6 +17,7 @@ from app.run.models import Run, RunEvent
 from app.worker.execution import execute_events
 from app.worker.heartbeat import RunHeartbeat, has_fresh_heartbeat
 from app.worker.isolation import run_in_subprocess
+from app.worker.limits import check_export_size, settle_pipeline_outputs
 
 logger = logging.getLogger("app.worker.processor")
 
@@ -102,9 +106,40 @@ def _should_persist_progress(state: dict[str, tuple[float, float | None]], event
         state[node_id] = (now, percent)
     return should_persist
 
-def _run_events(engine_lifecycle: EngineLifecycle, run: Run, run_id: str):
+def _apply_completion_limits(engine_lifecycle: EngineLifecycle, db, run: Run, limits: dict, event: dict) -> dict:
+    try:
+        if run.kind == "pipeline":
+            engine = engine_lifecycle.engine
+            bucket = str(run.workspace_id)
+            violation = settle_pipeline_outputs(
+                db,
+                run=run,
+                limits=limits,
+                size_of=lambda key: stored_size(engine, run.workspace_id, key),
+                delete_dataset=lambda key: drain_events(engine.data_resource.delete(key, bucket=bucket)),
+            )
+        else:
+            staging_key = run.spec["staging_key"]
+            violation = check_export_size(
+                limits=limits,
+                size_of=lambda: staging.size(staging_key),
+                delete_file=lambda: staging.delete(staging_key),
+            )
+    except Exception:
+        logger.warning("could not verify plan limits for run %s", run.id, exc_info=True)
+        db.rollback()
+        return event
+    return violation or event
+
+def _run_events(engine_lifecycle: EngineLifecycle, run: Run, run_id: str, memory_limit_bytes: int | None = None):
     if settings.RUN_ISOLATION == "subprocess":
-        return run_in_subprocess(run_id=run_id, kind=run.kind, spec=run.spec, bucket=str(run.workspace_id))
+        return run_in_subprocess(
+            run_id=run_id,
+            kind=run.kind,
+            spec=run.spec,
+            bucket=str(run.workspace_id),
+            memory_limit_bytes=memory_limit_bytes,
+        )
     return execute_events(
         kind=run.kind,
         spec=run.spec,
@@ -158,13 +193,15 @@ def process_task(engine_lifecycle: EngineLifecycle, run_id: str, reclaimed: bool
             return True
 
         run = db.query(Run).filter(Run.id == run_id).first()
+        limits = billing_service.get_plan_limits(db, run.workspace.owner_id)
+        memory_limit = run_memory_limit_bytes(limits)
         seq = 0
         progress_state: dict[str, tuple[float, float | None]] = {}
 
         deadline = time.monotonic() + settings.RUN_MAX_SECONDS
         try:
             with RunHeartbeat(run.id, run.attempt) as heartbeat:
-                events = _run_events(engine_lifecycle, run, run_id)
+                events = _run_events(engine_lifecycle, run, run_id, memory_limit)
                 for event in events:
                     if heartbeat.lost:
                         logger.warning("run %s was finalized or taken over elsewhere, abandoning", run_id)
@@ -178,6 +215,9 @@ def process_task(engine_lifecycle: EngineLifecycle, run_id: str, reclaimed: bool
                             error_type="RunTimeout",
                         )
                         return True
+
+                    if event["event"] == "completed" and run.kind in ("pipeline", "export"):
+                        event = _apply_completion_limits(engine_lifecycle, db, run, limits, event)
 
                     persist = event["event"] != "node_progress" or _should_persist_progress(progress_state, event)
 

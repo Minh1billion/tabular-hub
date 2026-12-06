@@ -1,10 +1,13 @@
 import importlib
 import logging
 import multiprocessing
+import os
 import signal
 import time
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterator
+
+from app.core.units import format_bytes
 
 logger = logging.getLogger("app.worker.isolation")
 
@@ -19,6 +22,26 @@ def _event(name: str, **data: Any) -> dict[str, Any]:
 def _resolve(path: str) -> Callable[..., Iterator[dict[str, Any]]]:
     module, _, attr = path.partition(":")
     return getattr(importlib.import_module(module), attr)
+
+def anon_rss_bytes(pid: int) -> int | None:
+    try:
+        with open(f"/proc/{pid}/status") as handle:
+            for line in handle:
+                if line.startswith("RssAnon:"):
+                    return int(line.split()[1]) * 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    try:
+        with open(f"/proc/{pid}/statm") as handle:
+            return int(handle.read().split()[1]) * os.sysconf("SC_PAGE_SIZE")
+    except (OSError, ValueError, IndexError):
+        return None
+
+def memory_limit_message(limit_bytes: int) -> str:
+    return (
+        f"Run used more than {format_bytes(limit_bytes)} of memory, the limit on your plan, and was stopped. "
+        "Filter rows or drop columns earlier in the pipeline, or upgrade your plan."
+    )
 
 def _on_sigterm(signum, frame):
     raise SystemExit(143)
@@ -64,6 +87,7 @@ def run_in_subprocess(
     poll_interval: float = 0.5,
     cancel_requested: Callable[[], bool] | None = None,
     executor: str = DEFAULT_EXECUTOR,
+    memory_limit_bytes: int | None = None,
 ) -> Iterator[dict[str, Any]]:
     from app.config import settings
 
@@ -92,11 +116,21 @@ def run_in_subprocess(
     deadline = started + max_seconds
     cancel_deadline: float | None = None
     last_check = started
+    last_memory_check = started
+    wait = min(poll_interval, settings.RUN_MEMORY_POLL_SECONDS) if memory_limit_bytes else poll_interval
     terminal_seen = False
 
     try:
         while True:
             now = time.monotonic()
+            if memory_limit_bytes and now - last_memory_check >= wait:
+                last_memory_check = now
+                used = anon_rss_bytes(proc.pid)
+                if used is not None and used > memory_limit_bytes:
+                    logger.warning("run %s used %s of memory (limit %s), killing it", run_id, format_bytes(used), format_bytes(memory_limit_bytes))
+                    _stop_process(proc, term_grace)
+                    yield _event("failed", error=memory_limit_message(memory_limit_bytes), error_type="MemoryLimitExceeded")
+                    return
             if now - last_check >= poll_interval:
                 last_check = now
                 if cancel_deadline is None:
@@ -123,7 +157,7 @@ def run_in_subprocess(
                     )
                     return
 
-            if parent_conn.poll(poll_interval):
+            if parent_conn.poll(wait):
                 try:
                     message = parent_conn.recv()
                 except EOFError:

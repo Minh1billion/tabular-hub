@@ -10,6 +10,7 @@ import {
   MiniMap,
   Node,
   NodeTypes,
+  Panel,
   ReactFlow,
   ReactFlowInstance,
   useEdgesState,
@@ -18,18 +19,22 @@ import {
 import { NodeDescriptor, NodeLibrary } from '@/modules/editor/types'
 import { edgeKey, mergeSpecs, overlayElements } from '@/modules/collab/lib/merge'
 import { LockHolder, LockTarget, lockKey } from '@/modules/collab/types'
+import { Button } from '@/shared/components/ui/Button'
 import { ContextMenu } from '@/shared/components/ui/ContextMenu'
 import { NODE_DROP_EVENT, NODE_TILE, PaletteDrop } from '@/modules/editor/nodes/lib/usePaletteDrag'
 import { CategoryIcon, categoryOf } from '../nodes/category'
 import { GraphConnection, GraphNode, GraphSpec } from '../types'
 import { useHotkeys } from '@/shared/hooks/useHotkeys'
 import { bind } from '../shortcuts'
+import { LayoutIcon } from '@/shared/components/ui/icons'
+import { autoLayout } from '../lib/autoLayout'
 import { nodeLabel } from '../nodes/lib/nodeMeta'
 import { NODE_DELETE_EVENT, PipelineNode, PipelineNodeData } from './PipelineNode'
 
 const HISTORY_LIMIT = 100
 const PASTE_STEP = 32
 const CHAIN_SPACING = 190
+const LAYOUT = { columnGap: CHAIN_SPACING, rowGap: 130, componentGap: 40 }
 
 type CanvasContextMenu =
   | { type: 'node'; id: string; x: number; y: number }
@@ -354,6 +359,27 @@ export function Canvas({
     const picked = nodes.filter((node) => node.selected)
     if (picked.length === 0) return false
     reactFlowInstance.current?.fitView({ nodes: picked.map((node) => ({ id: node.id })), duration: 300, padding: 0.6, maxZoom: 1.5 })
+    return true
+  }
+
+  function autoArrange() {
+    if (readOnlyRef.current) return false
+    const { nodes: current, edges: links } = latestRef.current
+    const movable = current.filter((node) => !locksRef.current[lockKey('node', node.id)])
+    if (movable.length === 0) return false
+    const positions = autoLayout(
+      current.map((node) => ({ id: node.id, x: node.position.x, y: node.position.y })),
+      links.map((edge) => ({ source: edge.source, target: edge.target })),
+      LAYOUT,
+    )
+    pushHistory()
+    setNodes((existing) =>
+      existing.map((node) => {
+        const next = positions.get(node.id)
+        return next && !locksRef.current[lockKey('node', node.id)] ? { ...node, position: next } : node
+      }),
+    )
+    setTimeout(() => reactFlowInstance.current?.fitView({ duration: 400, padding: 0.25, maxZoom: 1.2 }), 80)
     return true
   }
 
@@ -683,17 +709,41 @@ export function Canvas({
       >
         <Background variant={BackgroundVariant.Dots} gap={22} size={1.6} color="var(--line-2)" />
         <Controls showInteractive={false} />
+        {!readOnly && (
+          <Panel position="top-right">
+            <Button variant="outline" size="sm" disabled={nodes.length < 2} onClick={autoArrange} title="Arrange nodes left to right">
+              <LayoutIcon className="w-4 h-4" />
+              Auto layout
+            </Button>
+          </Panel>
+        )}
         <MiniMap pannable zoomable nodeStrokeWidth={2} nodeStrokeColor="#16231c" />
       </ReactFlow>
 
       {nodes.length === 0 && (
         <div className="empty-canvas">
           <div className="card rise">
-            <div className="cat-tile" data-cat="Transform">
-              <CategoryIcon category="Transform" className="w-5 h-5" />
+            <div className="empty-flow" aria-hidden="true">
+              <span className="cat-tile" data-cat="IO">
+                <CategoryIcon category="IO" className="w-5 h-5" />
+              </span>
+              <i />
+              <span className="cat-tile" data-cat="Transform">
+                <CategoryIcon category="Transform" className="w-5 h-5" />
+              </span>
+              <i />
+              <span className="cat-tile" data-cat="IO">
+                <CategoryIcon category="IO" className="w-5 h-5" />
+              </span>
             </div>
-            <h3 className="m-0 mb-1 text-[15px] font-bold">Start your pipeline</h3>
-            <p className="m-0 text-[13px] text-slate">Drag a node from the library onto the canvas.</p>
+            <h3>{readOnly ? 'This pipeline is empty' : 'Start your pipeline'}</h3>
+            <p>{readOnly ? 'Nodes added by the workspace members will appear here.' : 'Drag a node from the library onto the canvas and connect it to build your first flow.'}</p>
+            {!readOnly && (
+              <span className="empty-hint">
+                <kbd>/</kbd>
+                search nodes
+              </span>
+            )}
           </div>
         </div>
       )}

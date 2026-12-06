@@ -58,11 +58,11 @@ export function HelpMenu({ items = [] }: HelpMenuProps) {
           </a>
           <a role="menuitem" href={ENGINE_REPO_URL} target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>
             <GitHubIcon className="w-4 h-4" />
-            Engine on GitHub
+            Core library on GitHub
           </a>
           <a role="menuitem" href={HUB_REPO_URL} target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>
             <GitHubIcon className="w-4 h-4" />
-            Hub on GitHub
+            Application on GitHub
           </a>
         </div>
       )}

@@ -2,7 +2,7 @@ import { CSSProperties, Fragment, MutableRefObject, PointerEvent as ReactPointer
 import { createPortal } from 'react-dom'
 import { Button } from '@/shared/components/ui/Button'
 import { CheckIcon } from '@/shared/components/ui/icons'
-import { SAMPLE_CSV, StepView, TOUR_STEPS, TourContext, TourStep, missingConnections, stepView, targetsOf } from './steps'
+import { ChainItem, ChecklistItem, SAMPLE_CSV, StepView, TOUR_STEPS, TourContext, TourRow, TourStep, chainItems, missingConnections, nodeChecklist, stepView, targetsOf } from './steps'
 
 const POPOVER_W = 340
 const POPOVER_H = 190
@@ -12,6 +12,9 @@ const PAD = 6
 const MERGE_GAP = 2
 const EDGE_MARGIN = 3
 const DEMO_MS = 950
+const AVOID_GAP = 14
+const PEEK = 56
+const OBSTACLES = '.fi, .ri, .modal'
 const MASK_ID = 'tour-mask'
 const ARROW_ID = 'tour-arrow'
 
@@ -69,6 +72,40 @@ function clampToViewport(box: Box): Box {
   const right = Math.min(window.innerWidth - EDGE_MARGIN, box.left + box.width)
   const bottom = Math.min(window.innerHeight - EDGE_MARGIN, box.top + box.height)
   return { left, top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) }
+}
+
+function intersects(a: Box, b: Box) {
+  return a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height
+}
+
+function currentTranslate(el: Element): Point {
+  const [x, y] = getComputedStyle(el).translate.split(' ').map(parseFloat)
+  return { x: Number.isFinite(x) ? x : 0, y: Number.isFinite(y) ? y : 0 }
+}
+
+function findFreeOffset(rect: Box, blockers: Box[]): Point | null {
+  const vw = window.innerWidth
+  const vh = window.innerHeight
+  const minTop = Math.max(8, (document.querySelector('.ed-main')?.getBoundingClientRect().top ?? 0) + 6)
+  const candidates: Point[] = blockers.flatMap((b) => [
+    { x: b.left + b.width + AVOID_GAP - rect.left, y: 0 },
+    { x: b.left - AVOID_GAP - rect.width - rect.left, y: 0 },
+    { x: 0, y: b.top + b.height + AVOID_GAP - rect.top },
+    { x: 0, y: b.top - AVOID_GAP - rect.height - rect.top },
+  ])
+  const moved = (offset: Point): Box => ({ left: rect.left + offset.x, top: rect.top + offset.y, width: rect.width, height: rect.height })
+  const isFree = (offset: Point) => blockers.every((b) => !intersects(moved(offset), b))
+  const onScreen = (offset: Point) => {
+    const box = moved(offset)
+    return box.left >= 8 && box.left + box.width <= vw - 8 && box.top >= minTop && box.top + box.height <= vh - 8
+  }
+  const peeking = (offset: Point) => {
+    const box = moved(offset)
+    return box.left >= PEEK - box.width && box.left <= vw - PEEK && box.top >= minTop && box.top <= vh - PEEK
+  }
+  const cost = (offset: Point) => Math.abs(offset.x) + Math.abs(offset.y)
+  const free = candidates.filter(isFree).sort((a, b) => cost(a) - cost(b))
+  return free.find(onScreen) ?? free.find(peeking) ?? null
 }
 
 function mergeSpots(boxes: Box[]): Box[] {
@@ -169,9 +206,13 @@ function placePopover(boxes: Box[], modalOpen: boolean, height: number): { left:
   const clampTop = (top: number) => Math.min(Math.max(12, top), Math.max(12, vh - height - 12))
   const clampLeft = (left: number) => Math.min(Math.max(12, left), Math.max(12, vw - width - 12))
   if (boxes.length === 0) return { left: clampLeft((vw - width) / 2), top: clampTop((vh - height) / 2) }
-  if (modalOpen) return { left: clampLeft(vw - width - 20), top: clampTop(vh - height - 20) }
 
   const [box] = boxes
+  if (modalOpen) {
+    if (box.left + box.width + GAP + width <= vw) return { left: box.left + box.width + GAP, top: clampTop(box.top) }
+    if (box.left - GAP - width >= 0) return { left: box.left - GAP - width, top: clampTop(box.top) }
+    return { left: clampLeft(vw - width - 20), top: clampTop(vh - height - 20) }
+  }
   const big = boxes.length > 1 || box.width * box.height > vw * vh * 0.35
   if (big) return { left: clampLeft(vw - width - 16), top: 68 }
 
@@ -228,6 +269,49 @@ function Cursor() {
     <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
       <path d="M5 3l14 8-6.2 1.6L9.6 19 5 3z" fill="#fff" stroke="#16231c" strokeWidth="1.6" strokeLinejoin="round" />
     </svg>
+  )
+}
+
+function Rows({ rows }: { rows: TourRow[] }) {
+  return (
+    <dl className="tour-rows">
+      {rows.map((row) => (
+        <div key={row.label}>
+          <dt>{row.label}</dt>
+          <dd>{row.value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+function Checklist({ items }: { items: ChecklistItem[] }) {
+  return (
+    <ul className="tour-checks">
+      {items.map((item) => (
+        <li key={item.type} className={item.placed ? 'done' : item.current ? 'now' : undefined}>
+          <span className="tour-tick">{item.placed && <CheckIcon className="w-3 h-3" />}</span>
+          {item.label}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function Chain({ items }: { items: ChainItem[] }) {
+  return (
+    <div className="tour-chain">
+      {items.map((item, i) => (
+        <Fragment key={i}>
+          <span className="tour-chip">{item.label}</span>
+          {i < items.length - 1 && (
+            <i className={item.linked ? 'tour-link on' : 'tour-link'} aria-hidden="true">
+              →
+            </i>
+          )}
+        </Fragment>
+      ))}
+    </div>
   )
 }
 
@@ -296,7 +380,8 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
   }
   const completed = (step.isDone ? step.isDone(ctx) : false) || eventDone
   const fresh = !baselineRef.current.done || eventDone
-  const baseView = stepView(step, ctx)
+  const stepBase = stepView(step, ctx)
+  const baseView: StepView = modalOpen && step.inModal ? { ...stepBase, body: step.inModal.body, rows: step.inModal.rows, layout: undefined } : stepBase
   const view: StepView = completed
     ? { ...baseView, hideHint: true, targets: step.focusAfter ? [step.focusAfter] : baseView.targets }
     : baseView
@@ -309,9 +394,10 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
   const progress = step.bookend ? (index === 0 ? 0 : 100) : (position / BODY_STEPS.length) * 100
 
   useEffect(() => {
+    if (paused) return
     document.body.classList.add('tour-active')
     return () => document.body.classList.remove('tour-active')
-  }, [])
+  }, [paused])
 
   useEffect(() => () => {
     if (demoTimerRef.current) clearTimeout(demoTimerRef.current)
@@ -334,6 +420,64 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
   }, [step])
 
   useEffect(() => {
+    if (paused) return
+    const applied = new Map<HTMLElement, string>()
+    let pressed: Element | null = null
+    const onDown = (event: PointerEvent) => {
+      pressed = (event.target as Element | null)?.closest(OBSTACLES) ?? null
+    }
+    const onUp = () => {
+      pressed = null
+    }
+    window.addEventListener('pointerdown', onDown, true)
+    window.addEventListener('pointerup', onUp, true)
+    window.addEventListener('pointercancel', onUp, true)
+
+    function clearAll() {
+      applied.forEach((_, el) => {
+        el.style.translate = ''
+      })
+      applied.clear()
+    }
+
+    function settle() {
+      const targetEls = viewRef.current.targets.map((selector) => document.querySelector(selector)).filter((el): el is Element => Boolean(el))
+      document.querySelectorAll<HTMLElement>(OBSTACLES).forEach((el) => {
+        if (el === pressed || (step.inModal && el.matches('.modal'))) return
+        const blockers = targetEls
+          .filter((target) => target !== el && !el.contains(target) && !target.contains(el))
+          .map((target) => toBox(target.getBoundingClientRect()))
+          .filter((box) => box.width > 0 && box.height > 0 && box.width * box.height <= window.innerWidth * window.innerHeight * 0.35)
+          .map((box) => ({ top: box.top - PAD, left: box.left - PAD, width: box.width + PAD * 2, height: box.height + PAD * 2 }))
+        const rect = toBox(el.getBoundingClientRect())
+        const shift = currentTranslate(el)
+        const natural = { ...rect, left: rect.left - shift.x, top: rect.top - shift.y }
+        const offset = blockers.some((b) => intersects(natural, b)) ? findFreeOffset(natural, blockers) : null
+        const value = offset ? `${offset.x}px ${offset.y}px` : ''
+        if (applied.get(el) === value || (!applied.has(el) && !value)) return
+        el.style.translate = value
+        applied.set(el, value)
+      })
+    }
+
+    let frame = 0
+    let count = 0
+    function loop() {
+      if (count % 6 === 0) settle()
+      count += 1
+      frame = requestAnimationFrame(loop)
+    }
+    loop()
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('pointerdown', onDown, true)
+      window.removeEventListener('pointerup', onUp, true)
+      window.removeEventListener('pointercancel', onUp, true)
+      clearAll()
+    }
+  }, [step, paused])
+
+  useEffect(() => {
     const timer = setTimeout(() => ensureOpen(step), 60)
     return () => clearTimeout(timer)
   }, [step])
@@ -342,16 +486,19 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
     function measure(full: boolean) {
       const currentView = viewRef.current
       if (full && step.id === 'nodes') revealNodeItem(currentView.from, scrolledRef)
-      const next = currentView.targets
-        .map((selector) => document.querySelector(selector))
-        .filter((el): el is Element => Boolean(el))
-        .map((el) => toBox(el.getBoundingClientRect()))
-        .filter((box) => box.width > 0 && box.height > 0)
+      const modalEl = step.inModal ? document.querySelector('[role="dialog"][aria-modal="true"]') : null
+      setModalOpen(Boolean(modalEl))
+      const next = modalEl
+        ? [toBox(modalEl.getBoundingClientRect())]
+        : currentView.targets
+            .map((selector) => document.querySelector(selector))
+            .filter((el): el is Element => Boolean(el))
+            .map((el) => toBox(el.getBoundingClientRect()))
+            .filter((box) => box.width > 0 && box.height > 0)
       setBoxes((prev) => (sameBoxes(prev, next) ? prev : next))
       if (!full) return
       const nextHint = computeHint(step, currentView, ctxRef.current)
       setHint((prev) => (JSON.stringify(prev) === JSON.stringify(nextHint) ? prev : nextHint))
-      setModalOpen(Boolean(document.querySelector('[role="dialog"][aria-modal="true"]')))
     }
     let frame = 0
     let count = 0
@@ -405,7 +552,7 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
   const waiting = !centered && boxes.length === 0
   const manual = !step.isDone && !step.advanceOnClick && !step.doneEvent
   const spots = useSmoothSpots(mergeSpots(boxes))
-  const pos = placePopover(centered ? [] : boxes, modalOpen, popHeight)
+  const pos = placePopover(centered && !modalOpen ? [] : boxes, modalOpen, popHeight)
   const popStyle = { left: pos.left, top: pos.top, translate: `${shift.x}px ${shift.y}px` } as CSSProperties
 
   function runAssist() {
@@ -464,8 +611,8 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
 
   return createPortal(
     <div className="tour-layer" aria-live="polite">
-      {centered && <div className="tour-dim" />}
-      {!centered && spots.length > 0 && !modalOpen && (
+      {centered && !modalOpen && <div className="tour-dim" />}
+      {(!centered || modalOpen) && spots.length > 0 && (
         <>
           <svg className="tour-mask" aria-hidden="true">
             <defs>
@@ -478,7 +625,7 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
             </defs>
             <rect width="100%" height="100%" className="tour-mask-fill" mask={`url(#${MASK_ID})`} />
           </svg>
-          {spots.map((spot, i) => (
+          {!modalOpen && spots.map((spot, i) => (
             <div key={i} className="tour-spot" style={{ top: spot.top, left: spot.left, width: spot.width, height: spot.height }} />
           ))}
         </>
@@ -502,7 +649,10 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
           <i style={{ width: `${progress}%` }} />
         </div>
         <h4>{view.title}</h4>
-        <p>{renderRich(view.body)}</p>
+        {view.body && <p>{renderRich(view.body)}</p>}
+        {view.layout === 'checklist' && <Checklist items={nodeChecklist(ctx.spec)} />}
+        {view.layout === 'chain' && <Chain items={chainItems(ctx.spec)} />}
+        {view.rows && <Rows rows={view.rows} />}
         {waiting && <p className="tour-note">Waiting for this part of the screen to appear…</p>}
 
         {step.action === 'download-sample' && !completed && (
@@ -513,10 +663,10 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
           </div>
         )}
 
-        {completed && (
+        {completed && (step.outcome || !fresh) && (
           <div className="tour-outcome">
             <CheckIcon className="w-4 h-4" />
-            <span>{fresh ? renderRich(step.outcome ?? 'Done.') : 'You already have this, nothing to do here.'}</span>
+            <span>{fresh ? renderRich(step.outcome ?? '') : 'You already have this, nothing to do here.'}</span>
           </div>
         )}
 

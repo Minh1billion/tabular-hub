@@ -1,4 +1,4 @@
-import { apiClient } from '@/shared/lib/api-client'
+import { ApiError, apiClient } from '@/shared/lib/api-client'
 import { Run } from '@/modules/runs/types'
 import {
   ExportDownloadResponse,
@@ -59,7 +59,11 @@ function postToStaging(
       if (xhr.status >= 200 && xhr.status < 300) {
         resolve()
       } else {
-        reject(new Error(xhr.status === 413 ? 'File exceeds allowed size' : 'Upload failed'))
+        reject(
+          xhr.status === 413
+            ? new ApiError(413, 'File exceeds the per-file limit of your plan', { code: 'file_too_large' })
+            : new Error('Upload failed'),
+        )
       }
     }
     xhr.onerror = () => {

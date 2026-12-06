@@ -25,6 +25,7 @@ export interface WorkspaceOwner {
   id: string
   email: string
   display_name: string | null
+  avatar_url: string | null
 }
 
 export interface WorkspaceListItem extends Workspace {
