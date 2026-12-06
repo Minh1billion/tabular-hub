@@ -9,7 +9,7 @@ from tabular_manner.engine.bootstrap import Engine
 from app.billing import service as billing_service
 from app.core import staging
 from app.core.engine import drain_events
-from app.core.exceptions import PayloadTooLargeError
+from app.core.exceptions import FileTooLargeError, PayloadTooLargeError, StorageLimitExceededError
 from app.core.queue import enqueue_run, publish_workspace_event
 from app.core.units import format_bytes
 from app.resources.models import ResourceUsage
@@ -35,11 +35,11 @@ def presign_upload(
 ) -> tuple[Run, dict, str]:
     limits = _get_limits_by_workspace(db, workspace)
     if content_length > limits["max_resource_size_bytes"]:
-        raise PayloadTooLargeError(f"File exceeds plan limit of {limits['max_resource_size_bytes']} bytes")
+        raise FileTooLargeError(f"File exceeds plan limit of {format_bytes(limits['max_resource_size_bytes'])}")
 
     current_usage = billing_service.get_storage_used(db, workspace.owner_id)
     if current_usage + content_length > limits["max_total_storage_bytes"]:
-        raise PayloadTooLargeError(f"Workspace storage limit of {limits['max_total_storage_bytes']} bytes exceeded")
+        raise StorageLimitExceededError(f"Workspace storage limit of {format_bytes(limits['max_total_storage_bytes'])} exceeded")
 
     staging_key = staging.new_key(str(workspace.id), filename)
     run = run_service.create_run(
@@ -64,12 +64,12 @@ def confirm_upload(db: Session, *, workspace: Workspace, run_id: uuid.UUID) -> R
     upload_size = staging.size(run.spec["staging_key"])
     if upload_size > limits["max_resource_size_bytes"]:
         staging.delete(run.spec["staging_key"])
-        raise PayloadTooLargeError(f"File exceeds plan limit of {limits['max_resource_size_bytes']} bytes")
+        raise FileTooLargeError(f"File exceeds plan limit of {format_bytes(limits['max_resource_size_bytes'])}")
 
     current_usage = billing_service.get_storage_used(db, workspace.owner_id)
     if current_usage + upload_size > limits["max_total_storage_bytes"]:
         staging.delete(run.spec["staging_key"])
-        raise PayloadTooLargeError(f"Workspace storage limit of {limits['max_total_storage_bytes']} bytes exceeded")
+        raise StorageLimitExceededError(f"Workspace storage limit of {format_bytes(limits['max_total_storage_bytes'])} exceeded")
 
     run.spec = {**run.spec, "size_bytes": upload_size}
     db.commit()

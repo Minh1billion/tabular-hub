@@ -8,8 +8,10 @@ import { Checkbox } from '@/shared/components/ui/Checkbox'
 import { FileDrop } from '@/shared/components/ui/FileDrop'
 import { Segmented } from '@/shared/components/ui/Segmented'
 import { cn } from '@/shared/lib/cn'
-import { useSubscription } from '@/modules/billing/hooks'
+import { UpgradeHint } from '@/modules/billing/components/UpgradeHint'
+import { useWorkspacePlan } from '@/modules/billing/hooks-workspace-plan'
 import { formatBytes } from '@/modules/billing/lib/format'
+import { LimitReason, limitReasonFromError } from '@/modules/billing/lib/plans'
 import { useRunTracking } from '@/modules/runs/hooks-tracking'
 import { useRunEventHistory } from '@/modules/runs/hooks-event-history'
 import { useImportResource, useResources } from '../hooks'
@@ -131,6 +133,7 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
   const [overwrite, setOverwrite] = useState(false)
   const [file, setFile] = useState<File | null>(null)
   const [fileError, setFileError] = useState<string | null>(null)
+  const [fileLimitReason, setFileLimitReason] = useState<LimitReason | null>(null)
   const [confirmingClose, setConfirmingClose] = useState(false)
   const [dropKey, setDropKey] = useState(0)
   const keyEditedRef = useRef(false)
@@ -138,10 +141,11 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
 
-  const { data: subscription } = useSubscription()
+  const { subscription, isShared } = useWorkspacePlan(workspaceId)
   const { data: resources } = useResources(workspaceId)
   const importResource = useImportResource(workspaceId)
   const { data: run } = useRunTracking(workspaceId, importResource.data?.id)
+  const requestLimitReason = limitReasonFromError(importResource.error)
 
   const isUploading = importResource.isPending
   const failed = run?.status === 'failed'
@@ -191,12 +195,18 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
     return () => window.removeEventListener('beforeunload', handleBeforeUnload)
   }, [isUploading])
 
-  function getSizeError(candidate: File): string | null {
+  function getSizeError(candidate: File): { message: string; reason: LimitReason } | null {
     if (maxResourceSize != null && candidate.size > maxResourceSize) {
-      return `File "${candidate.name}" (${formatBytes(candidate.size)}) exceeds your plan limit of ${formatBytes(maxResourceSize)} per dataset.`
+      return {
+        reason: 'file-size',
+        message: `File "${candidate.name}" (${formatBytes(candidate.size)}) exceeds your plan limit of ${formatBytes(maxResourceSize)} per dataset.`,
+      }
     }
     if (maxTotalStorage != null && storageUsed != null && storageUsed + candidate.size > maxTotalStorage) {
-      return `File "${candidate.name}" (${formatBytes(candidate.size)}) exceeds remaining storage quota (${formatBytes(Math.max(0, maxTotalStorage - storageUsed))} available of ${formatBytes(maxTotalStorage)}).`
+      return {
+        reason: 'storage',
+        message: `File "${candidate.name}" (${formatBytes(candidate.size)}) exceeds remaining storage quota (${formatBytes(Math.max(0, maxTotalStorage - storageUsed))} available of ${formatBytes(maxTotalStorage)}).`,
+      }
     }
     return null
   }
@@ -204,13 +214,14 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
   useEffect(() => {
     if (!file) return
     const sizeError = getSizeError(file)
-    if (sizeError) rejectFile(sizeError)
+    if (sizeError) rejectFile(sizeError.message, sizeError.reason)
   }, [file, maxResourceSize, maxTotalStorage, storageUsed])
 
-  function rejectFile(message: string) {
+  function rejectFile(message: string, reason: LimitReason | null = null) {
     setFile(null)
     setDropKey((value) => value + 1)
     setFileError(message)
+    setFileLimitReason(reason)
   }
 
   function resetRunStateIfNeeded() {
@@ -224,6 +235,7 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
     if (isBusy) return
     resetRunStateIfNeeded()
     setFileError(null)
+    setFileLimitReason(null)
 
     if (!selected) {
       setFile(null)
@@ -232,7 +244,7 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
 
     const sizeError = getSizeError(selected)
     if (sizeError) {
-      rejectFile(sizeError)
+      rejectFile(sizeError.message, sizeError.reason)
       return
     }
 
@@ -296,6 +308,9 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
         <Field label="File" hint={maxResourceSize != null ? `Max ${formatBytes(maxResourceSize)} per dataset.` : undefined}>
           <FileDrop key={dropKey} file={file} onChange={applySelectedFile} accept={ACCEPT} disabled={isBusy} />
           {fileError && <p className="err m-0">{fileError}</p>}
+          {fileError && fileLimitReason && subscription && (
+            <UpgradeHint reason={fileLimitReason} subscription={subscription} ownerPlan={isShared} onNavigate={onClose} />
+          )}
         </Field>
 
         <Field label="Key" hint="Pipelines reference the dataset by this name.">
@@ -369,6 +384,15 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
         )}
 
         {importResource.isError && <div className="dlg-status fail">{importResource.error.message}</div>}
+        {importResource.isError && subscription && requestLimitReason && (
+          <UpgradeHint
+            reason={requestLimitReason}
+            subscription={subscription}
+            ownerPlan={isShared}
+            onNavigate={onClose}
+            className="mb-3"
+          />
+        )}
 
         {run && (
           <div className={cn('dlg-status', failed && 'fail', completed && 'ok')}>

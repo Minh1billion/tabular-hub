@@ -35,8 +35,17 @@ class ServiceUnavailableError(AppError):
 class PayloadTooLargeError(AppError):
     status_code = 413
 
+class FileTooLargeError(PayloadTooLargeError):
+    code = "file_too_large"
+
+class StorageLimitExceededError(PayloadTooLargeError):
+    code = "storage_limit_exceeded"
+
 class PlanLimitExceededError(AppError):
     status_code = 402
+
+class WorkspaceLimitExceededError(PlanLimitExceededError):
+    code = "workspace_limit_exceeded"
 
 def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)

@@ -29,7 +29,7 @@ export function AppHeader({ slotRef }: AppHeaderProps) {
         ) : inWorkspaces ? (
           <h1 className="topbar-title">Workspaces</h1>
         ) : (
-          <h1 className="topbar-title">Plan &amp; billing</h1>
+          <h1 className="topbar-title">Plan &amp; Billing</h1>
         )}
       </nav>
 

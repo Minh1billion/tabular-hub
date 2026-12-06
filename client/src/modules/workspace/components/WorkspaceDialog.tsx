@@ -1,9 +1,11 @@
 import { FormEvent, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { ApiError } from '@/shared/lib/api-client'
 import { Button } from '@/shared/components/ui/Button'
 import { Input } from '@/shared/components/ui/Input'
 import { Modal } from '@/shared/components/ui/Modal'
+import { AlertIcon } from '@/shared/components/ui/icons'
+import { UpgradeHint } from '@/modules/billing/components/UpgradeHint'
+import { useSubscription } from '@/modules/billing/hooks'
 import { useCreateWorkspace, useRenameWorkspace } from '../hooks'
 import { Workspace } from '../types'
 
@@ -17,7 +19,9 @@ export function WorkspaceDialog({ mode, workspace, onClose, onDone }: WorkspaceD
   const [name, setName] = useState(workspace?.name ?? '')
   const [error, setError] = useState<string | null>(null)
   const [limited, setLimited] = useState(false)
+  const { data: subscription } = useSubscription()
   const pending = create.isPending || rename.isPending
+  const atLimit = mode === 'create' && subscription != null && subscription.workspace_count >= subscription.max_workspaces
 
   function handleError(e: unknown) {
     setLimited(e instanceof ApiError && e.status === 402)
@@ -27,7 +31,7 @@ export function WorkspaceDialog({ mode, workspace, onClose, onDone }: WorkspaceD
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
     const trimmed = name.trim()
-    if (!trimmed || pending) return
+    if (!trimmed || pending || atLimit) return
     setError(null)
     setLimited(false)
 
@@ -65,24 +69,28 @@ export function WorkspaceDialog({ mode, workspace, onClose, onDone }: WorkspaceD
           </label>
           <Input id="workspace-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Growth Experiments" maxLength={200} />
         </div>
+        {atLimit && subscription && (
+          <div className="note-bar">
+            <AlertIcon />
+            <div>
+              <p className="m-0">
+                You&apos;ve reached the limit of {subscription.max_workspaces} workspaces on your plan. Delete a workspace you no longer need to make room.
+              </p>
+              <UpgradeHint reason="workspaces" subscription={subscription} onNavigate={onClose} className="mt-1" />
+            </div>
+          </div>
+        )}
         {error && (
           <p className="err m-0 mb-3">
             {error}
-            {limited && (
-              <>
-                {' '}
-                <Link to="/billing" className="underline" onClick={onClose}>
-                  View plans
-                </Link>
-              </>
-            )}
+            {limited && subscription && <UpgradeHint reason="workspaces" subscription={subscription} onNavigate={onClose} className="mt-1" />}
           </p>
         )}
         <div className="modal-actions">
           <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={pending}>
             Cancel
           </Button>
-          <Button type="submit" size="sm" loading={pending} disabled={!name.trim()}>
+          <Button type="submit" size="sm" loading={pending} disabled={!name.trim() || atLimit}>
             {mode === 'create' ? 'Create' : 'Save'}
           </Button>
         </div>
