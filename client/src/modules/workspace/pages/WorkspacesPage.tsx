@@ -256,7 +256,7 @@ export function WorkspacesPage() {
                       onKeyDown={(e) => handleCardKeyDown(e, workspace.id)}
                     >
                       <div className="ws-card-top">
-                        <Avatar name={workspace.name} size={36} className="ws-card-avatar" />
+                        <Avatar name={ownerLabel ?? workspace.name} imageUrl={workspace.owner?.avatar_url} size={36} className="ws-card-avatar" />
                         <div className="ws-card-title">
                           <h3 title={workspace.name}>{workspace.name}</h3>
                           {workspace.role !== 'owner' ? (

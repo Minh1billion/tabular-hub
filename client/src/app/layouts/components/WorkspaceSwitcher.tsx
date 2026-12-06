@@ -13,6 +13,7 @@ export function WorkspaceSwitcher() {
   const navigate = useNavigate()
   const { id: activeId } = useParams<{ id: string }>()
   const active = workspaces.find((w) => w.id === activeId)
+  const ownerName = active?.owner?.display_name || active?.owner?.email || active?.name || 'W'
   const deleteWorkspace = useDeleteWorkspace()
 
   const [open, setOpen] = useState(false)
@@ -40,7 +41,7 @@ export function WorkspaceSwitcher() {
     <>
       <div ref={ref} className="ws-menu">
         <button type="button" className="ws-trigger" aria-expanded={open} aria-haspopup="listbox" onClick={() => setOpen((o) => !o)}>
-          <Avatar name={active?.name ?? 'W'} size={22} />
+          <Avatar name={ownerName} imageUrl={active?.owner?.avatar_url} size={22} />
           <span className="name">{active?.name ?? 'Select workspace'}</span>
           <ChevronIcon />
         </button>

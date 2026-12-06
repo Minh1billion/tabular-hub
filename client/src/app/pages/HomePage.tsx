@@ -1,6 +1,7 @@
-import { PropsWithChildren, ReactNode, useEffect, useRef, useState } from 'react'
+import { PropsWithChildren, ReactNode, useEffect } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import logo from '@/assets/logo.svg'
+import { Brand } from '@/app/layouts/components/Brand'
 import { GridPattern } from '@/shared/components/ui/GridPattern'
 import { NodeOverlay } from '@/shared/components/ui/NodeOverlay'
 import { Badge } from '@/shared/components/ui/Badge'
@@ -9,98 +10,14 @@ import { useCurrentUser } from '@/modules/auth/hooks'
 import { useLoginModal } from '@/modules/auth/components/LoginModal'
 import { consumeLoginIntent } from '@/modules/auth/login-intent'
 import { UserMenu } from '@/app/layouts/components/UserMenu'
-import { CategoryIcon } from '@/modules/editor/nodes/category'
 import { TechIcon } from './tech-icons'
+import { PipelineCarousel } from './PipelineCarousel'
 import { useReveal } from '@/shared/hooks/useReveal'
 import { cn } from '@/shared/lib/cn'
 
 const ENGINE_REPO_URL = 'https://github.com/Minh1billion/tabular-manner'
 const HUB_REPO_URL = 'https://github.com/Minh1billion/tabular-hub'
 const DOCS_URL = 'https://minh1billion.github.io/tabular-manner/'
-
-const STAGE_W = 640
-const STAGE_H = 210
-const NODE_W = 150
-const NODE_H = 44
-
-const FLOW = [
-  { label: 'Fetch Data', category: 'IO', x: 0, y: 8 },
-  { label: 'Select Columns', category: 'Transform', x: 163, y: 78 },
-  { label: 'Fill Missing', category: 'Transform', x: 326, y: 28 },
-  { label: 'Export Result', category: 'IO', x: 489, y: 118 },
-] as const
-
-function edgePath(from: (typeof FLOW)[number], to: (typeof FLOW)[number]) {
-  const x1 = from.x + NODE_W
-  const y1 = from.y + NODE_H / 2
-  const x2 = to.x
-  const y2 = to.y + NODE_H / 2
-  const mid = (x1 + x2) / 2
-  return `M ${x1} ${y1} C ${mid + 10} ${y1}, ${mid - 10} ${y2}, ${x2} ${y2}`
-}
-
-function FlowPreview() {
-  const hostRef = useRef<HTMLDivElement>(null)
-  const [scale, setScale] = useState(1)
-
-  useEffect(() => {
-    const host = hostRef.current
-    if (!host) return
-    const update = () => setScale(Math.min(1, host.clientWidth / STAGE_W))
-    update()
-    const observer = new ResizeObserver(update)
-    observer.observe(host)
-    return () => observer.disconnect()
-  }, [])
-
-  return (
-    <div className="hm-win">
-      <div className="hm-win-bar">
-        <i />
-        <i />
-        <i />
-        <span>basic_clean_pipeline.json</span>
-      </div>
-      <div className="hm-win-body">
-        <div ref={hostRef} className="hm-stage-host" style={{ height: STAGE_H * scale }}>
-          <div className="hm-stage" style={{ width: STAGE_W, height: STAGE_H, transform: `scale(${scale})` }}>
-            <svg className="hm-edges" width={STAGE_W} height={STAGE_H} aria-hidden="true">
-              {FLOW.slice(0, -1).map((node, index) => {
-                const d = edgePath(node, FLOW[index + 1])
-                return (
-                  <g key={node.label}>
-                    <path d={d} />
-                    <circle r="4.5">
-                      <animateMotion dur="2.6s" begin={`${index * 0.7}s`} repeatCount="indefinite" path={d} />
-                    </circle>
-                  </g>
-                )
-              })}
-            </svg>
-            {FLOW.map((node, index) => (
-              <div
-                key={node.label}
-                className="pn hm-node"
-                data-cat={node.category}
-                style={{ left: node.x, top: node.y, ['--d' as string]: `${index * 110}ms` }}
-              >
-                {index > 0 && <span className="hm-port l" />}
-                <span className="pn-icon cat-tile" data-cat={node.category}>
-                  <CategoryIcon category={node.category} />
-                </span>
-                <div className="pn-title">
-                  <span>{node.label}</span>
-                </div>
-                {index < FLOW.length - 1 && <span className="hm-port r" />}
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-      <div className="hm-win-foot">4 nodes · 3 connections · valid</div>
-    </div>
-  )
-}
 
 function Section({ className, children }: PropsWithChildren<{ className?: string }>) {
   const ref = useReveal<HTMLElement>()
@@ -173,7 +90,7 @@ function EntryAction({ size, label }: { size: 'md' | 'lg'; label: string }) {
   if (user) {
     return (
       <Link to="/app" className={cls}>
-        Open editor
+        Open workspaces
         <ArrowRightIcon className="w-4 h-4" />
       </Link>
     )
@@ -208,12 +125,7 @@ export function HomePage() {
     <div className="hm">
       <header className="hm-nav">
         <div className="hm-nav-in">
-          <Link to="/" className="brand" aria-label="Tabular Hub home">
-            <img src={logo} alt="" />
-            <span>
-              Tabular<b>Hub</b>
-            </span>
-          </Link>
+          <Brand />
           <nav>
             <a href={DOCS_URL} target="_blank" rel="noreferrer">
               Docs
@@ -232,16 +144,16 @@ export function HomePage() {
 
         <div className="hm-hero-grid">
           <div className="rise">
-            <span className="hm-eyebrow">
-              <i />
-              Graph-based data engine
-            </span>
             <h1>
-              Design data pipelines by <mark>connecting steps</mark>, not writing scripts
+              Script Less, <mark>Drag More</mark>
             </h1>
             <p className="hm-lead">
-              Tabular Hub is the visual workspace for Tabular Manner, an open-source engine that runs tabular workflows as a graph. Drag steps onto a
-              canvas, connect them into a flow, and run it on real data - filtering, joins, and aggregations included, no script to maintain.
+              Tabular Hub is an app for building data processing flows by drag and drop. Place steps on a canvas, connect them into a flow, and run it on
+              real data - filtering, joins, and aggregations included. Powered by{' '}
+              <a href={ENGINE_REPO_URL} target="_blank" rel="noreferrer">
+                Tabular Manner
+              </a>
+              .
             </p>
 
             <div className="hm-cta">
@@ -265,7 +177,7 @@ export function HomePage() {
           </div>
 
           <div className="rise" style={{ animationDelay: '0.12s' }}>
-            <FlowPreview />
+            <PipelineCarousel />
           </div>
         </div>
       </section>
@@ -287,7 +199,7 @@ export function HomePage() {
 
       <Section>
         <span className="kicker">What you get</span>
-        <h2 className="hm-h2">A canvas, a real engine underneath it</h2>
+        <h2 className="hm-h2">A canvas, a real library underneath it</h2>
 
         <div className="hm-feats">
           <Feature
@@ -364,12 +276,12 @@ export function HomePage() {
         <div className="hm-os">
           <span className="kicker">Open source, in two parts</span>
           <h2 className="hm-h2" style={{ maxWidth: '28ch' }}>
-            The engine and the app that runs it
+            The core library and the application
           </h2>
           <p>
-            Tabular Manner is the graph-based execution engine underneath everything - it can run on its own from a JSON spec, with no server attached.
-            Tabular Hub is this web app: the canvas, the accounts, and the background workers that run it for you. Both repos are MIT licensed, and a star
-            helps other people looking for a low-code data tool find them.
+            Tabular Manner is the core library underneath everything - it can run on its own from a JSON spec, with no server attached. Tabular Hub is
+            the application built on top of it: the canvas, the accounts, and the background workers that run your flows. Both repos are MIT licensed, and a
+            star helps other people looking for a low-code data tool find them.
           </p>
         </div>
 
@@ -377,15 +289,15 @@ export function HomePage() {
           <Repo
             title="Tabular Manner"
             path="Minh1billion / tabular-manner"
-            description="The core engine: a hexagonal Python package that compiles a JSON graph of nodes into a Polars execution plan and streams progress as it runs."
-            tags={['Python', 'Polars', 'Engine']}
+            description="The core library: a hexagonal Python package that compiles a JSON graph of nodes into a Polars execution plan and streams progress as it runs."
+            tags={['Python', 'Polars', 'Library']}
             href={ENGINE_REPO_URL}
           />
           <Repo
             title="Tabular Hub"
             path="Minh1billion / tabular-hub"
-            description="This app: a FastAPI server and React canvas that wrap the engine with accounts, workspaces, storage, and real-time run tracking."
-            tags={['FastAPI', 'React', 'Server + Client']}
+            description="This app: a FastAPI server and React canvas that wrap the core library with accounts, workspaces, storage, and real-time run tracking."
+            tags={['FastAPI', 'React', 'Application']}
             href={HUB_REPO_URL}
           />
         </div>
@@ -403,12 +315,12 @@ export function HomePage() {
               Documentation
             </a>
             <a href={ENGINE_REPO_URL} target="_blank" rel="noreferrer">
-              Core engine
+              Core library
             </a>
             <a href={HUB_REPO_URL} target="_blank" rel="noreferrer">
-              Web app
+              Application
             </a>
-            {user ? <Link to="/app">Open editor</Link> : <button type="button" onClick={open}>Sign in</button>}
+            {user ? <Link to="/app">Open workspaces</Link> : <button type="button" onClick={open}>Sign in</button>}
           </nav>
         </div>
       </footer>
