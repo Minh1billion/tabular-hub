@@ -19,7 +19,7 @@ class Workspace(Base, UUIDPKMixin, TimestampMixin):
     __tablename__ = "workspaces"
 
     name = Column(String, nullable=False)
-    owner_id = Column(GUID(), ForeignKey("users.id"), nullable=False)
+    owner_id = Column(GUID(), ForeignKey("users.id"), nullable=False, index=True)
     spec = Column(JSON, nullable=True)
     spec_version = Column(Integer, nullable=False, default=0, server_default="0")
     deleted_at = Column(DateTime(timezone=True), nullable=True)

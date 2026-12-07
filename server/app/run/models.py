@@ -11,6 +11,8 @@ class Run(Base, UUIDPKMixin, TimestampMixin):
     __table_args__ = (
         UniqueConstraint("workspace_id", "idempotency_key", name="uq_run_workspace_idempotency_key"),
         Index("ix_runs_status_heartbeat_at", "status", "heartbeat_at"),
+        Index("ix_runs_workspace_created_at", "workspace_id", "created_at"),
+        Index("ix_runs_workspace_kind_created_at", "workspace_id", "kind", "created_at"),
     )
 
     workspace_id = Column(GUID(), ForeignKey("workspaces.id"), nullable=False)

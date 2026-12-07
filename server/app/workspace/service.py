@@ -134,7 +134,16 @@ def list_workspaces(db: Session, *, user_id: uuid.UUID) -> list[WorkspaceListIte
     ]
 
 def touch_workspace(db: Session, workspace: Workspace) -> Workspace:
-    workspace.updated_at = _utcnow()
+    interval = settings.WORKSPACE_TOUCH_MIN_INTERVAL_SECONDS
+    now = _utcnow()
+    conditions = [Workspace.id == workspace.id]
+    if interval > 0:
+        if workspace.updated_at is not None and now - _aware(workspace.updated_at) < timedelta(seconds=interval):
+            return workspace
+        conditions.append(Workspace.updated_at < now - timedelta(seconds=interval))
+    touched = db.query(Workspace).filter(*conditions).update({"updated_at": now}, synchronize_session=False)
+    if touched == 0:
+        return workspace
     db.commit()
     db.refresh(workspace)
     return workspace
