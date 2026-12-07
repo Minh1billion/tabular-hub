@@ -91,7 +91,8 @@ def list_(
     workspace: Workspace = Depends(require_history_access),
     db: Session = Depends(get_db),
 ):
-    return service.list_runs(db, workspace_id=workspace.id, status=status, kind=kind, limit=limit, offset=offset)
+    runs = service.list_runs(db, workspace_id=workspace.id, status=status, kind=kind, limit=limit, offset=offset)
+    return service.annotate_queue_info(db, runs)
 
 @router.get("/{run_id}", response_model=RunRead)
 def get(
@@ -102,6 +103,7 @@ def get(
     run = service.get_run(db, workspace_id=workspace.id, run_id=run_id)
     if run is None:
         raise NotFoundError("Run not found")
+    service.annotate_queue_info(db, [run])
     return run
 
 @router.post("/{run_id}/cancel", response_model=RunRead)

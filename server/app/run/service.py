@@ -3,6 +3,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from sqlalchemy import and_, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, defer
 
@@ -75,6 +76,24 @@ def create_run(
         return _replay_or_conflict(existing, kind, spec)
     db.refresh(run)
     return run
+
+def annotate_queue_info(db: Session, runs: list[Run]) -> list[Run]:
+    queued = [run for run in runs if run.status == "queued"]
+    if not queued:
+        return runs
+    running_count = db.query(Run.id).filter(Run.status.in_(("running", "cancelling"))).count()
+    for run in queued:
+        ahead = (
+            db.query(Run.id)
+            .filter(
+                Run.status == "queued",
+                or_(Run.updated_at < run.updated_at, and_(Run.updated_at == run.updated_at, Run.id < run.id)),
+            )
+            .count()
+        )
+        run.queue_position = ahead + 1
+        run.running_count = running_count
+    return runs
 
 def list_runs(
     db: Session,
