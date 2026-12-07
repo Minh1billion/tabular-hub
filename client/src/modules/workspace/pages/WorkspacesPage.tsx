@@ -13,7 +13,6 @@ import {
   ArrowRightIcon,
   CloseIcon,
   MoreIcon,
-  NodesIcon,
   PlusIcon,
   SearchIcon,
   TableIcon,
@@ -25,7 +24,6 @@ import {
   formatAbsolute,
   formatRelative,
   lastActivityAt,
-  nodeCount,
   plural,
   sortWorkspaces,
   touchWorkspace,
@@ -243,7 +241,6 @@ export function WorkspacesPage() {
               <div className="ws-grid stagger">
                 {filtered.map((workspace) => {
                   const activity = lastActivityAt(workspace)
-                  const nodes = nodeCount(workspace)
                   const ownerLabel = workspace.owner ? workspace.owner.display_name || workspace.owner.email : null
 
                   return (
@@ -281,10 +278,6 @@ export function WorkspacesPage() {
                       </div>
 
                       <div className="ws-card-stats">
-                        <span>
-                          <NodesIcon className="w-3.5 h-3.5" />
-                          {plural(nodes, 'node')}
-                        </span>
                         <span>
                           <TableIcon className="w-3.5 h-3.5" />
                           {plural(workspace.dataset_count, 'dataset')}

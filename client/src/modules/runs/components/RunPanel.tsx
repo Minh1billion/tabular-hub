@@ -7,6 +7,7 @@ import { TERMINAL_RUN_EVENTS } from '../types'
 import { resourcesQueryKey } from '@/modules/resources/hooks'
 import { workspacesQueryKey } from '@/modules/workspace/hooks'
 import { useCancelRun, useRun } from '../hooks'
+import { QueuePosition } from './QueuePosition'
 import { RunBadge } from './RunBadge'
 import { RunEventTimeline } from './RunEventTimeline'
 
@@ -66,6 +67,7 @@ export function RunPanel({ workspaceId, runId, initialStatus }: RunPanelProps) {
     <div className="rp">
       <div className="rp-head">
         <RunBadge status={status} />
+        <QueuePosition run={polledRun?.id === runId ? polledRun : undefined} />
         <span className="font-mono text-[11px] text-muted">{runId.slice(0, 8)}</span>
         {canCancel && (
           <Button type="button" variant="danger" size="sm" loading={cancelRun.isPending} onClick={() => cancelRun.mutate(runId, { onSuccess: (run) => setStatus(run.status) })}>

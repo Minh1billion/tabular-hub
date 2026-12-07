@@ -8,6 +8,8 @@ export interface Run {
   cancelled_at: string | null
   created_at: string
   updated_at: string
+  queue_position?: number | null
+  running_count?: number | null
 }
 
 export interface RunEvent {

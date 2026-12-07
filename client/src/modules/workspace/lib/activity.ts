@@ -35,10 +35,6 @@ export function lastActivityAt(workspace: WorkspaceListItem): number {
   return Math.max(edited, ran, accessed)
 }
 
-export function nodeCount(workspace: WorkspaceListItem): number {
-  return workspace.spec?.nodes?.length ?? 0
-}
-
 export function sortWorkspaces(workspaces: WorkspaceListItem[], sort: WorkspaceSort): WorkspaceListItem[] {
   const sorted = [...workspaces]
   if (sort === 'name') {
