@@ -3,7 +3,7 @@ import { GridPattern } from '@/shared/components/ui/GridPattern'
 import { PageHead } from '@/shared/components/ui/PageHead'
 import { Button } from '@/shared/components/ui/Button'
 import { AlertIcon, ArrowLeftIcon } from '@/shared/components/ui/icons'
-import { useCheckout, usePlans, usePortal, useSubscription } from '../hooks'
+import { useChangePlan, useCheckout, usePlans, usePortal, useSubscription } from '../hooks'
 import { PlanCard } from '../components/PlanCard'
 import { UsageMeter } from '../components/UsageMeter'
 import { UsageStat } from '../components/UsageStat'
@@ -16,6 +16,7 @@ export function BillingPage() {
   const { data: subscription, isLoading: subscriptionLoading } = useSubscription()
   const { data: plans, isLoading: plansLoading } = usePlans()
   const checkout = useCheckout()
+  const changePlan = useChangePlan()
   const portal = usePortal()
   const [searchParams] = useSearchParams()
   const checkoutResult = searchParams.get('checkout')
@@ -104,8 +105,11 @@ export function BillingPage() {
                   featured={plan.tier === featuredTier}
                   isCurrent={subscription.tier === plan.tier}
                   isDowngrade={TIER_ORDER.indexOf(plan.tier) < TIER_ORDER.indexOf(subscription.tier)}
-                  onUpgrade={() => checkout.mutate(plan.tier)}
-                  isUpgrading={checkout.isPending && checkout.variables === plan.tier}
+                  onUpgrade={() => (subscription.tier === 'free' ? checkout.mutate(plan.tier) : changePlan.mutate(plan.tier))}
+                  isUpgrading={
+                    (checkout.isPending && checkout.variables === plan.tier) ||
+                    (changePlan.isPending && changePlan.variables === plan.tier)
+                  }
                 />
               ))}
             </div>

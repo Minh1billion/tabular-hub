@@ -1,5 +1,5 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { createCheckoutSession, createPortalSession, getPlans, getSubscription, getWorkspaceSubscription } from './api'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { changePlan, createCheckoutSession, createPortalSession, getPlans, getSubscription, getWorkspaceSubscription } from './api'
 
 export const subscriptionQueryKey = ['billing', 'subscription'] as const
 export const workspaceSubscriptionQueryKey = (workspaceId: string) => ['billing', 'subscription', 'workspace', workspaceId] as const
@@ -32,6 +32,16 @@ export function useCheckout() {
     mutationFn: createCheckoutSession,
     onSuccess: ({ url }) => {
       window.location.href = url
+    },
+  })
+}
+
+export function useChangePlan() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: changePlan,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['billing'] })
     },
   })
 }

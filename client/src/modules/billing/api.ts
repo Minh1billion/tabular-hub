@@ -17,6 +17,10 @@ export function createCheckoutSession(tier: PlanTier) {
   return apiClient.post<{ url: string }>('/billing/checkout-session', { tier })
 }
 
+export function changePlan(tier: PlanTier) {
+  return apiClient.post<Subscription>('/billing/change-plan', { tier })
+}
+
 export function createPortalSession() {
   return apiClient.post<{ url: string }>('/billing/portal-session')
 }

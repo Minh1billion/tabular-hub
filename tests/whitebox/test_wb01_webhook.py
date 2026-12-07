@@ -4,18 +4,21 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 
 from app.billing import models as billing_models
 from app.billing import service
+from app.core.exceptions import AppError, ConflictError
 
 SUB_ID = "sub_123"
+UID = uuid.uuid4()
 
 
-def make_sub(tier="pro", status="active"):
+def make_sub(tier="pro", status="active", stripe_subscription_id=SUB_ID):
     return SimpleNamespace(
         tier=tier,
         status=status,
-        stripe_subscription_id=SUB_ID,
+        stripe_subscription_id=stripe_subscription_id,
         cancel_at_period_end=False,
         current_period_end=None,
     )
@@ -31,6 +34,17 @@ def event(event_type, obj, event_id="evt_1"):
     return {"id": event_id, "type": event_type, "data": {"object": obj}}
 
 
+def stripe_sub_obj(price_id="price_pro", status="active", sub_id=SUB_ID, metadata=None):
+    return {
+        "id": sub_id,
+        "items": {"data": [{"id": "si_1", "price": {"id": price_id}}]},
+        "status": status,
+        "cancel_at_period_end": True,
+        "current_period_end": 1_800_000_000,
+        "metadata": metadata or {},
+    }
+
+
 @pytest.fixture
 def stripe_event(monkeypatch):
     def apply(ev):
@@ -39,19 +53,18 @@ def stripe_event(monkeypatch):
     return apply
 
 
+@pytest.fixture
+def stripe_state(monkeypatch):
+    holder = {"sub": stripe_sub_obj()}
+    monkeypatch.setattr(service.stripe.Subscription, "retrieve", lambda sid: holder["sub"])
+    return holder
+
+
 @pytest.fixture(autouse=True)
 def price_map(monkeypatch):
-    monkeypatch.setattr(service, "tier_for_price", lambda pid: "pro" if pid == "price_pro" else None)
-
-
-def updated_obj(price_id="price_pro", status="active"):
-    return {
-        "id": SUB_ID,
-        "items": {"data": [{"price": {"id": price_id}}]},
-        "status": status,
-        "cancel_at_period_end": True,
-        "current_period_end": 1_800_000_000,
-    }
+    monkeypatch.setattr(
+        service, "tier_for_price", lambda pid: {"price_pro": "pro", "price_team": "team"}.get(pid)
+    )
 
 
 def recorded_event_id(db):
@@ -62,31 +75,43 @@ def recorded_event_id(db):
 
 
 def test_wb_tc_01_duplicate_event_is_ignored(stripe_event):
-    stripe_event(event("invoice.payment_failed", {"customer": "cus_1"}))
-    db = make_db(object())
+    stripe_event(event("invoice.payment_failed", {"subscription": SUB_ID}))
+    db = make_db()
+    db.begin_nested.return_value.__exit__.side_effect = IntegrityError("x", {}, Exception())
     service.handle_webhook_event(db, b"{}", "sig")
-    db.add.assert_not_called()
     db.commit.assert_not_called()
 
 
-def test_wb_tc_02_checkout_completed(stripe_event, monkeypatch):
-    sub = make_sub(tier="free", status="incomplete")
-    sub.stripe_subscription_id = None
-    uid = uuid.uuid4()
-    monkeypatch.setattr(service, "get_or_create_subscription", lambda db, user_id: sub)
+def test_wb_tc_02_checkout_completed(stripe_event, stripe_state, monkeypatch):
+    sub = make_sub(tier="free", status="incomplete", stripe_subscription_id=None)
+    monkeypatch.setattr(service, "get_or_create_subscription", lambda db, user_id, **k: sub)
     stripe_event(event("checkout.session.completed", {
-        "metadata": {"user_id": str(uid), "tier": "pro"}, "subscription": SUB_ID}))
+        "metadata": {"user_id": str(UID), "tier": "pro"}, "subscription": SUB_ID}))
     db = make_db(None)
     service.handle_webhook_event(db, b"{}", "sig")
     assert (sub.tier, sub.status, sub.stripe_subscription_id) == ("pro", "active", SUB_ID)
     assert recorded_event_id(db) == "evt_1"
+    assert db.commit.call_count == 1
+
+
+def test_wb_tc_02b_checkout_completed_with_existing_subscription_cancels_new_one(stripe_event, monkeypatch):
+    sub = make_sub(tier="pro", stripe_subscription_id="sub_old")
+    monkeypatch.setattr(service, "get_or_create_subscription", lambda db, user_id, **k: sub)
+    cancel = MagicMock()
+    monkeypatch.setattr(service.stripe.Subscription, "cancel", cancel)
+    stripe_event(event("checkout.session.completed", {
+        "metadata": {"user_id": str(UID), "tier": "team"}, "subscription": "sub_new"}))
+    db = make_db()
+    service.handle_webhook_event(db, b"{}", "sig")
+    cancel.assert_called_once_with("sub_new", invoice_now=True, prorate=True)
+    assert (sub.tier, sub.stripe_subscription_id) == ("pro", "sub_old")
 
 
 @pytest.mark.parametrize("etype", ["customer.subscription.created", "customer.subscription.updated"])
-def test_wb_tc_03_subscription_updated_with_known_price(stripe_event, etype):
+def test_wb_tc_03_subscription_updated_uses_fresh_stripe_state(stripe_event, stripe_state, etype):
     sub = make_sub(tier="free")
-    stripe_event(event(etype, updated_obj("price_pro", "active")))
-    db = make_db(None, sub)
+    stripe_event(event(etype, {"id": SUB_ID, "status": "canceled"}))
+    db = make_db(sub)
     service.handle_webhook_event(db, b"{}", "sig")
     assert sub.tier == "pro"
     assert sub.status == "active"
@@ -95,54 +120,83 @@ def test_wb_tc_03_subscription_updated_with_known_price(stripe_event, etype):
     recorded_event_id(db)
 
 
-def test_wb_tc_04_subscription_updated_with_unknown_price(stripe_event):
+def test_wb_tc_04_unknown_price_keeps_tier_and_updates_status(stripe_event, stripe_state):
+    stripe_state["sub"] = stripe_sub_obj("price_other", "past_due")
     sub = make_sub(tier="pro")
-    stripe_event(event("customer.subscription.updated", updated_obj("price_other", "past_due")))
-    db = make_db(None, sub)
+    stripe_event(event("customer.subscription.updated", {"id": SUB_ID}))
+    db = make_db(sub)
     service.handle_webhook_event(db, b"{}", "sig")
     assert sub.tier == "pro"
     assert sub.status == "past_due"
-    recorded_event_id(db)
 
 
-def test_wb_tc_05_subscription_updated_but_sub_not_found(stripe_event):
-    stripe_event(event("customer.subscription.updated", updated_obj()))
-    db = make_db(None, None)
+def test_wb_tc_05_subscription_updated_but_sub_not_found(stripe_event, stripe_state):
+    stripe_event(event("customer.subscription.updated", {"id": SUB_ID}))
+    db = make_db(None)
     service.handle_webhook_event(db, b"{}", "sig")
     assert db.commit.call_count == 1
     recorded_event_id(db)
 
 
-def test_wb_tc_06_subscription_deleted(stripe_event):
+def test_wb_tc_05b_updated_before_checkout_adopts_by_metadata(stripe_event, stripe_state, monkeypatch):
+    stripe_state["sub"] = stripe_sub_obj(metadata={"user_id": str(UID)})
+    sub = make_sub(tier="free", status="active", stripe_subscription_id=None)
+    monkeypatch.setattr(service, "get_or_create_subscription", lambda db, user_id, **k: sub)
+    stripe_event(event("customer.subscription.updated", {"id": SUB_ID}))
+    db = make_db(None)
+    service.handle_webhook_event(db, b"{}", "sig")
+    assert (sub.tier, sub.stripe_subscription_id) == ("pro", SUB_ID)
+
+
+def test_wb_tc_05c_event_for_old_subscription_is_ignored(stripe_event, stripe_state, monkeypatch):
+    stripe_state["sub"] = stripe_sub_obj(sub_id="sub_old", metadata={"user_id": str(UID)})
+    sub = make_sub(tier="team", stripe_subscription_id="sub_new")
+    monkeypatch.setattr(service, "get_or_create_subscription", lambda db, user_id, **k: sub)
+    stripe_event(event("customer.subscription.updated", {"id": "sub_old"}))
+    db = make_db(None)
+    service.handle_webhook_event(db, b"{}", "sig")
+    assert (sub.tier, sub.stripe_subscription_id) == ("team", "sub_new")
+
+
+def test_wb_tc_06_subscription_deleted(stripe_event, stripe_state):
+    stripe_state["sub"] = stripe_sub_obj(status="canceled")
     sub = make_sub(tier="pro")
     stripe_event(event("customer.subscription.deleted", {"id": SUB_ID}))
-    db = make_db(None, sub)
+    db = make_db(sub)
     service.handle_webhook_event(db, b"{}", "sig")
     assert (sub.tier, sub.status, sub.stripe_subscription_id) == ("free", "canceled", None)
     recorded_event_id(db)
 
 
-def test_wb_tc_07_subscription_deleted_but_sub_not_found(stripe_event):
+def test_wb_tc_07_subscription_deleted_but_sub_not_found(stripe_event, stripe_state):
+    stripe_state["sub"] = stripe_sub_obj(status="canceled")
     stripe_event(event("customer.subscription.deleted", {"id": SUB_ID}))
-    db = make_db(None, None)
+    db = make_db(None)
     service.handle_webhook_event(db, b"{}", "sig")
     assert db.commit.call_count == 1
-    recorded_event_id(db)
 
 
-def test_wb_tc_08_payment_failed(stripe_event):
+def test_wb_tc_08_payment_failed(stripe_event, stripe_state):
+    stripe_state["sub"] = stripe_sub_obj(status="past_due")
     sub = make_sub(tier="pro", status="active")
-    stripe_event(event("invoice.payment_failed", {"customer": "cus_1"}))
-    db = make_db(None, sub)
+    stripe_event(event("invoice.payment_failed", {"subscription": SUB_ID}))
+    db = make_db(sub)
     service.handle_webhook_event(db, b"{}", "sig")
     assert sub.status == "past_due"
     assert sub.tier == "pro"
-    recorded_event_id(db)
 
 
-def test_wb_tc_09_payment_failed_but_sub_not_found(stripe_event):
+def test_wb_tc_08b_invoice_paid_restores_active(stripe_event, stripe_state):
+    sub = make_sub(tier="pro", status="past_due")
+    stripe_event(event("invoice.paid", {"parent": {"subscription_details": {"subscription": SUB_ID}}}))
+    db = make_db(sub)
+    service.handle_webhook_event(db, b"{}", "sig")
+    assert sub.status == "active"
+
+
+def test_wb_tc_09_invoice_without_subscription_is_noop(stripe_event):
     stripe_event(event("invoice.payment_failed", {"customer": "cus_x"}))
-    db = make_db(None, None)
+    db = make_db()
     service.handle_webhook_event(db, b"{}", "sig")
     assert db.commit.call_count == 1
     recorded_event_id(db)
@@ -150,9 +204,9 @@ def test_wb_tc_09_payment_failed_but_sub_not_found(stripe_event):
 
 def test_wb_tc_10_unknown_event_type(stripe_event):
     stripe_event(event("charge.succeeded", {}))
-    db = make_db(None)
+    db = make_db()
     service.handle_webhook_event(db, b"{}", "sig")
-    assert db.query.call_count == 1
+    assert db.query.call_count == 0
     recorded_event_id(db)
 
 
@@ -165,3 +219,56 @@ def test_wb_tc_11_invalid_signature_raises(monkeypatch):
     with pytest.raises(ValueError):
         service.handle_webhook_event(db, b"{}", "bad")
     db.add.assert_not_called()
+
+
+def test_wb_tc_12_failure_rolls_back_marker(stripe_event, monkeypatch):
+    def boom(sid):
+        raise RuntimeError("stripe down")
+
+    monkeypatch.setattr(service.stripe.Subscription, "retrieve", boom)
+    stripe_event(event("customer.subscription.updated", {"id": SUB_ID}))
+    db = make_db()
+    with pytest.raises(RuntimeError):
+        service.handle_webhook_event(db, b"{}", "sig")
+    db.rollback.assert_called_once()
+    db.commit.assert_not_called()
+
+
+def test_wb_tc_13_checkout_blocked_when_subscription_exists_in_any_status(monkeypatch):
+    user = SimpleNamespace(id=UID, email="a@b.c")
+    for status in ("active", "trialing", "past_due", "unpaid", "incomplete"):
+        sub = make_sub(tier="pro", status=status)
+        monkeypatch.setattr(service, "get_or_create_subscription", lambda db, user_id, **k: sub)
+        with pytest.raises(ConflictError):
+            service.create_checkout_session(MagicMock(), user, "team")
+
+
+def test_wb_tc_14_change_plan_modifies_existing_subscription(monkeypatch):
+    user = SimpleNamespace(id=UID, email="a@b.c")
+    sub = make_sub(tier="pro", status="active")
+    monkeypatch.setattr(service, "get_or_create_subscription", lambda db, user_id, **k: sub)
+    monkeypatch.setitem(service.PLAN_LIMITS["team"], "stripe_price_id", "price_team")
+    monkeypatch.setattr(service.stripe.Subscription, "retrieve", lambda sid: stripe_sub_obj())
+    modify = MagicMock(return_value=stripe_sub_obj("price_team"))
+    monkeypatch.setattr(service.stripe.Subscription, "modify", modify)
+    monkeypatch.setattr(service, "get_subscription_overview", lambda db, uid: "overview")
+    db = MagicMock()
+    assert service.change_plan(db, user, "team") == "overview"
+    assert modify.call_args[0][0] == SUB_ID
+    assert modify.call_args[1]["items"] == [{"id": "si_1", "price": "price_team"}]
+    assert (sub.tier, sub.stripe_subscription_id) == ("team", SUB_ID)
+    db.commit.assert_called_once()
+
+
+def test_wb_tc_15_change_plan_rejects_without_subscription_or_downgrade(monkeypatch):
+    user = SimpleNamespace(id=UID, email="a@b.c")
+    monkeypatch.setitem(service.PLAN_LIMITS["pro"], "stripe_price_id", "price_pro")
+    monkeypatch.setitem(service.PLAN_LIMITS["team"], "stripe_price_id", "price_team")
+    sub = make_sub(tier="free", stripe_subscription_id=None)
+    monkeypatch.setattr(service, "get_or_create_subscription", lambda db, user_id, **k: sub)
+    with pytest.raises(AppError):
+        service.change_plan(MagicMock(), user, "pro")
+    sub = make_sub(tier="team")
+    monkeypatch.setattr(service, "get_or_create_subscription", lambda db, user_id, **k: sub)
+    with pytest.raises(AppError):
+        service.change_plan(MagicMock(), user, "pro")
