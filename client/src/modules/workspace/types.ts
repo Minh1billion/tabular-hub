@@ -28,7 +28,7 @@ export interface WorkspaceOwner {
   avatar_url: string | null
 }
 
-export interface WorkspaceListItem extends Workspace {
+export interface WorkspaceListItem extends Omit<Workspace, 'spec'> {
   dataset_count: number
   last_run: WorkspaceLastRun | null
   owner: WorkspaceOwner | null

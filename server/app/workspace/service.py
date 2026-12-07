@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from sqlalchemy import func, or_, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, defer, joinedload
 from tabular_manner.engine.bootstrap import Engine
 
 from app.auth.models import User
@@ -78,7 +78,7 @@ def list_workspaces(db: Session, *, user_id: uuid.UUID) -> list[WorkspaceListIte
     shared_ids = select(WorkspaceMember.workspace_id).where(WorkspaceMember.user_id == user_id)
     workspaces = (
         db.query(Workspace)
-        .options(joinedload(Workspace.owner))
+        .options(defer(Workspace.spec), joinedload(Workspace.owner))
         .filter(
             Workspace.deleted_at.is_(None),
             or_(Workspace.owner_id == user_id, Workspace.id.in_(shared_ids)),

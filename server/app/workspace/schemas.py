@@ -42,7 +42,16 @@ class WorkspaceLastRun(BaseModel):
     status: str
     created_at: datetime
 
-class WorkspaceListItem(WorkspaceRead):
+class WorkspaceListItem(BaseModel):
+    model_config = {"from_attributes": True}
+
+    id: uuid.UUID
+    name: str
+    owner_id: uuid.UUID
+    role: str = "owner"
+    spec_version: int = 0
+    created_at: datetime
+    updated_at: datetime
     dataset_count: int = 0
     last_run: WorkspaceLastRun | None = None
     owner: WorkspaceOwner | None = None
