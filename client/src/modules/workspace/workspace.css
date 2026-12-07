@@ -33,7 +33,7 @@ select.input.sh-role-inline { padding: 4px 26px 4px 8px; min-width: 100px; font-
 .ws-search-clear:hover { color: var(--ink); background: var(--surface-2); }
 .ws-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 
-.ws-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 18px; }
+.ws-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 18px; }
 .ws-card { position: relative; display: flex; flex-direction: column; gap: 14px; padding: 18px; background: var(--white); border: var(--edge); border-radius: var(--r-l); box-shadow: var(--shadow-1); cursor: pointer; transition: transform 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out); }
 .ws-card:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--ink); }
 .ws-card:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--ink); }

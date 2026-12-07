@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { NodeDescriptor, NodeLibrary } from '@/modules/editor/types'
 import { useUnregisterNode } from '@/modules/editor/nodes/hooks'
+import { isMobileViewport, useIsMobile } from '@/shared/hooks/useIsMobile'
 import { NodeTip, useHoverRect } from '@/modules/editor/components/NodeTip'
 import { Input } from '@/shared/components/ui/Input'
 import { IconButton } from '@/shared/components/ui/IconButton'
@@ -33,12 +34,13 @@ function NodeItem({ descriptor, category, readOnly = false, onDelete }: NodeItem
   const { rect, show, hide } = useHoverRect()
   const label = category === 'Custom' ? descriptor.type : nodeLabel(descriptor.type)
   const hint = category === 'Custom' ? '' : nodeHint(descriptor.type)
-  const { drag, ghost, onPointerDown } = usePaletteDrag({ nodeType: descriptor.type, label, category, onStart: hide })
+  const { drag, ghost, onPointerDown, onClick } = usePaletteDrag({ nodeType: descriptor.type, label, category, onStart: hide })
 
   return (
     <div
       onPointerDown={readOnly ? undefined : onPointerDown}
-      onPointerEnter={(event) => !drag && show(event.currentTarget)}
+      onClick={readOnly ? undefined : onClick}
+      onPointerEnter={(event) => !drag && event.pointerType === 'mouse' && !isMobileViewport() && show(event.currentTarget)}
       onPointerLeave={hide}
       className={cn('pal-item', drag && 'dragging')}
       data-cat={category}
@@ -116,6 +118,7 @@ interface NodePaletteProps {
 }
 
 export function NodePalette({ workspaceId, nodeLibrary, readOnly = false }: NodePaletteProps) {
+  const isMobile = useIsMobile()
   const [isRegistering, setIsRegistering] = useState(false)
   const [search, setSearch] = useState('')
   const [closed, setClosed] = useState<Set<string>>(new Set())
@@ -184,6 +187,8 @@ export function NodePalette({ workspaceId, nodeLibrary, readOnly = false }: Node
           <kbd>/</kbd>
         )}
       </div>
+
+      {isMobile && !readOnly && <p className="pal-hint">Tap a node to add it to the canvas.</p>}
 
       <div className="ed-side-scroll">
         {grouped.map(([label, list]) => (

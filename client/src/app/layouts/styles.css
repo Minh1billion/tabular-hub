@@ -79,9 +79,20 @@
 .ed-empty .cat-tile { width: 44px; height: 44px; margin: 0 auto 14px; border: var(--edge-thin); border-radius: 12px; }
 
 @media (max-width: 700px) {
-  .topbar { gap: 8px; padding: 0 10px; }
+  .topbar { gap: 6px; padding: 0 10px; }
+  .topbar > * { min-width: 0; }
   .brand-name { display: none; }
   .brand-mark { width: 34px; }
+  .crumbs { flex: 0 1 auto; min-width: 0; }
+  .topbar-crumb { display: none; }
+  .ws-menu { flex: 0 1 auto; min-width: 0; }
+  .ws-list { position: fixed; top: calc(var(--bar-h) + 6px); left: 10px; right: 10px; width: auto; max-height: 60dvh; }
+  .ws-trigger { max-width: 120px; padding: 0 8px 0 6px; }
+  .topbar-spacer { flex: 1 1 0; min-width: 0; }
+  .topbar-slot { flex: none; gap: 6px; }
+  .topbar-sep { display: none; }
+  .usage-chip .uc-item, .usage-chip .uc-go { display: none; }
+  .usage-chip { padding: 0 9px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

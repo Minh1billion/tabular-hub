@@ -60,7 +60,7 @@ export function RunHistoryPanel({ workspaceId, readOnly = false, initialRunId = 
   }
 
   return (
-    <div className="rh">
+    <div className={cn('rh', runId && 'has-run')}>
       <aside className="rh-side">
         <div className="rh-filters">
           <div className="segmented">

@@ -1,5 +1,6 @@
 import { PointerEvent as ReactPointerEvent, useRef, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
+import { useIsMobile } from '@/shared/hooks/useIsMobile'
 import { Button } from '@/shared/components/ui/Button'
 import { IconButton } from '@/shared/components/ui/IconButton'
 import { ChevronIcon, CloseIcon, TableIcon } from '@/shared/components/ui/icons'
@@ -20,6 +21,7 @@ interface ResourceInspectorProps {
 }
 
 export function ResourceInspector({ workspaceId, resourceKey, onClose }: ResourceInspectorProps) {
+  const isMobile = useIsMobile()
   const [offset, setOffset] = useState(0)
   const [pageInput, setPageInput] = useState('1')
   const [collapsed, setCollapsed] = useState(false)
@@ -44,6 +46,7 @@ export function ResourceInspector({ workspaceId, resourceKey, onClose }: Resourc
   }
 
   function startDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    if (isMobile) return
     if ((event.target as HTMLElement).closest('button')) return
     event.preventDefault()
     dragging.current = true
@@ -107,8 +110,8 @@ export function ResourceInspector({ workspaceId, resourceKey, onClose }: Resourc
 
   return (
     <div
-      className={cn('ri', collapsed && 'collapsed')}
-      style={{ left: box.x, top: box.y, width: box.width, maxHeight: 'calc(100vh - 32px)' }}
+      className={cn('ri', isMobile && 'sheet', collapsed && 'collapsed')}
+      style={isMobile ? undefined : { left: box.x, top: box.y, width: box.width, maxHeight: 'calc(100dvh - 32px)' }}
     >
       <div className="ri-head" onPointerDown={startDrag}>
         <div className="ri-title">
@@ -132,7 +135,7 @@ export function ResourceInspector({ workspaceId, resourceKey, onClose }: Resourc
         </div>
       </div>
 
-      <div className={cn('ri-body', !isResizing && 'animate')} style={{ height: collapsed ? 0 : box.height - HEADER_HEIGHT }}>
+      <div className={cn('ri-body', !isResizing && 'animate')} style={{ height: collapsed ? 0 : isMobile ? `calc(55dvh - ${HEADER_HEIGHT}px)` : box.height - HEADER_HEIGHT }}>
         <div className="ri-scroll thin-scrollbar">
           {isLoading && (
             <div className="ri-skel">
@@ -175,7 +178,7 @@ export function ResourceInspector({ workspaceId, resourceKey, onClose }: Resourc
         )}
       </div>
 
-      {!collapsed && (
+      {!collapsed && !isMobile && (
         <>
           <div className="ri-h nw" onPointerDown={(event) => startResize({ x: 'w', y: 'n' }, event)} />
           <div className="ri-h ne" onPointerDown={(event) => startResize({ x: 'e', y: 'n' }, event)} />

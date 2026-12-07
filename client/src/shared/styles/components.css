@@ -197,3 +197,9 @@ select.input {
 .sel-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sel-check { flex: none; width: 14px; height: 14px; color: var(--brand); }
 .sel-empty { padding: 12px 10px; font-size: 12.5px; color: var(--slate); text-align: center; }
+
+@media (max-width: 700px) {
+  .overlay { padding: 12px; }
+  .modal { padding: 18px; }
+  .modal-actions { flex-wrap: wrap; }
+}

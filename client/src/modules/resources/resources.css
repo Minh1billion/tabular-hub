@@ -65,3 +65,8 @@
 .dlg-row .field { margin-bottom: 12px; }
 .dlg-progress { margin-bottom: 12px; }
 .dlg-progress small { display: block; margin-top: 4px; font-family: var(--font-mono); font-size: 11px; color: var(--slate); }
+
+@media (max-width: 767px) {
+  .ri.sheet { left: 0; right: 0; top: auto; bottom: 0; z-index: 40; width: auto; max-height: 60dvh; padding-bottom: env(safe-area-inset-bottom, 0px); border-left-width: 0; border-right-width: 0; border-bottom-width: 0; border-radius: 16px 16px 0 0; animation: sheet-up 0.24s var(--ease-out); }
+  .ri.sheet .ri-head { cursor: default; }
+}
