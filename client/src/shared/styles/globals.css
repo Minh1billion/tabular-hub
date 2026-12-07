@@ -32,7 +32,7 @@ h1, h2, h3 { font-family: var(--font-body); }
 .font-mono { font-family: var(--font-mono); }
 
 :focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
-::selection { background: var(--brand); color: var(--ink); }
+::selection { background: var(--brand); color: var(--on-brand); }
 
 * { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 *::-webkit-scrollbar { width: 8px; height: 8px; }
@@ -50,9 +50,9 @@ h1, h2, h3 { font-family: var(--font-body); }
   --xy-connectionline-stroke: var(--brand);
   --xy-connectionline-stroke-width: 2;
   --xy-handle-background-color: var(--white);
-  --xy-handle-border-color: var(--ink);
+  --xy-handle-border-color: var(--outline);
   --xy-minimap-background-color: var(--white);
-  --xy-minimap-mask-background-color: rgba(22, 35, 28, 0.08);
+  --xy-minimap-mask-background-color: var(--minimap-mask);
   --xy-minimap-node-background-color: var(--brand-tint-2);
   --xy-controls-button-background-color: var(--white);
   --xy-controls-button-background-color-hover: var(--brand-tint);

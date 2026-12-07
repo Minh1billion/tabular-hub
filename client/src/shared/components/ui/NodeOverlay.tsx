@@ -62,9 +62,9 @@ const clusters = [
 ] as const
 
 export function NodeOverlay({
-  lineColor = '#D8DCD3',
-  nodeColor = '#B9C3B4',
-  accentColor = '#17A672',
+  lineColor = 'var(--line-2)',
+  nodeColor = 'var(--muted)',
+  accentColor = 'var(--brand)',
   className,
   ...props
 }: NodeOverlayProps) {

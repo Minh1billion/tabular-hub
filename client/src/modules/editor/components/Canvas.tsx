@@ -717,7 +717,7 @@ export function Canvas({
             </Button>
           </Panel>
         )}
-        <MiniMap pannable zoomable nodeStrokeWidth={2} nodeStrokeColor="#16231c" />
+        <MiniMap pannable zoomable nodeStrokeWidth={2} nodeStrokeColor="var(--ink)" />
       </ReactFlow>
 
       {nodes.length === 0 && (

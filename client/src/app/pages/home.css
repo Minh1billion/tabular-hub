@@ -29,7 +29,7 @@
 .hm-tech::-webkit-scrollbar { display: none; }
 .hm-tech span { display: inline-flex; flex: none; align-items: center; gap: 5px; padding: 2px 8px; font-family: var(--font-mono); font-size: 10.5px; color: var(--slate); background: var(--white); border: var(--edge-thin); border-radius: 999px; transition: border-color 0.15s, color 0.15s, transform 0.15s var(--ease-out); }
 .hm-tech svg { width: 12px; height: 12px; flex: none; }
-.hm-tech span:hover { color: var(--ink); border-color: var(--ink); transform: translateY(-2px); }
+.hm-tech span:hover { color: var(--ink); border-color: var(--outline); transform: translateY(-2px); }
 
 .hm-win { position: relative; min-width: 0; overflow: hidden; background: var(--white); border: var(--edge); border-radius: var(--r-l); box-shadow: var(--shadow-pop), 8px 8px 0 var(--brand); }
 .hm-win-bar { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; background: var(--brand-tint); border-bottom: var(--edge-soft); }
@@ -54,7 +54,7 @@
 .pv-caption span { font-size: 12.5px; line-height: 1.45; color: var(--slate); }
 .pv-controls { display: flex; align-items: center; gap: 10px; flex: none; }
 .pv-btn { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; color: var(--ink); background: var(--white); border: var(--edge-thin); border-radius: var(--r-s); cursor: pointer; transition: background-color 0.15s, border-color 0.15s; }
-.pv-btn:hover { background: var(--brand-tint); border-color: var(--ink); }
+.pv-btn:hover { background: var(--brand-tint); border-color: var(--outline); }
 .pv-btn svg { width: 14px; height: 14px; }
 .pv-dots { display: flex; align-items: center; gap: 6px; }
 .pv-dot { width: 8px; height: 8px; padding: 0; background: var(--line-2); border: 0; border-radius: 999px; cursor: pointer; transition: width 0.25s var(--ease-out), background-color 0.2s; }
@@ -81,7 +81,7 @@
 @media (min-width: 640px) { .hm-feats { grid-template-columns: repeat(2, 1fr); } }
 @media (min-width: 1024px) { .hm-feats { grid-template-columns: repeat(3, 1fr); } }
 .hm-feat { display: flex; flex-direction: column; gap: 10px; padding: 18px; background: var(--white); border: var(--edge-thin); border-radius: var(--r-l); transition: transform 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out), border-color 0.2s; }
-.hm-feat:hover { transform: translate(-1px, -1px); border-color: var(--ink); box-shadow: var(--shadow-1); }
+.hm-feat:hover { transform: translate(-1px, -1px); border-color: var(--outline); box-shadow: var(--shadow-1); }
 .hm-feat .cat-tile { width: 36px; height: 36px; border: var(--edge-thin); border-radius: 9px; transition: transform 0.25s var(--ease-spring); }
 .hm-feat:hover .cat-tile { transform: translateY(-3px) rotate(-5deg); }
 .hm-feat .cat-tile svg { width: 17px; height: 17px; }
@@ -93,7 +93,7 @@
 .hm-repos { display: grid; gap: 24px; }
 @media (min-width: 768px) { .hm-repos { grid-template-columns: 1fr 1fr; } }
 .hm-repo { display: flex; flex-direction: column; padding: 22px; background: var(--white); border: var(--edge-thin); border-radius: var(--r-l); transition: transform 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out), border-color 0.2s; }
-.hm-repo:hover { transform: translate(-1px, -1px); border-color: var(--ink); box-shadow: var(--shadow-1); }
+.hm-repo:hover { transform: translate(-1px, -1px); border-color: var(--outline); box-shadow: var(--shadow-1); }
 .hm-repo-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .hm-repo-path { margin-bottom: 4px; font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
 .hm-repo h3 { margin: 0; font-size: 17px; font-weight: 700; }
@@ -117,3 +117,6 @@
 .hm-foot nav a::after, .hm-foot nav button::after { content: ''; position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; background: var(--brand); transform: scaleX(0); transform-origin: left; transition: transform 0.2s var(--ease-out); }
 .hm-foot nav a:hover, .hm-foot nav button:hover { color: var(--ink); }
 .hm-foot nav a:hover::after, .hm-foot nav button:hover::after { transform: scaleX(1); }
+
+.hm-nav-end { display: flex; align-items: center; gap: 10px; }
+@media (max-width: 560px) { .hm-nav-end { margin-left: auto; } }

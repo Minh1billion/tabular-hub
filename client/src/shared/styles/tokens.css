@@ -25,13 +25,27 @@
   --r-m: 12px;
   --r-l: 16px;
 
-  --edge: 2px solid var(--ink);
+  --outline: var(--ink);
+  --on-brand: #16231c;
+  --on-solid: #ffffff;
+  --on-deep: #e4f3ec;
+  --brand-lift: #1fbb83;
+  --brand-deep-hover: #1a5640;
+  --brand-tint-3: #b4e0cb;
+  --warn-hover: #d4600f;
+  --scrim: rgba(22, 35, 28, 0.38);
+  --scrim-strong: rgba(22, 35, 28, 0.5);
+  --minimap-mask: rgba(22, 35, 28, 0.08);
+  --caret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2316231c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E");
+  color-scheme: light;
+
+  --edge: 2px solid var(--outline);
   --edge-soft: 1px solid var(--line);
   --edge-thin: 1px solid var(--line-2);
-  --shadow-btn: 0 2px 0 var(--ink);
-  --shadow-1: 2px 2px 0 var(--ink);
-  --shadow-2: 4px 4px 0 var(--ink);
-  --shadow-pop: 4px 4px 0 var(--ink);
+  --shadow-btn: 0 2px 0 var(--outline);
+  --shadow-1: 2px 2px 0 var(--outline);
+  --shadow-2: 4px 4px 0 var(--outline);
+  --shadow-pop: 4px 4px 0 var(--outline);
   --ring: 2px 2px 0 var(--brand);
 
   --bar-h: 52px;
@@ -39,4 +53,39 @@
   --ease-spring: cubic-bezier(0.34, 1.5, 0.64, 1);
   --font-body: 'Be Vietnam Pro', 'IBM Plex Sans', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+:root[data-theme='dark'] {
+  --bg: #0c120f;
+  --surface: #121a16;
+  --surface-2: #19231e;
+  --white: #17201b;
+  --line: #25322b;
+  --line-2: #34443a;
+  --ink: #e8efea;
+  --slate: #aeb9b1;
+  --muted: #7e8a82;
+  --brand-deep: #0f4a35;
+  --brand: #1fb67c;
+  --brand-hover: #3ccb94;
+  --brand-tint: #123127;
+  --brand-tint-2: #1b4a3a;
+  --warn: #e0661f;
+  --warn-tint: #36200f;
+  --accent-clay: #d8895a;
+  --accent-gold: #d2ad5c;
+  --accent-teal: #6fb0b8;
+  --accent-plum: #b08cbb;
+  --accent-olive: #aaa676;
+
+  --outline: #5a6b60;
+  --brand-lift: #3ccb94;
+  --brand-deep-hover: #17644a;
+  --brand-tint-3: #246049;
+  --warn-hover: #f07a35;
+  --scrim: rgba(0, 0, 0, 0.6);
+  --scrim-strong: rgba(0, 0, 0, 0.65);
+  --minimap-mask: rgba(0, 0, 0, 0.35);
+  --caret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23e8efea' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E");
+  color-scheme: dark;
 }

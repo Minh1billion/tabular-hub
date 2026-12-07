@@ -5,6 +5,7 @@ import { Brand } from '@/app/layouts/components/Brand'
 import { GridPattern } from '@/shared/components/ui/GridPattern'
 import { NodeOverlay } from '@/shared/components/ui/NodeOverlay'
 import { Badge } from '@/shared/components/ui/Badge'
+import { ThemeToggle } from '@/shared/components/ui/ThemeToggle'
 import { GitHubIcon, StarIcon, ArrowRightIcon } from '@/shared/components/ui/icons'
 import { useCurrentUser } from '@/modules/auth/hooks'
 import { useLoginModal } from '@/modules/auth/components/LoginModal'
@@ -134,7 +135,14 @@ export function HomePage() {
               GitHub
             </a>
           </nav>
-          {user ? <UserMenu /> : <EntryAction size="md" label="Sign in" />}
+          {user ? (
+            <UserMenu />
+          ) : (
+            <div className="hm-nav-end">
+              <ThemeToggle />
+              <EntryAction size="md" label="Sign in" />
+            </div>
+          )}
         </div>
       </header>
 

@@ -43,7 +43,7 @@
 
 .user-menu { position: relative; margin-left: 2px; }
 .user-trigger { display: grid; place-items: center; padding: 0; cursor: pointer; background: none; border: 0; border-radius: 50%; transition: box-shadow 0.12s; }
-.user-trigger:hover, .user-trigger[aria-expanded='true'] { box-shadow: 0 0 0 2px var(--white), 0 0 0 3px var(--ink); }
+.user-trigger:hover, .user-trigger[aria-expanded='true'] { box-shadow: 0 0 0 2px var(--white), 0 0 0 3px var(--outline); }
 .user-list { position: absolute; z-index: 40; top: calc(100% + 8px); right: 0; width: 240px; padding: 5px; background: var(--white); border: var(--edge); border-radius: var(--r-m); box-shadow: var(--shadow-pop); transform-origin: top right; }
 .user-info { display: grid; gap: 2px; min-width: 0; padding: 8px 10px 10px; border-bottom: var(--edge-soft); }
 .user-info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
@@ -98,3 +98,9 @@
 @media (prefers-reduced-motion: no-preference) {
   .app-body > * { animation: fade-in 0.25s ease-out; }
 }
+
+.theme-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 5px; padding: 4px 10px; font-size: 13px; font-weight: 600; }
+.theme-seg button { display: grid; place-items: center; width: 30px; height: 26px; padding: 0; }
+.theme-seg svg { width: 15px; height: 15px; }
+.user-list .theme-seg button { width: 30px; margin-top: 0; padding: 0; }
+.user-list .theme-seg button.on { background: var(--white); }
