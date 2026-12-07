@@ -48,6 +48,10 @@ class PlanLimitExceededError(AppError):
 class WorkspaceLimitExceededError(PlanLimitExceededError):
     code = "workspace_limit_exceeded"
 
+class ActiveRunLimitExceededError(AppError):
+    status_code = 429
+    code = "active_run_limit_exceeded"
+
 def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def app_error_handler(request: Request, exc: AppError):

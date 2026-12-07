@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from tabular_manner.engine.bootstrap import Engine
 
 from app.auth.models import User
+from app.billing import service as billing_service
 from app.core.engine import get_engine
 from app.core.exceptions import AppError, NotFoundError
 from app.core.queue import enqueue_run, request_cancel, subscribe_run_events
@@ -34,7 +35,14 @@ def create(
     registry = engine.registry_provider.get(str(workspace.id))
     spec = coerce_param_types(strip_bucket_params(payload.spec), registry)
     assert_web_supported_nodes(spec, registry)
-    run = service.create_run(db, workspace=workspace, spec=spec, idempotency_key=payload.idempotency_key)
+    limits = billing_service.get_plan_limits(db, workspace.owner_id)
+    run = service.create_run(
+        db,
+        workspace=workspace,
+        spec=spec,
+        idempotency_key=payload.idempotency_key,
+        max_active=limits["max_active_runs"],
+    )
     if run.status == "queued":
         enqueue_run(str(run.id))
     return run

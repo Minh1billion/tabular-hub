@@ -233,7 +233,8 @@ export function EditorPage() {
       const run = await createRun.mutateAsync(spec)
       setActiveRun({ id: run.id, status: run.status })
       openTab('run')
-    } catch {
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 429) showNotice(error.message)
       return
     } finally {
       runLockRef.current = false

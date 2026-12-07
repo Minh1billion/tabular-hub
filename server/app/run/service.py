@@ -6,7 +6,8 @@ from typing import Any
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, defer
 
-from app.core.exceptions import ConflictError
+from app.billing.models import Subscription
+from app.core.exceptions import ActiveRunLimitExceededError, ConflictError
 from app.run.models import Run, RunEvent
 from app.workspace.models import Workspace
 
@@ -17,23 +18,61 @@ def _spec_fingerprint(spec: Any) -> str:
         spec = {k: v for k, v in spec.items() if k not in _VOLATILE_SPEC_KEYS}
     return json.dumps(spec, sort_keys=True, default=str)
 
-def create_run(db: Session, *, workspace: Workspace, spec: dict[str, Any], idempotency_key: str, kind: str = "pipeline", status: str = "queued") -> Run:
+_ACTIVE_STATUSES = ("queued", "running", "cancelling")
+
+def _replay_or_conflict(existing: Run, kind: str, spec: dict[str, Any]) -> Run:
+    if existing.kind != kind or _spec_fingerprint(existing.spec) != _spec_fingerprint(spec):
+        raise ConflictError("Idempotency key was already used for a different request")
+    return existing
+
+def _find_by_key(db: Session, workspace_id: uuid.UUID, idempotency_key: str) -> Run | None:
+    return (
+        db.query(Run)
+        .filter(Run.workspace_id == workspace_id, Run.idempotency_key == idempotency_key)
+        .first()
+    )
+
+def count_active_pipeline_runs(db: Session, owner_id: uuid.UUID) -> int:
+    return (
+        db.query(Run)
+        .join(Workspace, Workspace.id == Run.workspace_id)
+        .filter(Workspace.owner_id == owner_id, Run.kind == "pipeline", Run.status.in_(_ACTIVE_STATUSES))
+        .count()
+    )
+
+def _reserve_active_slot(db: Session, workspace: Workspace, max_active: int) -> None:
+    db.query(Subscription).filter(Subscription.user_id == workspace.owner_id).with_for_update().first()
+    if count_active_pipeline_runs(db, workspace.owner_id) >= max_active:
+        db.rollback()
+        raise ActiveRunLimitExceededError(
+            f"You already have {max_active} runs queued or running. Wait for one to finish before starting another."
+        )
+
+def create_run(
+    db: Session,
+    *,
+    workspace: Workspace,
+    spec: dict[str, Any],
+    idempotency_key: str,
+    kind: str = "pipeline",
+    status: str = "queued",
+    max_active: int | None = None,
+) -> Run:
+    if max_active is not None:
+        existing = _find_by_key(db, workspace.id, idempotency_key)
+        if existing is not None:
+            return _replay_or_conflict(existing, kind, spec)
+        _reserve_active_slot(db, workspace, max_active)
     run = Run(workspace_id=workspace.id, kind=kind, spec=spec, status=status, idempotency_key=idempotency_key)
     db.add(run)
     try:
         db.commit()
     except IntegrityError:
         db.rollback()
-        existing = (
-            db.query(Run)
-            .filter(Run.workspace_id == workspace.id, Run.idempotency_key == idempotency_key)
-            .first()
-        )
+        existing = _find_by_key(db, workspace.id, idempotency_key)
         if existing is None:
             raise
-        if existing.kind != kind or _spec_fingerprint(existing.spec) != _spec_fingerprint(spec):
-            raise ConflictError("Idempotency key was already used for a different request")
-        return existing
+        return _replay_or_conflict(existing, kind, spec)
     db.refresh(run)
     return run
 
