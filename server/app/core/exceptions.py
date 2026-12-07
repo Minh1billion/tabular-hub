@@ -1,5 +1,6 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 class AppError(Exception):
     status_code = 400
@@ -54,3 +55,11 @@ def register_exception_handlers(app: FastAPI) -> None:
         if exc.code:
             content["code"] = exc.code
         return JSONResponse(status_code=exc.status_code, content=content)
+
+    @app.exception_handler(PoolTimeoutError)
+    async def pool_timeout_handler(request: Request, exc: PoolTimeoutError):
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "Server is busy, try again shortly", "code": "server_busy"},
+            headers={"Retry-After": "1"},
+        )

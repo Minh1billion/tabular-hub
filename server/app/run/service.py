@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from app.core.exceptions import ConflictError
 from app.run.models import Run, RunEvent
@@ -36,7 +36,7 @@ def list_runs(
     limit: int = 20,
     offset: int = 0,
 ) -> list[Run]:
-    q = db.query(Run).filter(Run.workspace_id == workspace_id)
+    q = db.query(Run).options(defer(Run.spec)).filter(Run.workspace_id == workspace_id)
     if status:
         q = q.filter(Run.status == status)
     if kind:

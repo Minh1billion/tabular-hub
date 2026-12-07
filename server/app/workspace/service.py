@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from sqlalchemy import func, or_, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, defer, joinedload
 from tabular_manner.engine.bootstrap import Engine
 
 from app.auth.models import User
@@ -78,7 +78,7 @@ def list_workspaces(db: Session, *, user_id: uuid.UUID) -> list[WorkspaceListIte
     shared_ids = select(WorkspaceMember.workspace_id).where(WorkspaceMember.user_id == user_id)
     workspaces = (
         db.query(Workspace)
-        .options(joinedload(Workspace.owner))
+        .options(defer(Workspace.spec), joinedload(Workspace.owner))
         .filter(
             Workspace.deleted_at.is_(None),
             or_(Workspace.owner_id == user_id, Workspace.id.in_(shared_ids)),
@@ -104,23 +104,22 @@ def list_workspaces(db: Session, *, user_id: uuid.UUID) -> list[WorkspaceListIte
         .all()
     )
 
-    latest_run_at = (
-        db.query(Run.workspace_id.label("workspace_id"), func.max(Run.created_at).label("created_at"))
-        .filter(Run.workspace_id.in_(workspace_ids), Run.kind == "pipeline")
-        .group_by(Run.workspace_id)
-        .subquery()
+    last_run_id = (
+        select(Run.id)
+        .where(Run.workspace_id == Workspace.id, Run.kind == "pipeline")
+        .order_by(Run.created_at.desc(), Run.id.desc())
+        .limit(1)
+        .correlate(Workspace)
+        .scalar_subquery()
     )
-    last_runs: dict[uuid.UUID, Run] = {}
-    for run in (
-        db.query(Run)
-        .join(
-            latest_run_at,
-            (Run.workspace_id == latest_run_at.c.workspace_id) & (Run.created_at == latest_run_at.c.created_at),
-        )
-        .filter(Run.kind == "pipeline")
-        .all()
-    ):
-        last_runs.setdefault(run.workspace_id, run)
+    pairs = db.query(Workspace.id, last_run_id).filter(Workspace.id.in_(workspace_ids)).all()
+    run_ids = [run_id for _, run_id in pairs if run_id is not None]
+    runs_by_id = (
+        {r.id: r for r in db.query(Run.id, Run.kind, Run.status, Run.created_at).filter(Run.id.in_(run_ids)).all()}
+        if run_ids
+        else {}
+    )
+    last_runs = {workspace_id: runs_by_id[run_id] for workspace_id, run_id in pairs if run_id in runs_by_id}
 
     return [
         WorkspaceListItem.model_validate(workspace).model_copy(
@@ -134,7 +133,16 @@ def list_workspaces(db: Session, *, user_id: uuid.UUID) -> list[WorkspaceListIte
     ]
 
 def touch_workspace(db: Session, workspace: Workspace) -> Workspace:
-    workspace.updated_at = _utcnow()
+    interval = settings.WORKSPACE_TOUCH_MIN_INTERVAL_SECONDS
+    now = _utcnow()
+    conditions = [Workspace.id == workspace.id]
+    if interval > 0:
+        if workspace.updated_at is not None and now - _aware(workspace.updated_at) < timedelta(seconds=interval):
+            return workspace
+        conditions.append(Workspace.updated_at < now - timedelta(seconds=interval))
+    touched = db.query(Workspace).filter(*conditions).update({"updated_at": now}, synchronize_session=False)
+    if touched == 0:
+        return workspace
     db.commit()
     db.refresh(workspace)
     return workspace
