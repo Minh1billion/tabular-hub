@@ -3,6 +3,7 @@ import time
 from datetime import datetime, timezone
 
 from sqlalchemy import func
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.billing import service as billing_service
 from app.billing.plans import run_memory_limit_bytes
@@ -12,7 +13,7 @@ from app.core.engine import EngineLifecycle, drain_events
 from app.core.resource_store import stored_size
 from app.core.queue import clear_cancel, is_cancel_requested, publish_event, publish_workspace_event
 from app.database import SessionLocal
-from app.resources.models import ResourceUsage
+from app.resources.usage import upsert_resource_usage
 from app.run.models import Run, RunEvent
 from app.worker.execution import execute_events
 from app.worker.heartbeat import RunHeartbeat, has_fresh_heartbeat
@@ -106,30 +107,58 @@ def _should_persist_progress(state: dict[str, tuple[float, float | None]], event
         state[node_id] = (now, percent)
     return should_persist
 
-def _apply_completion_limits(engine_lifecycle: EngineLifecycle, db, run: Run, limits: dict, event: dict) -> dict:
+def _record_import_usage(db, run: Run, run_id: str, status: str) -> None:
     try:
-        if run.kind == "pipeline":
-            engine = engine_lifecycle.engine
-            bucket = str(run.workspace_id)
-            violation = settle_pipeline_outputs(
-                db,
-                run=run,
-                limits=limits,
-                size_of=lambda key: stored_size(engine, run.workspace_id, key),
-                delete_dataset=lambda key: drain_events(engine.data_resource.delete(key, bucket=bucket)),
-            )
-        else:
-            staging_key = run.spec["staging_key"]
-            violation = check_export_size(
-                limits=limits,
-                size_of=lambda: staging.size(staging_key),
-                delete_file=lambda: staging.delete(staging_key),
-            )
+        upsert_resource_usage(
+            db,
+            workspace_id=run.workspace_id,
+            key=run.spec["key"],
+            size_bytes=run.spec["size_bytes"],
+        )
     except Exception:
-        logger.warning("could not verify plan limits for run %s", run.id, exc_info=True)
+        logger.error("failed to record usage of imported resource for run %s", run_id, exc_info=True)
         db.rollback()
-        return event
-    return violation or event
+        run.status = status
+
+def _delete_dataset(engine, bucket: str, key: str) -> None:
+    result = drain_events(engine.data_resource.delete(key, bucket=bucket))
+    if result is None or result.get("event") == "failed":
+        raise RuntimeError(f"could not delete dataset '{key}': {(result or {}).get('error', 'no result')}")
+
+def _verify_completion_limits(engine_lifecycle: EngineLifecycle, db, run: Run, limits: dict) -> dict | None:
+    if run.kind == "pipeline":
+        engine = engine_lifecycle.engine
+        bucket = str(run.workspace_id)
+        return settle_pipeline_outputs(
+            db,
+            run=run,
+            limits=limits,
+            size_of=lambda key: stored_size(engine, run.workspace_id, key),
+            delete_dataset=lambda key: _delete_dataset(engine, bucket, key),
+        )
+    staging_key = run.spec["staging_key"]
+    return check_export_size(
+        limits=limits,
+        size_of=lambda: staging.size(staging_key),
+        delete_file=lambda: staging.delete(staging_key),
+    )
+
+def _apply_completion_limits(engine_lifecycle: EngineLifecycle, db, run: Run, limits: dict, event: dict) -> dict:
+    for attempt in (1, 2):
+        try:
+            return _verify_completion_limits(engine_lifecycle, db, run, limits) or event
+        except SQLAlchemyError:
+            db.rollback()
+            if attempt == 1:
+                logger.warning("database error while verifying plan limits for run %s, retrying", run.id, exc_info=True)
+                continue
+            logger.error("could not verify plan limits for run %s", run.id, exc_info=True)
+            break
+        except Exception:
+            logger.error("could not verify plan limits for run %s", run.id, exc_info=True)
+            db.rollback()
+            break
+    return {**event, "warning": "Plan limits could not be verified for this run"}
 
 def _run_events(engine_lifecycle: EngineLifecycle, run: Run, run_id: str, memory_limit_bytes: int | None = None):
     if settings.RUN_ISOLATION == "subprocess":
@@ -241,15 +270,7 @@ def process_task(engine_lifecycle: EngineLifecycle, run_id: str, reclaimed: bool
                         elif event["event"] in TERMINAL_STATUSES:
                             run.status = event["event"]
                             if event["event"] == "completed" and run.kind == "import":
-                                usage = (
-                                    db.query(ResourceUsage)
-                                    .filter(ResourceUsage.workspace_id == run.workspace_id, ResourceUsage.key == run.spec["key"])
-                                    .first()
-                                )
-                                if usage:
-                                    usage.size_bytes = run.spec["size_bytes"]
-                                else:
-                                    db.add(ResourceUsage(workspace_id=run.workspace_id, key=run.spec["key"], size_bytes=run.spec["size_bytes"]))
+                                _record_import_usage(db, run, run_id, event["event"])
                             db.commit()
                             if event["event"] == "completed" and run.kind in ("import", "pipeline"):
                                 is_import = run.kind == "import"
