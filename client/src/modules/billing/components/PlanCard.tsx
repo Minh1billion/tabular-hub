@@ -48,6 +48,18 @@ export function PlanCard({ plan, isCurrent, isDowngrade, featured, onUpgrade, is
           <CheckIcon />
           {formatBytes(plan.max_total_storage_bytes)} total storage
         </li>
+        <li>
+          <CheckIcon />
+          {plan.max_active_runs} concurrent run{plan.max_active_runs > 1 ? 's' : ''}
+        </li>
+        <li>
+          <CheckIcon />
+          {formatBytes(plan.max_run_memory_bytes)} memory per run
+        </li>
+        <li>
+          <CheckIcon />
+          Exports up to {formatBytes(plan.max_export_bytes)}
+        </li>
       </ul>
 
       {plan.tier === 'free' ? (

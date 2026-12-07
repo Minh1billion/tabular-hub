@@ -9,6 +9,9 @@ export interface Plan {
   max_workspaces: number
   max_resource_size_bytes: number
   max_total_storage_bytes: number
+  max_active_runs: number
+  max_run_memory_bytes: number
+  max_export_bytes: number
 }
 
 export interface Subscription {
@@ -20,5 +23,8 @@ export interface Subscription {
   workspace_count: number
   max_resource_size_bytes: number
   max_total_storage_bytes: number
+  max_active_runs: number
+  max_run_memory_bytes: number
+  max_export_bytes: number
   storage_used_bytes: number
 }

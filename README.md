@@ -198,13 +198,15 @@ This separation keeps the app responsive to new requests at all times, while the
 
 ## Plans and usage limits
 
-Tabular Hub offers a free tier as well as paid plans for people who need more room to work with. Plans differ in how many Workspaces a user can keep at once, how large a single dataset can be, and how much data can be stored across a workspace in total.
+Tabular Hub offers a free tier as well as paid plans for people who need more room to work with. Plans differ in how many Workspaces a user can keep at once, how large a single dataset can be, how much data can be stored across all workspaces, how many runs can be active at once, how much memory a single run may use, and how large a dataset can be exported.
 
-| Plan | Workspaces | Max size per dataset | Total storage (all your workspaces) |
-| --- | --- | --- | --- |
-| **Free** | 5 | 100 MB | 1 GB |
-| **Pro** | 20 | 1 GB | 50 GB |
-| **Team** | 100 | 2 GB | 500 GB |
+| Plan | Workspaces | Max size per dataset | Total storage (all your workspaces) | Concurrent runs | Memory per run | Max export size |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Free** | 5 | 100 MB | 1 GB | 2 | 1 GB | 200 MB |
+| **Pro** | 20 | 1 GB | 50 GB | 4 | 2 GB | 2 GB |
+| **Team** | 100 | 2 GB | 500 GB | 8 | 3 GB | 5 GB |
+
+The memory per run is further capped by the worker's `RUN_MEMORY_CEILING_MB` when it is set, and the app shows the effective value.
 
 Limits follow the plan of the workspace owner, and a subscription that is no longer active falls back to the Free limits. A user's current usage against their plan's limits is visible from within the app, and upgrading or managing a subscription can be done at any time from the billing section. When creating a workspace or uploading a dataset would go past a limit, the app says so before the request is sent and, where a higher plan exists, names the next plan and what it offers. Members of a shared workspace are pointed to the workspace owner instead, because the owner's plan applies.
 

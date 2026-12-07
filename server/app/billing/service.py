@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.billing.models import ProcessedWebhookEvent, Subscription
-from app.billing.plans import PLAN_LIMITS, TIER_ORDER, tier_for_price
+from app.billing.plans import PLAN_LIMITS, TIER_ORDER, run_memory_limit_bytes, tier_for_price
 from app.billing.schemas import SubscriptionRead
 from app.config import settings
 from app.core.exceptions import AppError, ConflictError
@@ -58,6 +58,16 @@ def get_storage_used(db: Session, owner_id: uuid.UUID) -> int:
         .scalar()
     )
 
+def public_limits(limits: dict) -> dict:
+    return {
+        "max_workspaces": limits["max_workspaces"],
+        "max_resource_size_bytes": limits["max_resource_size_bytes"],
+        "max_total_storage_bytes": limits["max_total_storage_bytes"],
+        "max_active_runs": limits["max_active_runs"],
+        "max_run_memory_bytes": run_memory_limit_bytes(limits),
+        "max_export_bytes": limits["max_export_bytes"],
+    }
+
 def get_subscription_overview(db: Session, owner_id: uuid.UUID) -> SubscriptionRead:
     sub = get_or_create_subscription(db, owner_id)
     limits = effective_limits(sub)
@@ -66,11 +76,9 @@ def get_subscription_overview(db: Session, owner_id: uuid.UUID) -> SubscriptionR
         status=sub.status,
         current_period_end=sub.current_period_end,
         cancel_at_period_end=sub.cancel_at_period_end,
-        max_workspaces=limits["max_workspaces"],
         workspace_count=count_owned_workspaces(db, owner_id),
-        max_resource_size_bytes=limits["max_resource_size_bytes"],
-        max_total_storage_bytes=limits["max_total_storage_bytes"],
         storage_used_bytes=get_storage_used(db, owner_id),
+        **public_limits(limits),
     )
 
 def list_plans() -> list[dict]:
@@ -84,9 +92,7 @@ def list_plans() -> list[dict]:
                 "price_cents": 0,
                 "currency": "usd",
                 "interval": None,
-                "max_workspaces": limits["max_workspaces"],
-                "max_resource_size_bytes": limits["max_resource_size_bytes"],
-                "max_total_storage_bytes": limits["max_total_storage_bytes"],
+                **public_limits(limits),
             })
             continue
 
@@ -97,9 +103,7 @@ def list_plans() -> list[dict]:
             "price_cents": price.unit_amount,
             "currency": price.currency,
             "interval": price.recurring.interval if price.recurring else None,
-            "max_workspaces": limits["max_workspaces"],
-            "max_resource_size_bytes": limits["max_resource_size_bytes"],
-            "max_total_storage_bytes": limits["max_total_storage_bytes"],
+            **public_limits(limits),
         })
     return plans
 

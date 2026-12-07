@@ -120,6 +120,9 @@ export function BillingPage() {
                 <UsageMeter label="Workspaces" used={subscription.workspace_count} max={subscription.max_workspaces} formatValue={(value) => String(value)} />
                 <UsageMeter label="Storage" used={subscription.storage_used_bytes} max={subscription.max_total_storage_bytes} formatValue={formatBytes} />
                 <UsageStat label="Max file size" value={formatBytes(subscription.max_resource_size_bytes)} description="Largest single dataset you can upload" />
+                <UsageStat label="Concurrent runs" value={String(subscription.max_active_runs)} description="Runs that can be queued or running at once" />
+                <UsageStat label="Memory per run" value={formatBytes(subscription.max_run_memory_bytes)} description="A run exceeding this is stopped" />
+                <UsageStat label="Max export size" value={formatBytes(subscription.max_export_bytes)} description="Largest dataset you can export" />
               </div>
             </section>
           </div>

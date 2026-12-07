@@ -20,6 +20,9 @@ class PlanRead(BaseModel):
     max_workspaces: int
     max_resource_size_bytes: int
     max_total_storage_bytes: int
+    max_active_runs: int
+    max_run_memory_bytes: int
+    max_export_bytes: int
 
 class SubscriptionRead(BaseModel):
     tier: str
@@ -30,4 +33,7 @@ class SubscriptionRead(BaseModel):
     workspace_count: int
     max_resource_size_bytes: int
     max_total_storage_bytes: int
+    max_active_runs: int
+    max_run_memory_bytes: int
+    max_export_bytes: int
     storage_used_bytes: int
