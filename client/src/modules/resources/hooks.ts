@@ -4,6 +4,7 @@ import { deleteResource, exportDownloadUrl, exportResource, importResource, list
 import { ExportResourcePayload, ImportResourcePayload } from './types'
 import { workspacesQueryKey } from '@/modules/workspace/hooks'
 import { getRun } from '@/modules/runs/api'
+import { ApiError } from '@/shared/lib/api-client'
 import { TERMINAL_RUN_EVENTS } from '@/modules/runs/types'
 
 export const resourcesQueryKey = (workspaceId: string) => ['workspaces', workspaceId, 'resources'] as const
@@ -54,6 +55,7 @@ export function useImportResource(workspaceId: string) {
   const queryClient = useQueryClient()
   const [progress, setProgress] = useState(0)
   const abortControllerRef = useRef<AbortController | null>(null)
+  const attemptRef = useRef<{ fingerprint: string; key: string } | null>(null)
 
   const mutation = useMutation({
     mutationFn: (payload: ImportResourcePayload) => {
@@ -61,9 +63,26 @@ export function useImportResource(workspaceId: string) {
       const controller = new AbortController()
       abortControllerRef.current = controller
       setProgress(0)
-      return importResource(workspaceId, payload, setProgress, controller.signal)
+      const fingerprint = [
+        payload.key,
+        payload.format,
+        payload.overwrite,
+        payload.file.name,
+        payload.file.size,
+        payload.file.lastModified,
+      ].join('|')
+      if (attemptRef.current?.fingerprint !== fingerprint) {
+        attemptRef.current = { fingerprint, key: crypto.randomUUID() }
+      }
+      return importResource(workspaceId, payload, attemptRef.current.key, setProgress, controller.signal)
     },
-    onSuccess: (run) => refreshResourcesWhenRunEnds(queryClient, workspaceId, run.id),
+    onSuccess: (run) => {
+      attemptRef.current = null
+      refreshResourcesWhenRunEnds(queryClient, workspaceId, run.id)
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 409) attemptRef.current = null
+    },
   })
 
   const abort = useCallback(() => {
@@ -90,8 +109,22 @@ export function useDeleteResource(workspaceId: string) {
 }
 
 export function useExportResource(workspaceId: string, key: string) {
+  const attemptRef = useRef<{ fingerprint: string; key: string } | null>(null)
+
   return useMutation({
-    mutationFn: (payload: ExportResourcePayload) => exportResource(workspaceId, key, payload),
+    mutationFn: (payload: ExportResourcePayload) => {
+      const fingerprint = `${key}:${payload.format}`
+      if (attemptRef.current?.fingerprint !== fingerprint) {
+        attemptRef.current = { fingerprint, key: crypto.randomUUID() }
+      }
+      return exportResource(workspaceId, key, payload, attemptRef.current.key)
+    },
+    onSuccess: () => {
+      attemptRef.current = null
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 409) attemptRef.current = null
+    },
   })
 }
 

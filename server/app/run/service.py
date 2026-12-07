@@ -1,3 +1,4 @@
+import json
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -8,6 +9,13 @@ from sqlalchemy.orm import Session, defer
 from app.core.exceptions import ConflictError
 from app.run.models import Run, RunEvent
 from app.workspace.models import Workspace
+
+_VOLATILE_SPEC_KEYS = frozenset({"staging_key", "size_bytes"})
+
+def _spec_fingerprint(spec: Any) -> str:
+    if isinstance(spec, dict):
+        spec = {k: v for k, v in spec.items() if k not in _VOLATILE_SPEC_KEYS}
+    return json.dumps(spec, sort_keys=True, default=str)
 
 def create_run(db: Session, *, workspace: Workspace, spec: dict[str, Any], idempotency_key: str, kind: str = "pipeline", status: str = "queued") -> Run:
     run = Run(workspace_id=workspace.id, kind=kind, spec=spec, status=status, idempotency_key=idempotency_key)
@@ -23,6 +31,8 @@ def create_run(db: Session, *, workspace: Workspace, spec: dict[str, Any], idemp
         )
         if existing is None:
             raise
+        if existing.kind != kind or _spec_fingerprint(existing.spec) != _spec_fingerprint(spec):
+            raise ConflictError("Idempotency key was already used for a different request")
         return existing
     db.refresh(run)
     return run
