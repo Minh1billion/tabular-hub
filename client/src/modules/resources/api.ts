@@ -81,6 +81,7 @@ function postToStaging(
 export async function importResource(
   workspaceId: string,
   payload: ImportResourcePayload,
+  idempotencyKey: string,
   onProgress?: (percent: number) => void,
   signal?: AbortSignal,
 ) {
@@ -89,7 +90,7 @@ export async function importResource(
     filename: payload.file.name,
     format: payload.format,
     overwrite: payload.overwrite,
-    idempotency_key: crypto.randomUUID(),
+    idempotency_key: idempotencyKey,
     content_length: payload.file.size,
   })
 
@@ -106,10 +107,10 @@ export async function importResource(
   return apiClient.post<Run>(`/workspaces/${workspaceId}/resources/${presign.run_id}/confirm-upload`)
 }
 
-export function exportResource(workspaceId: string, key: string, payload: ExportResourcePayload) {
+export function exportResource(workspaceId: string, key: string, payload: ExportResourcePayload, idempotencyKey: string) {
   return apiClient.post<Run>(`/workspaces/${workspaceId}/resources/${encodeURIComponent(key)}/export`, {
     format: payload.format,
-    idempotency_key: crypto.randomUUID(),
+    idempotency_key: idempotencyKey,
   })
 }
 

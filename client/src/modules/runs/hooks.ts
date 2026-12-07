@@ -1,6 +1,8 @@
+import { useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { cancelRun, createRun, getRun, listRuns, validateSpec } from './api'
 import { Run } from './types'
+import { ApiError } from '@/shared/lib/api-client'
 import { workspacesQueryKey } from '@/modules/workspace/hooks'
 
 export function useValidateSpec(workspaceId: string) {
@@ -59,12 +61,23 @@ export function useRun(workspaceId: string, runId: string | undefined) {
 
 export function useCreateRun(workspaceId: string) {
   const queryClient = useQueryClient()
+  const attemptRef = useRef<{ fingerprint: string; key: string } | null>(null)
 
   return useMutation({
-    mutationFn: (spec: Record<string, unknown>) => createRun(workspaceId, spec, crypto.randomUUID()),
+    mutationFn: (spec: Record<string, unknown>) => {
+      const fingerprint = JSON.stringify(spec)
+      if (attemptRef.current?.fingerprint !== fingerprint) {
+        attemptRef.current = { fingerprint, key: crypto.randomUUID() }
+      }
+      return createRun(workspaceId, spec, attemptRef.current.key)
+    },
     onSuccess: () => {
+      attemptRef.current = null
       queryClient.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'runs'] })
       queryClient.invalidateQueries({ queryKey: workspacesQueryKey, exact: true })
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 409) attemptRef.current = null
     },
   })
 }

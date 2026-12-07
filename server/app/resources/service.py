@@ -9,7 +9,7 @@ from tabular_manner.engine.bootstrap import Engine
 from app.billing import service as billing_service
 from app.core import staging
 from app.core.engine import drain_events
-from app.core.exceptions import FileTooLargeError, PayloadTooLargeError, StorageLimitExceededError
+from app.core.exceptions import ConflictError, FileTooLargeError, PayloadTooLargeError, StorageLimitExceededError
 from app.core.queue import enqueue_run, publish_workspace_event
 from app.core.units import format_bytes
 from app.resources.models import ResourceUsage
@@ -41,15 +41,17 @@ def presign_upload(
     if current_usage + content_length > limits["max_total_storage_bytes"]:
         raise StorageLimitExceededError(f"Workspace storage limit of {format_bytes(limits['max_total_storage_bytes'])} exceeded")
 
-    staging_key = staging.new_key(str(workspace.id), filename)
     run = run_service.create_run(
         db,
         workspace=workspace,
-        spec={"key": key, "format": format, "overwrite": overwrite, "staging_key": staging_key},
+        spec={"key": key, "format": format, "overwrite": overwrite, "staging_key": staging.new_key(str(workspace.id), filename)},
         idempotency_key=idempotency_key,
         kind="import",
         status="pending_upload",
     )
+    if run.status != "pending_upload":
+        raise ConflictError(f"Upload already {run.status}")
+    staging_key = run.spec["staging_key"]
     post = staging.presign_post(staging_key, limits["max_resource_size_bytes"])
     return run, post, staging_key
 

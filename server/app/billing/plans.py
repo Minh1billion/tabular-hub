@@ -12,6 +12,7 @@ PLAN_LIMITS = {
         "max_resource_size_bytes": 100 * MB,
         "max_total_storage_bytes": 1 * GB,
         "max_run_memory_bytes": 1 * GB,
+        "max_active_runs": 2,
         "max_export_bytes": 200 * MB,
     },
     "pro": {
@@ -20,6 +21,7 @@ PLAN_LIMITS = {
         "max_resource_size_bytes": 1 * GB,
         "max_total_storage_bytes": 50 * GB,
         "max_run_memory_bytes": 2 * GB,
+        "max_active_runs": 4,
         "max_export_bytes": 2 * GB,
     },
     "team": {
@@ -28,6 +30,7 @@ PLAN_LIMITS = {
         "max_resource_size_bytes": 2 * GB,
         "max_total_storage_bytes": 500 * GB,
         "max_run_memory_bytes": 3 * GB,
+        "max_active_runs": 8,
         "max_export_bytes": 5 * GB,
     },
 }

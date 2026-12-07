@@ -87,6 +87,9 @@ export function EditorPage() {
   const [activeRun, setActiveRun] = useState<{ id: string; status: string } | null>(null)
   const { data: polledActiveRun } = useRun(workspaceId, activeRun?.id)
   const runStatus = polledActiveRun?.id === activeRun?.id ? polledActiveRun?.status ?? activeRun?.status : activeRun?.status
+  const runLockRef = useRef(false)
+  const runBlocked =
+    createRun.isPending || (runStatus !== undefined && ['queued', 'running', 'cancelling', 'pending_upload'].includes(runStatus))
   const [panelOpen, setPanelOpen] = useState(() => localStorage.getItem('bottomPanel.isOpen') === 'true')
   const [tabId, setTabId] = useState(() => {
     const stored = localStorage.getItem('bottomPanel.tab')
@@ -219,7 +222,8 @@ export function EditorPage() {
   }
 
   async function handleRun() {
-    if (!spec || workspace?.role === 'viewer') return
+    if (!spec || workspace?.role === 'viewer' || runBlocked || runLockRef.current) return
+    runLockRef.current = true
     try {
       const result = await validate(spec)
       if (!result.valid) {
@@ -229,8 +233,11 @@ export function EditorPage() {
       const run = await createRun.mutateAsync(spec)
       setActiveRun({ id: run.id, status: run.status })
       openTab('run')
-    } catch {
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 429) showNotice(error.message)
       return
+    } finally {
+      runLockRef.current = false
     }
   }
 
@@ -508,7 +515,7 @@ export function EditorPage() {
               <i />
               {notice ?? (saving ? 'Saving…' : 'Saved')}
             </span>
-            <Button type="button" size="sm" data-tour="run-btn" onClick={handleRun} loading={createRun.isPending}>
+            <Button type="button" size="sm" data-tour="run-btn" onClick={handleRun} loading={createRun.isPending} disabled={runBlocked}>
               <svg className="w-3 h-3" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5Z" />
               </svg>

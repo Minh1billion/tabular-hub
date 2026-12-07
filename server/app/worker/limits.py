@@ -6,6 +6,7 @@ from app.billing import service as billing_service
 from app.core.resource_store import output_keys
 from app.core.units import format_bytes
 from app.resources.models import ResourceUsage
+from app.resources.usage import upsert_resource_usage
 
 logger = logging.getLogger("app.worker.limits")
 
@@ -28,17 +29,8 @@ def settle_pipeline_outputs(
     if not written:
         return None
 
-    existing = {
-        row.key: row
-        for row in db.query(ResourceUsage)
-        .filter(ResourceUsage.workspace_id == run.workspace_id, ResourceUsage.key.in_(list(written)))
-        .all()
-    }
     for key, size in written.items():
-        if key in existing:
-            existing[key].size_bytes = size
-        else:
-            db.add(ResourceUsage(workspace_id=run.workspace_id, key=key, size_bytes=size))
+        upsert_resource_usage(db, workspace_id=run.workspace_id, key=key, size_bytes=size)
     db.flush()
 
     problem: str | None = None
@@ -62,12 +54,15 @@ def settle_pipeline_outputs(
         db.commit()
         return None
 
+    deleted: list[str] = []
     for key in written:
         try:
             delete_dataset(key)
+            deleted.append(key)
         except Exception:
-            logger.warning("failed to delete over-limit output %s of run %s", key, run.id, exc_info=True)
-    db.query(ResourceUsage).filter(ResourceUsage.workspace_id == run.workspace_id, ResourceUsage.key.in_(list(written))).delete(synchronize_session=False)
+            logger.error("failed to delete over-limit output %s of run %s, keeping its usage record", key, run.id, exc_info=True)
+    if deleted:
+        db.query(ResourceUsage).filter(ResourceUsage.workspace_id == run.workspace_id, ResourceUsage.key.in_(deleted)).delete(synchronize_session=False)
     db.commit()
     return failed_event(problem, "StorageLimitExceeded")
 

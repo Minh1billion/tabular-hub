@@ -20,6 +20,8 @@ class RunRead(BaseModel):
     cancelled_at: datetime | None
     created_at: datetime
     updated_at: datetime
+    queue_position: int | None = None
+    running_count: int | None = None
 
 class RunEventRead(BaseModel):
     model_config = {"from_attributes": True}

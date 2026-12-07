@@ -4,6 +4,7 @@ import { CheckIcon, CloseIcon, CopyIcon } from '@/shared/components/ui/icons'
 import { ApiError } from '@/shared/lib/api-client'
 import { useRunEvents } from '../hooks-events'
 import { useCancelRun, useRun } from '../hooks'
+import { QueuePosition } from './QueuePosition'
 import { RunBadge } from './RunBadge'
 import { RunEventTimeline } from './RunEventTimeline'
 import { formatDuration, formatKind, formatRelativeTime } from '../lib/format'
@@ -90,6 +91,7 @@ export function RunDetail({ workspaceId, runId, readOnly = false, onBack }: RunD
           <KindBadge kind={run.kind} />
           <code>{run.id}</code>
           <RunBadge status={run.status} />
+          <QueuePosition run={run} />
           <div className="rn-actions">
             <Button type="button" variant="outline" size="sm" onClick={handleCopyId} title="Copy run ID">
               {copied ? <CheckIcon className="w-3.5 h-3.5" /> : <CopyIcon className="w-3.5 h-3.5" />}

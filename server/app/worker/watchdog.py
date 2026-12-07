@@ -3,6 +3,7 @@ import threading
 from datetime import datetime, timedelta, timezone
 
 from app.config import settings
+from app.core.queue import requeue_if_unmarked
 from app.database import SessionLocal
 from app.run.models import Run
 from app.worker.heartbeat import LIVE_STATUSES, aware as _aware
@@ -58,6 +59,28 @@ def reap_stale_runs(db, *, now: datetime | None = None) -> list[str]:
             reaped.append(str(run_id))
     return reaped
 
+def requeue_orphaned_runs(db, *, now: datetime | None = None, limit: int = 100) -> list[str]:
+    now = now or datetime.now(timezone.utc)
+    cutoff = now - timedelta(seconds=settings.RUN_REQUEUE_GRACE_SECONDS)
+    run_ids = [
+        str(run_id)
+        for (run_id,) in db.query(Run.id)
+        .filter(Run.status == "queued", Run.updated_at < cutoff)
+        .order_by(Run.updated_at)
+        .limit(limit)
+        .all()
+    ]
+
+    requeued: list[str] = []
+    for run_id in run_ids:
+        try:
+            if requeue_if_unmarked(run_id):
+                logger.warning("re-enqueued orphaned run %s", run_id)
+                requeued.append(run_id)
+        except Exception:
+            logger.exception("failed to re-enqueue run %s", run_id)
+    return requeued
+
 class Watchdog:
     def __init__(self, interval: float = 15.0):
         self._interval = interval
@@ -71,6 +94,10 @@ class Watchdog:
                 reap_stale_runs(db)
             except Exception:
                 logger.exception("watchdog pass failed")
+            try:
+                requeue_orphaned_runs(db)
+            except Exception:
+                logger.exception("requeue pass failed")
             finally:
                 db.close()
 
