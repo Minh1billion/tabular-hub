@@ -104,23 +104,22 @@ def list_workspaces(db: Session, *, user_id: uuid.UUID) -> list[WorkspaceListIte
         .all()
     )
 
-    latest_run_at = (
-        db.query(Run.workspace_id.label("workspace_id"), func.max(Run.created_at).label("created_at"))
-        .filter(Run.workspace_id.in_(workspace_ids), Run.kind == "pipeline")
-        .group_by(Run.workspace_id)
-        .subquery()
+    last_run_id = (
+        select(Run.id)
+        .where(Run.workspace_id == Workspace.id, Run.kind == "pipeline")
+        .order_by(Run.created_at.desc(), Run.id.desc())
+        .limit(1)
+        .correlate(Workspace)
+        .scalar_subquery()
     )
-    last_runs: dict[uuid.UUID, Run] = {}
-    for run in (
-        db.query(Run)
-        .join(
-            latest_run_at,
-            (Run.workspace_id == latest_run_at.c.workspace_id) & (Run.created_at == latest_run_at.c.created_at),
-        )
-        .filter(Run.kind == "pipeline")
-        .all()
-    ):
-        last_runs.setdefault(run.workspace_id, run)
+    pairs = db.query(Workspace.id, last_run_id).filter(Workspace.id.in_(workspace_ids)).all()
+    run_ids = [run_id for _, run_id in pairs if run_id is not None]
+    runs_by_id = (
+        {r.id: r for r in db.query(Run.id, Run.kind, Run.status, Run.created_at).filter(Run.id.in_(run_ids)).all()}
+        if run_ids
+        else {}
+    )
+    last_runs = {workspace_id: runs_by_id[run_id] for workspace_id, run_id in pairs if run_id in runs_by_id}
 
     return [
         WorkspaceListItem.model_validate(workspace).model_copy(

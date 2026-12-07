@@ -123,11 +123,22 @@ def worker_seed(cfg):
         )
 
     ws_rows = []
+    spec_kb = cfg.get("spec_kb", 0)
+    block = "".join(rnd.choices("abcdef0123456789", k=1024))
     for i in range(n_ws):
         owner = users[0] if i < n_big else rnd.choice(users[1:])
         t = now - timedelta(seconds=rnd.randint(0, 86400 * 90))
+        ws_spec = {"nodes": [], "blob": block * spec_kb} if (spec_kb and i < n_big) else None
         ws_rows.append(
-            dict(id=uuid.uuid4(), name=f"w{i}", owner_id=owner, spec_version=0, created_at=t, updated_at=t)
+            dict(
+                id=uuid.uuid4(),
+                name=f"w{i}",
+                owner_id=owner,
+                spec=ws_spec,
+                spec_version=0,
+                created_at=t,
+                updated_at=t,
+            )
         )
     with engine.begin() as c:
         c.execute(insert(Workspace.__table__), ws_rows)
@@ -228,14 +239,20 @@ def worker_bench(cfg):
     with SessionLocal() as db:
         ids = [str(r.id) for r in run_service.list_runs(db, workspace_id=HOT, kind=None, limit=50)]
         h_runs.update(json.dumps(ids).encode())
+    dump_ws = []
     for u in sample_users:
         with SessionLocal() as db:
             items = ws_service.list_workspaces(db, user_id=u)
             d = sorted(
-                (i.model_dump(mode="json", exclude={"updated_at"}) for i in items),
+                (i.model_dump(mode="json", exclude={"updated_at", "spec"}) for i in items),
                 key=lambda x: x["id"],
             )
             h_ws.update(json.dumps(d, sort_keys=True).encode())
+            dump_ws.append({"user": str(u), "items": d})
+    if os.environ.get("CMP_DUMP_DIR"):
+        Path(os.environ["CMP_DUMP_DIR"], f"{os.environ.get('CMP_TAG', 'run')}_ws_{h_ws.hexdigest()[:16]}.json").write_text(
+            json.dumps(dump_ws, sort_keys=True, indent=1), encoding="utf-8"
+        )
     out = {
         "sha_runs": h_runs.hexdigest()[:16],
         "sha_ws": h_ws.hexdigest()[:16],
@@ -252,7 +269,7 @@ def worker_bench(cfg):
 
     def list_ws():
         with SessionLocal() as db:
-            ws_service.list_workspaces(db, user_id=U0)
+            [i.model_dump_json() for i in ws_service.list_workspaces(db, user_id=U0)]
 
     def count_owned():
         with SessionLocal() as db:
@@ -512,12 +529,16 @@ def apply_new_migrations(base, perf, url):
 def phase_seed(args, base, perf, tmp):
     import psycopg2
 
-    print(f"[seed] creating {DB_BASE} with the base schema and loading data (scale={args.scale}) ...", flush=True)
+    print(
+        f"[seed] creating {DB_BASE} with the base schema and loading data "
+        f"(scale={args.scale}, spec={args.spec_kb}KB) ...",
+        flush=True,
+    )
     for d in (DB_PERF, DB_BASE):
         drop_db(args.admin_url, d)
     admin_exec(args.admin_url, f'CREATE DATABASE "{DB_BASE}"')
     t = time.time()
-    info = run_worker("seed", base, DB_BASE, args.admin_url, tmp, scale=args.scale)
+    info = run_worker("seed", base, DB_BASE, args.admin_url, tmp, scale=args.scale, spec_kb=args.spec_kb)
     print(
         f"       {info['runs']:,} runs, {info['workspaces']:,} workspaces, "
         f"{info['users']} users ({time.time() - t:.0f}s)"
@@ -616,7 +637,7 @@ def phase_bench(args, base, perf, tmp, report):
     print("  'PERF code/base DB' isolates the code changes; 'BASE code/idx DB' isolates the indexes.")
 
     print("\n" + "-" * 100)
-    print("RESULT CORRECTNESS (hash of list_runs + list_workspaces for 21 users)")
+    print("RESULT CORRECTNESS (hash of list_runs + list_workspaces for 21 users, spec field excluded)")
     print("-" * 100)
     same_runs = res[k_bp]["sha_runs"] == res[k_pp]["sha_runs"]
     same_ws = res[k_bp]["sha_ws"] == res[k_pp]["sha_ws"]
@@ -638,6 +659,38 @@ def phase_bench(args, base, perf, tmp, report):
         ex[lab] = explain(args, d)
         print(f"{lab:28}scan={ex[lab]['scan']:<22} exec={ex[lab]['exec_ms']} ms   buffers={ex[lab]['buffers']}")
     report["explain"] = ex
+
+
+def diff_ws_dumps(out_dir, tag, base_sha, perf_sha):
+    fa = out_dir / f"{tag}_ws_{base_sha}.json"
+    fb = out_dir / f"{tag}_ws_{perf_sha}.json"
+    print("\n" + "-" * 100)
+    print("DIFF list_workspaces: BASE code vs PERF code (field level)")
+    print("-" * 100)
+    if not (fa.is_file() and fb.is_file()):
+        print(f"dump files not found in {out_dir}")
+        return
+    a, b = json.loads(fa.read_text(encoding="utf-8")), json.loads(fb.read_text(encoding="utf-8"))
+    n = 0
+    for ua, ub in zip(a, b):
+        if ua["user"] != ub["user"]:
+            print("different user order:", ua["user"], ub["user"])
+            n += 1
+            continue
+        ia = {x["id"]: x for x in ua["items"]}
+        ib = {x["id"]: x for x in ub["items"]}
+        if ia.keys() != ib.keys():
+            print(f"user {ua['user']}: workspace set differs ({len(ia)} vs {len(ib)})")
+            n += 1
+            continue
+        for k in ia:
+            for f in sorted(set(ia[k]) | set(ib[k])):
+                va, vb = ia[k].get(f, "<missing>"), ib[k].get(f, "<missing>")
+                if va != vb:
+                    n += 1
+                    if n <= 8:
+                        print(f"user {ua['user']} ws {k} field '{f}': {str(va)[:80]} -> {str(vb)[:80]}")
+    print(f"total differences: {n}")
 
 
 def phase_pool(args, base, perf, tmp, report):
@@ -677,10 +730,17 @@ def main():
         help="PostgreSQL URL with CREATE DATABASE permission (default: BENCH_ADMIN_URL, DATABASE_URL or .env)",
     )
     ap.add_argument("--scale", type=float, default=1.0, help="dataset size, 1.0 is about 100k runs")
+    ap.add_argument(
+        "--spec-kb",
+        type=int,
+        default=0,
+        help="size in KB of the spec stored in each workspace of the heaviest user (0 keeps specs empty)",
+    )
     ap.add_argument("--iters", type=float, default=1.0, help="iteration multiplier, lower is faster")
     ap.add_argument("--phase", default="all", choices=["all", "seed", "bench", "pool"])
     ap.add_argument("--skip-pool", action="store_true", help="skip the connection pool test")
     ap.add_argument("--keep-db", action="store_true", help="do not drop the benchmark databases at the end")
+    ap.add_argument("--tag", default="run", help="label used for output files in ./bench_out (e.g. 1_last-run)")
     ap.add_argument("--worker", help=argparse.SUPPRESS)
     args = ap.parse_args()
 
@@ -690,6 +750,10 @@ def main():
         return
     if not args.admin_url:
         args.admin_url = default_admin_url()
+    out_dir = Path("bench_out").resolve()
+    out_dir.mkdir(exist_ok=True)
+    os.environ["CMP_DUMP_DIR"] = str(out_dir)
+    os.environ["CMP_TAG"] = args.tag
 
     tmp = Path(tempfile.mkdtemp(prefix="cmp_perf_"))
     report = {"scale": args.scale, "when": datetime.now().isoformat(timespec="seconds")}
@@ -700,10 +764,14 @@ def main():
             phase_seed(args, base, perf, tmp)
         if args.phase in ("all", "bench"):
             phase_bench(args, base, perf, tmp, report)
+            if report.get("results_identical") is False:
+                b = report["bench"]
+                keys = list(b)
+                diff_ws_dumps(out_dir, args.tag, b[keys[2]]["sha_ws"], b[keys[3]]["sha_ws"])
         if args.phase in ("all", "pool") and not args.skip_pool:
             phase_pool(args, base, perf, tmp, report)
-        Path("compare_result.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
-        print("\nWrote compare_result.json")
+        (out_dir / f"{args.tag}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+        print(f"\nWrote {out_dir / (args.tag + '.json')}")
     finally:
         if not args.keep_db and args.phase in ("all", "pool"):
             try:
