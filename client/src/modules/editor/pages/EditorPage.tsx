@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useDebounce } from '@/shared/hooks/useDebounce'
+import { useIsMobile } from '@/shared/hooks/useIsMobile'
 import { ApiError } from '@/shared/lib/api-client'
 import { Badge } from '@/shared/components/ui/Badge'
 import { Button } from '@/shared/components/ui/Button'
@@ -63,6 +64,7 @@ interface LockedElement {
 export function EditorPage() {
   const { id } = useParams<{ id: string }>()
   const workspaceId = id ?? ''
+  const isMobile = useIsMobile()
   const { data: workspace, isLoading, isError: workspaceFailed, error: workspaceError } = useWorkspace(workspaceId)
   const updateWorkspace = useUpdateWorkspace(workspaceId)
   const { data: nodeLibrary } = useNodeLibrary(workspaceId)
@@ -499,10 +501,10 @@ export function EditorPage() {
   return (
     <div className="ed">
       <TopbarPortal>
-        {workspace?.role === 'member' && <Badge tone="team">Shared</Badge>}
+        {!isMobile && workspace?.role === 'member' && <Badge tone="team">Shared</Badge>}
         {readOnly && <Badge tone="personal">View only</Badge>}
-        {collab.status !== 'connecting' && <PresenceBar users={collab.users} meId={collab.me?.id} status={collab.status} />}
-        {workspace?.role === 'owner' && (
+        {!isMobile && collab.status !== 'connecting' && <PresenceBar users={collab.users} meId={collab.me?.id} status={collab.status} />}
+        {!isMobile && workspace?.role === 'owner' && (
           <Button type="button" variant="outline" size="sm" onClick={() => setShowShare(true)}>
             <ShareIcon className="w-3.5 h-3.5" />
             Share
@@ -513,7 +515,7 @@ export function EditorPage() {
             <span className="topbar-sep" aria-hidden="true" />
             <span className={cn('save-state', saving && 'busy')} title={notice ?? undefined}>
               <i />
-              {notice ?? (saving ? 'Saving…' : 'Saved')}
+              <span className={notice ? undefined : 'sv-text'}>{notice ?? (saving ? 'Saving…' : 'Saved')}</span>
             </span>
             <Button type="button" size="sm" data-tour="run-btn" onClick={handleRun} loading={createRun.isPending} disabled={runBlocked}>
               <svg className="w-3 h-3" viewBox="0 0 24 24" fill="currentColor">
@@ -525,8 +527,9 @@ export function EditorPage() {
         )}
         <HelpMenu
           items={[
+            ...(isMobile && workspace?.role === 'owner' ? [{ label: 'Share', icon: <ShareIcon className="w-4 h-4" />, onSelect: () => setShowShare(true) }] : []),
             { label: 'Product tour', icon: <StarIcon className="w-4 h-4" />, onSelect: tour.start },
-            { label: 'Keyboard shortcuts', icon: <KeyboardIcon className="w-4 h-4" />, onSelect: () => setShowShortcuts(true) },
+            ...(isMobile ? [] : [{ label: 'Keyboard shortcuts', icon: <KeyboardIcon className="w-4 h-4" />, onSelect: () => setShowShortcuts(true) }]),
           ]}
         />
       </TopbarPortal>

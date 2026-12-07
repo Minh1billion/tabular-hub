@@ -6,6 +6,7 @@ import { LockHolder } from '@/modules/collab/types'
 import { NodeDescriptor } from '@/modules/editor/types'
 import { NodeIcon, PencilIcon, TrashIcon } from '../nodes/icons'
 import { NodeTip, countMissingParams, useHoverRect } from './NodeTip'
+import { isMobileViewport } from '@/shared/hooks/useIsMobile'
 import { nodeLabel } from '../nodes/lib/nodeMeta'
 
 export const NODE_DELETE_EVENT = 'canvas-node-delete'
@@ -75,7 +76,7 @@ export function PipelineNode({ id, data, selected, dragging }: NodeProps) {
       style={lockedBy ? ({ '--lock': lockedBy.color } as CSSProperties) : undefined}
       data-cat={category}
       data-tour={`canvas-node-${nodeType}`}
-      onPointerEnter={(event) => !dragging && show(event.currentTarget)}
+      onPointerEnter={(event) => !dragging && event.pointerType === 'mouse' && !isMobileViewport() && show(event.currentTarget)}
       onPointerLeave={hide}
     >
       <div className="nx-tile">

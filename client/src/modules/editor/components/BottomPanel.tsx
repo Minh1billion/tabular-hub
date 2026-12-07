@@ -39,6 +39,7 @@ export function BottomPanel({ tabs, open, onOpenChange, activeTabId, onActiveTab
     event.preventDefault()
     setResizing(true)
     maxAllowed.current = Math.min(MAX_HEIGHT, window.innerHeight - 220)
+    event.currentTarget.setPointerCapture(event.pointerId)
     const startY = event.clientY
     const startHeight = height
 
