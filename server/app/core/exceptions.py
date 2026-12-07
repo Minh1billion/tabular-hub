@@ -48,6 +48,10 @@ class PlanLimitExceededError(AppError):
 class WorkspaceLimitExceededError(PlanLimitExceededError):
     code = "workspace_limit_exceeded"
 
+class OverQuotaReadOnlyError(AppError):
+    status_code = 403
+    code = "over_quota_read_only"
+
 class ActiveRunLimitExceededError(AppError):
     status_code = 429
     code = "active_run_limit_exceeded"

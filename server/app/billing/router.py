@@ -24,6 +24,14 @@ def checkout_session(
     url = service.create_checkout_session(db, current_user, payload.tier)
     return CheckoutResponse(url=url)
 
+@router.post("/change-plan", response_model=SubscriptionRead)
+def change_plan(
+    payload: CheckoutRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return service.change_plan(db, current_user, payload.tier)
+
 @router.post("/portal-session", response_model=PortalResponse)
 def portal_session(
     db: Session = Depends(get_db),
