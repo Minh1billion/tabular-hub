@@ -2,6 +2,8 @@ import { ComponentType, SVGProps, useEffect, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { NodeLibrary } from '@/modules/editor/types'
 import { useHotkeys } from '@/shared/hooks/useHotkeys'
+import { isMobileViewport } from '@/shared/hooks/useIsMobile'
+import { NODE_ADDED_EVENT } from '@/modules/editor/nodes/lib/usePaletteDrag'
 import { bind } from '../shortcuts'
 import { EdgeToggle } from '@/shared/components/ui/EdgeToggle'
 import { NodesIcon, TableIcon } from '@/shared/components/ui/icons'
@@ -24,7 +26,7 @@ interface ToolSidebarProps {
 }
 
 export function ToolSidebar({ workspaceId, nodeLibrary, readOnly = false }: ToolSidebarProps) {
-  const [isOpen, setIsOpen] = useState(true)
+  const [isOpen, setIsOpen] = useState(() => !isMobileViewport())
   const [activeTab, setActiveTab] = useState<ToolTab>(() => (localStorage.getItem('toolSidebar.tab') as ToolTab | null) ?? 'nodes')
   const [activeResourceKey, setActiveResourceKey] = useState<string | null>(() =>
     localStorage.getItem(`toolSidebar.activeResourceKey:${workspaceId}`),
@@ -44,6 +46,28 @@ export function ToolSidebar({ workspaceId, nodeLibrary, readOnly = false }: Tool
   }, [resourcesLoaded, resourceList, activeResourceKey])
 
   useHotkeys(bind('sidebar', () => setIsOpen((open) => !open)))
+
+  useEffect(() => {
+    const close = () => {
+      if (isMobileViewport()) setIsOpen(false)
+    }
+    window.addEventListener(NODE_ADDED_EVENT, close)
+    return () => window.removeEventListener(NODE_ADDED_EVENT, close)
+  }, [])
+
+  useEffect(() => {
+    if (!isOpen) return
+    const closeOnCanvasTap = (event: PointerEvent) => {
+      if (isMobileViewport() && (event.target as HTMLElement).closest('.ed-canvas')) setIsOpen(false)
+    }
+    document.addEventListener('pointerdown', closeOnCanvasTap)
+    return () => document.removeEventListener('pointerdown', closeOnCanvasTap)
+  }, [isOpen])
+
+  function selectResource(key: string | null) {
+    setActiveResourceKey(key)
+    if (key && isMobileViewport()) setIsOpen(false)
+  }
 
   function selectTab(tab: ToolTab) {
     if (isOpen && activeTab === tab) {
@@ -91,7 +115,7 @@ export function ToolSidebar({ workspaceId, nodeLibrary, readOnly = false }: Tool
                   workspaceId={workspaceId}
                   activeKey={activeResourceKey}
                   readOnly={readOnly}
-                  onSelect={setActiveResourceKey}
+                  onSelect={selectResource}
                   onDeleted={(key) => {
                     if (key === activeResourceKey) setActiveResourceKey(null)
                   }}

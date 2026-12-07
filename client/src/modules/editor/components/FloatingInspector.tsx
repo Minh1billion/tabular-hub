@@ -1,5 +1,6 @@
 import { PointerEvent as ReactPointerEvent, ReactNode, useEffect, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
+import { useIsMobile } from '@/shared/hooks/useIsMobile'
 import { IconButton } from '@/shared/components/ui/IconButton'
 import { ChevronIcon, CloseIcon } from '@/shared/components/ui/icons'
 
@@ -44,6 +45,7 @@ interface FloatingInspectorProps {
 export function FloatingInspector({ children, title, category, onClose }: FloatingInspectorProps) {
   const [pos, setPos] = useState(initialPos)
   const [collapsed, setCollapsed] = useState(false)
+  const isMobile = useIsMobile()
 
   useEffect(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(pos)), [pos])
 
@@ -64,6 +66,7 @@ export function FloatingInspector({ children, title, category, onClose }: Floati
   }, [onClose])
 
   function startDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    if (isMobile) return
     if ((event.target as HTMLElement).closest('button, input')) return
     event.preventDefault()
     const startX = event.clientX
@@ -82,7 +85,11 @@ export function FloatingInspector({ children, title, category, onClose }: Floati
   }
 
   return (
-    <div className={cn('fi', collapsed && 'collapsed')} data-cat={category} style={{ left: pos.x, top: pos.y, width: WIDTH, maxHeight: Math.max(HEAD_HEIGHT + MIN_BODY, window.innerHeight - pos.y - EDGE_GAP) }}>
+    <div
+      className={cn('fi', isMobile && 'sheet', collapsed && 'collapsed')}
+      data-cat={category}
+      style={isMobile ? undefined : { left: pos.x, top: pos.y, width: WIDTH, maxHeight: Math.max(HEAD_HEIGHT + MIN_BODY, window.innerHeight - pos.y - EDGE_GAP) }}
+    >
       <div className="fi-head" onPointerDown={startDrag}>
         <svg className="fi-grip" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
           <circle cx="5" cy="4" r="1.3" />

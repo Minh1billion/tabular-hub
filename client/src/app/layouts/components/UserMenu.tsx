@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Avatar } from '@/shared/components/ui/Avatar'
 import { ConfirmDialog } from '@/shared/components/ui/ConfirmDialog'
+import { ThemeToggle } from '@/shared/components/ui/ThemeToggle'
 import { CardIcon, LogoutIcon } from '@/shared/components/ui/icons'
 import { useClickOutside } from '@/shared/hooks/useClickOutside'
 import { useCurrentUser, useLogout } from '@/modules/auth/hooks'
@@ -43,6 +44,7 @@ export function UserMenu() {
             <CardIcon className="w-4 h-4" />
             Plan &amp; Billing
           </Link>
+          <ThemeToggle withLabel />
           <button
             type="button"
             role="menuitem"

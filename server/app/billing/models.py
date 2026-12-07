@@ -16,6 +16,8 @@ class Subscription(Base, UUIDPKMixin, TimestampMixin):
     status = Column(String, nullable=False, default="active")
     current_period_end = Column(DateTime(timezone=True), nullable=True)
     cancel_at_period_end = Column(Boolean, nullable=False, default=False)
+    past_due_since = Column(DateTime(timezone=True), nullable=True)
+    over_quota_since = Column(DateTime(timezone=True), nullable=True)
 
     user = relationship("User", back_populates="subscription")
 

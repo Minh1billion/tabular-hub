@@ -14,8 +14,16 @@ const LIMIT_FIELD = {
   storage: 'max_total_storage_bytes',
 } as const
 
-export function isSubscriptionActive(subscription: Pick<Subscription, 'status'>): boolean {
-  return subscription.status === 'active' || subscription.status === 'trialing'
+export function isInGracePeriod(subscription: Pick<Subscription, 'status' | 'grace_period_ends_at'>): boolean {
+  return (
+    subscription.status === 'past_due' &&
+    subscription.grace_period_ends_at !== null &&
+    new Date(subscription.grace_period_ends_at).getTime() > Date.now()
+  )
+}
+
+export function isSubscriptionActive(subscription: Pick<Subscription, 'status' | 'grace_period_ends_at'>): boolean {
+  return subscription.status === 'active' || subscription.status === 'trialing' || isInGracePeriod(subscription)
 }
 
 export function effectiveTier(subscription: Subscription): PlanTier {

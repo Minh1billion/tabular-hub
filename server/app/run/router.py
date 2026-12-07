@@ -35,6 +35,7 @@ def create(
     registry = engine.registry_provider.get(str(workspace.id))
     spec = coerce_param_types(strip_bucket_params(payload.spec), registry)
     assert_web_supported_nodes(spec, registry)
+    billing_service.assert_owner_writable(db, workspace.owner_id)
     limits = billing_service.get_plan_limits(db, workspace.owner_id)
     run = service.create_run(
         db,

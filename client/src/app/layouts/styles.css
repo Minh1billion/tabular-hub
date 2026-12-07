@@ -43,7 +43,7 @@
 
 .user-menu { position: relative; margin-left: 2px; }
 .user-trigger { display: grid; place-items: center; padding: 0; cursor: pointer; background: none; border: 0; border-radius: 50%; transition: box-shadow 0.12s; }
-.user-trigger:hover, .user-trigger[aria-expanded='true'] { box-shadow: 0 0 0 2px var(--white), 0 0 0 3px var(--ink); }
+.user-trigger:hover, .user-trigger[aria-expanded='true'] { box-shadow: 0 0 0 2px var(--white), 0 0 0 3px var(--outline); }
 .user-list { position: absolute; z-index: 40; top: calc(100% + 8px); right: 0; width: 240px; padding: 5px; background: var(--white); border: var(--edge); border-radius: var(--r-m); box-shadow: var(--shadow-pop); transform-origin: top right; }
 .user-info { display: grid; gap: 2px; min-width: 0; padding: 8px 10px 10px; border-bottom: var(--edge-soft); }
 .user-info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
@@ -79,11 +79,28 @@
 .ed-empty .cat-tile { width: 44px; height: 44px; margin: 0 auto 14px; border: var(--edge-thin); border-radius: 12px; }
 
 @media (max-width: 700px) {
-  .topbar { gap: 8px; padding: 0 10px; }
+  .topbar { gap: 6px; padding: 0 10px; }
+  .topbar > * { min-width: 0; }
   .brand-name { display: none; }
   .brand-mark { width: 34px; }
+  .crumbs { flex: 0 1 auto; min-width: 0; }
+  .topbar-crumb { display: none; }
+  .ws-menu { flex: 0 1 auto; min-width: 0; }
+  .ws-list { position: fixed; top: calc(var(--bar-h) + 6px); left: 10px; right: 10px; width: auto; max-height: 60dvh; }
+  .ws-trigger { max-width: 120px; padding: 0 8px 0 6px; }
+  .topbar-spacer { flex: 1 1 0; min-width: 0; }
+  .topbar-slot { flex: none; gap: 6px; }
+  .topbar-sep { display: none; }
+  .usage-chip .uc-item, .usage-chip .uc-go { display: none; }
+  .usage-chip { padding: 0 9px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .app-body > * { animation: fade-in 0.25s ease-out; }
 }
+
+.theme-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 5px; padding: 4px 10px; font-size: 13px; font-weight: 600; }
+.theme-seg button { display: grid; place-items: center; width: 30px; height: 26px; padding: 0; }
+.theme-seg svg { width: 15px; height: 15px; }
+.user-list .theme-seg button { width: 30px; margin-top: 0; padding: 0; }
+.user-list .theme-seg button.on { background: var(--white); }

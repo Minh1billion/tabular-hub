@@ -3,19 +3,20 @@ import { GridPattern } from '@/shared/components/ui/GridPattern'
 import { PageHead } from '@/shared/components/ui/PageHead'
 import { Button } from '@/shared/components/ui/Button'
 import { AlertIcon, ArrowLeftIcon } from '@/shared/components/ui/icons'
-import { useCheckout, usePlans, usePortal, useSubscription } from '../hooks'
+import { useChangePlan, useCheckout, usePlans, usePortal, useSubscription } from '../hooks'
 import { PlanCard } from '../components/PlanCard'
 import { UsageMeter } from '../components/UsageMeter'
 import { UsageStat } from '../components/UsageStat'
 import { NeedHelpCard } from '../components/NeedHelpCard'
 import { ReportIssueCard } from '../components/ReportIssueCard'
 import { formatBytes } from '../lib/format'
-import { TIER_ORDER } from '../lib/plans'
+import { TIER_ORDER, effectiveTier, isInGracePeriod } from '../lib/plans'
 
 export function BillingPage() {
   const { data: subscription, isLoading: subscriptionLoading } = useSubscription()
   const { data: plans, isLoading: plansLoading } = usePlans()
   const checkout = useCheckout()
+  const changePlan = useChangePlan()
   const portal = usePortal()
   const [searchParams] = useSearchParams()
   const checkoutResult = searchParams.get('checkout')
@@ -90,7 +91,18 @@ export function BillingPage() {
         {subscription.status === 'past_due' && (
           <div className="note-bar rise">
             <AlertIcon />
-            Your last payment failed. Update your payment method to avoid losing access to your plan.
+            {isInGracePeriod(subscription)
+              ? `Your last payment failed. Your ${subscription.tier} plan stays active until ${new Date(subscription.grace_period_ends_at as string).toLocaleDateString()}. Update your payment method before then to avoid dropping to Free limits.`
+              : 'Your last payment failed and the grace period has ended, so Free limits apply. Update your payment method to restore your plan.'}
+          </div>
+        )}
+
+        {subscription.over_quota_deadline && (
+          <div className="note-bar rise">
+            <AlertIcon />
+            {subscription.read_only
+              ? `Your usage is over the ${effectiveTier(subscription)} plan limits and the cleanup period has ended, so your workspaces are read-only. Delete workspaces or datasets to get back under the limits, or upgrade your plan.`
+              : `Your usage is over the ${effectiveTier(subscription)} plan limits. Get back under the limits by ${new Date(subscription.over_quota_deadline).toLocaleDateString()}, or your workspaces become read-only. You can still view, export and delete data.`}
           </div>
         )}
 
@@ -104,8 +116,11 @@ export function BillingPage() {
                   featured={plan.tier === featuredTier}
                   isCurrent={subscription.tier === plan.tier}
                   isDowngrade={TIER_ORDER.indexOf(plan.tier) < TIER_ORDER.indexOf(subscription.tier)}
-                  onUpgrade={() => checkout.mutate(plan.tier)}
-                  isUpgrading={checkout.isPending && checkout.variables === plan.tier}
+                  onUpgrade={() => (subscription.tier === 'free' ? checkout.mutate(plan.tier) : changePlan.mutate(plan.tier))}
+                  isUpgrading={
+                    (checkout.isPending && checkout.variables === plan.tier) ||
+                    (changePlan.isPending && changePlan.variables === plan.tier)
+                  }
                 />
               ))}
             </div>
@@ -116,6 +131,9 @@ export function BillingPage() {
                 <UsageMeter label="Workspaces" used={subscription.workspace_count} max={subscription.max_workspaces} formatValue={(value) => String(value)} />
                 <UsageMeter label="Storage" used={subscription.storage_used_bytes} max={subscription.max_total_storage_bytes} formatValue={formatBytes} />
                 <UsageStat label="Max file size" value={formatBytes(subscription.max_resource_size_bytes)} description="Largest single dataset you can upload" />
+                <UsageStat label="Concurrent runs" value={String(subscription.max_active_runs)} description="Runs that can be queued or running at once" />
+                <UsageStat label="Memory per run" value={formatBytes(subscription.max_run_memory_bytes)} description="A run exceeding this is stopped" />
+                <UsageStat label="Max export size" value={formatBytes(subscription.max_export_bytes)} description="Largest dataset you can export" />
               </div>
             </section>
           </div>
