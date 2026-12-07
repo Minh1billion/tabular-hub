@@ -21,6 +21,7 @@ def make_sub(tier="pro", status="active", stripe_subscription_id=SUB_ID):
         stripe_subscription_id=stripe_subscription_id,
         cancel_at_period_end=False,
         current_period_end=None,
+        past_due_since=None,
     )
 
 
@@ -184,14 +185,17 @@ def test_wb_tc_08_payment_failed(stripe_event, stripe_state):
     service.handle_webhook_event(db, b"{}", "sig")
     assert sub.status == "past_due"
     assert sub.tier == "pro"
+    assert sub.past_due_since is not None
 
 
 def test_wb_tc_08b_invoice_paid_restores_active(stripe_event, stripe_state):
     sub = make_sub(tier="pro", status="past_due")
+    sub.past_due_since = datetime.now(timezone.utc)
     stripe_event(event("invoice.paid", {"parent": {"subscription_details": {"subscription": SUB_ID}}}))
     db = make_db(sub)
     service.handle_webhook_event(db, b"{}", "sig")
     assert sub.status == "active"
+    assert sub.past_due_since is None
 
 
 def test_wb_tc_09_invoice_without_subscription_is_noop(stripe_event):

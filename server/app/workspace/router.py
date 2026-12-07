@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from tabular_manner.engine.bootstrap import Engine
 
 from app.auth.models import User
+from app.billing import service as billing_service
 from app.collab import store as collab_store
 from app.collab.hub import hub
 from app.core.engine import get_engine
@@ -80,6 +81,7 @@ async def update(
             raise ServiceUnavailableError("Collaboration service unavailable, try again shortly") from exc
 
     def save():
+        billing_service.assert_owner_writable(db, access.workspace.owner_id)
         workspace = service.update_workspace(
             db,
             workspace=access.workspace,

@@ -10,7 +10,7 @@ import { UsageStat } from '../components/UsageStat'
 import { NeedHelpCard } from '../components/NeedHelpCard'
 import { ReportIssueCard } from '../components/ReportIssueCard'
 import { formatBytes } from '../lib/format'
-import { TIER_ORDER } from '../lib/plans'
+import { TIER_ORDER, effectiveTier, isInGracePeriod } from '../lib/plans'
 
 export function BillingPage() {
   const { data: subscription, isLoading: subscriptionLoading } = useSubscription()
@@ -91,7 +91,18 @@ export function BillingPage() {
         {subscription.status === 'past_due' && (
           <div className="note-bar rise">
             <AlertIcon />
-            Your last payment failed. Update your payment method to avoid losing access to your plan.
+            {isInGracePeriod(subscription)
+              ? `Your last payment failed. Your ${subscription.tier} plan stays active until ${new Date(subscription.grace_period_ends_at as string).toLocaleDateString()}. Update your payment method before then to avoid dropping to Free limits.`
+              : 'Your last payment failed and the grace period has ended, so Free limits apply. Update your payment method to restore your plan.'}
+          </div>
+        )}
+
+        {subscription.over_quota_deadline && (
+          <div className="note-bar rise">
+            <AlertIcon />
+            {subscription.read_only
+              ? `Your usage is over the ${effectiveTier(subscription)} plan limits and the cleanup period has ended, so your workspaces are read-only. Delete workspaces or datasets to get back under the limits, or upgrade your plan.`
+              : `Your usage is over the ${effectiveTier(subscription)} plan limits. Get back under the limits by ${new Date(subscription.over_quota_deadline).toLocaleDateString()}, or your workspaces become read-only. You can still view, export and delete data.`}
           </div>
         )}
 

@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import logging
 
@@ -12,7 +12,7 @@ from app.billing.models import ProcessedWebhookEvent, Subscription
 from app.billing.plans import PLAN_LIMITS, TIER_ORDER, run_memory_limit_bytes, tier_for_price
 from app.billing.schemas import SubscriptionRead
 from app.config import settings
-from app.core.exceptions import AppError, ConflictError
+from app.core.exceptions import AppError, ConflictError, OverQuotaReadOnlyError
 from app.resources.models import ResourceUsage
 from app.workspace.models import Workspace
 
@@ -35,10 +35,21 @@ def get_or_create_subscription(db: Session, user_id: uuid.UUID, *, commit: bool 
         db.flush()
     return sub
 
-def effective_limits(sub: Subscription) -> dict:
-    if sub.status not in ("active", "trialing"):
-        return PLAN_LIMITS["free"]
-    return PLAN_LIMITS.get(sub.tier, PLAN_LIMITS["free"])
+def grace_period_ends_at(sub: Subscription) -> datetime | None:
+    if sub.status != "past_due" or sub.past_due_since is None:
+        return None
+    since = sub.past_due_since
+    if since.tzinfo is None:
+        since = since.replace(tzinfo=timezone.utc)
+    return since + timedelta(days=settings.PAST_DUE_GRACE_DAYS)
+
+def effective_limits(sub: Subscription, now: datetime | None = None) -> dict:
+    if sub.status in ("active", "trialing"):
+        return PLAN_LIMITS.get(sub.tier, PLAN_LIMITS["free"])
+    ends = grace_period_ends_at(sub)
+    if ends is not None and (now or datetime.now(timezone.utc)) < ends:
+        return PLAN_LIMITS.get(sub.tier, PLAN_LIMITS["free"])
+    return PLAN_LIMITS["free"]
 
 def get_plan_limits(db: Session, user_id: uuid.UUID) -> dict:
     return effective_limits(get_or_create_subscription(db, user_id))
@@ -68,16 +79,66 @@ def public_limits(limits: dict) -> dict:
         "max_export_bytes": limits["max_export_bytes"],
     }
 
+def _aware(value: datetime) -> datetime:
+    return value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+
+def sync_over_quota(
+    db: Session,
+    sub: Subscription,
+    *,
+    limits: dict,
+    workspace_count: int,
+    storage_used: int,
+    now: datetime | None = None,
+) -> datetime | None:
+    now = now or datetime.now(timezone.utc)
+    over = workspace_count > limits["max_workspaces"] or storage_used > limits["max_total_storage_bytes"]
+    if not over:
+        if sub.over_quota_since is not None:
+            sub.over_quota_since = None
+            db.commit()
+        return None
+    if sub.over_quota_since is None:
+        sub.over_quota_since = now
+        db.commit()
+    return _aware(sub.over_quota_since) + timedelta(days=settings.OVER_QUOTA_CLEANUP_DAYS)
+
+def assert_owner_writable(db: Session, owner_id: uuid.UUID, now: datetime | None = None) -> None:
+    now = now or datetime.now(timezone.utc)
+    sub = get_or_create_subscription(db, owner_id)
+    deadline = sync_over_quota(
+        db,
+        sub,
+        limits=effective_limits(sub, now),
+        workspace_count=count_owned_workspaces(db, owner_id),
+        storage_used=get_storage_used(db, owner_id),
+        now=now,
+    )
+    if deadline is not None and now >= deadline:
+        raise OverQuotaReadOnlyError(
+            "This workspace is read-only because its owner is over their plan limits. "
+            "Delete workspaces or datasets to get back under the limits, or upgrade the plan"
+        )
+
 def get_subscription_overview(db: Session, owner_id: uuid.UUID) -> SubscriptionRead:
     sub = get_or_create_subscription(db, owner_id)
-    limits = effective_limits(sub)
+    now = datetime.now(timezone.utc)
+    limits = effective_limits(sub, now)
+    workspace_count = count_owned_workspaces(db, owner_id)
+    storage_used = get_storage_used(db, owner_id)
+    deadline = sync_over_quota(
+        db, sub, limits=limits, workspace_count=workspace_count, storage_used=storage_used, now=now
+    )
     return SubscriptionRead(
         tier=sub.tier,
         status=sub.status,
         current_period_end=sub.current_period_end,
         cancel_at_period_end=sub.cancel_at_period_end,
-        workspace_count=count_owned_workspaces(db, owner_id),
-        storage_used_bytes=get_storage_used(db, owner_id),
+        grace_period_ends_at=grace_period_ends_at(sub),
+        over_quota_deadline=deadline,
+        read_only=deadline is not None and now >= deadline,
+        workspace_count=workspace_count,
+        storage_used_bytes=storage_used,
         **public_limits(limits),
     )
 
@@ -185,6 +246,10 @@ def _apply_stripe_subscription(sub: Subscription, stripe_sub) -> None:
     tier = tier_for_price(stripe_sub["items"]["data"][0]["price"]["id"])
     if tier:
         sub.tier = tier
+    if stripe_sub["status"] != "past_due":
+        sub.past_due_since = None
+    elif sub.status != "past_due" or sub.past_due_since is None:
+        sub.past_due_since = datetime.now(timezone.utc)
     sub.status = stripe_sub["status"]
     sub.cancel_at_period_end = stripe_sub["cancel_at_period_end"]
     sub.current_period_end = _period_end(stripe_sub)
@@ -193,6 +258,7 @@ def _release_subscription(sub: Subscription) -> None:
     sub.tier = "free"
     sub.status = "canceled"
     sub.stripe_subscription_id = None
+    sub.past_due_since = None
 
 def _find_local_subscription(db: Session, stripe_sub, user_id: uuid.UUID | None) -> Subscription | None:
     sub = db.query(Subscription).filter(Subscription.stripe_subscription_id == stripe_sub["id"]).first()

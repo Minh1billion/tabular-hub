@@ -19,6 +19,9 @@ export interface Subscription {
   status: string
   current_period_end: string | null
   cancel_at_period_end: boolean
+  grace_period_ends_at: string | null
+  over_quota_deadline: string | null
+  read_only: boolean
   max_workspaces: number
   workspace_count: number
   max_resource_size_bytes: number

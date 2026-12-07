@@ -29,6 +29,9 @@ class SubscriptionRead(BaseModel):
     status: str
     current_period_end: datetime | None
     cancel_at_period_end: bool
+    grace_period_ends_at: datetime | None
+    over_quota_deadline: datetime | None
+    read_only: bool
     max_workspaces: int
     workspace_count: int
     max_resource_size_bytes: int

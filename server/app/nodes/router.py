@@ -1,8 +1,11 @@
 from fastapi import APIRouter, Depends, status
+from sqlalchemy.orm import Session
 
 from tabular_manner.engine.bootstrap import Engine
 
+from app.billing import service as billing_service
 from app.core.engine import get_engine
+from app.database import get_db
 from app.dependencies import get_accessible_workspace, get_editable_workspace
 from app.nodes import service
 from app.nodes.schemas import NodeLibraryOut, RegisterNodeRequest
@@ -19,7 +22,9 @@ def register_node(
     payload: RegisterNodeRequest,
     workspace: Workspace = Depends(get_editable_workspace),
     engine: Engine = Depends(get_engine),
+    db: Session = Depends(get_db),
 ):
+    billing_service.assert_owner_writable(db, workspace.owner_id)
     return service.register_node(engine, str(workspace.id), payload.name, payload.expression, payload.description)
 
 @router.delete("/{name}", status_code=status.HTTP_204_NO_CONTENT)

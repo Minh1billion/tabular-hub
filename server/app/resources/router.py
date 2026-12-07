@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from tabular_manner.engine.bootstrap import Engine
 
+from app.billing import service as billing_service
 from app.core import staging
 from app.core.engine import get_engine
 from app.database import get_db
@@ -30,6 +31,7 @@ def presign_upload(
     workspace: Workspace = Depends(get_editable_workspace),
     db: Session = Depends(get_db),
 ):
+    billing_service.assert_owner_writable(db, workspace.owner_id)
     run, post, staging_key = service.presign_upload(
         db,
         workspace=workspace,
@@ -50,6 +52,7 @@ def confirm_upload(
     workspace: Workspace = Depends(get_editable_workspace),
     db: Session = Depends(get_db),
 ):
+    billing_service.assert_owner_writable(db, workspace.owner_id)
     return service.confirm_upload(db, workspace=workspace, run_id=run_id)
 
 @router.get("", response_model=ResourceListResponse)
