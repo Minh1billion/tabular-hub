@@ -4,10 +4,7 @@
 
 **Visual data workflows for tabular data. Use the hosted service, or run it on your own infrastructure.**
 
-[![Open the app](https://img.shields.io/badge/Open%20the%20app-1b2430?style=for-the-badge)](https://app.tabular.duckdns.org/)
-[![Documentation](https://img.shields.io/badge/Documentation-5b6677?style=for-the-badge)](https://minh1billion.github.io/tabular-manner/)
-[![Self-hosting](https://img.shields.io/badge/Self--hosting-5b6677?style=for-the-badge)](docs/self-hosting.md)
-[![Core library](https://img.shields.io/badge/Core%20library-5b6677?style=for-the-badge)](https://github.com/Minh1billion/tabular-manner)
+**[Open the app](https://app.tabular.duckdns.org/)** · [Documentation](https://minh1billion.github.io/tabular-manner/) · [Self-hosting](docs/self-hosting.md) · [Core library](https://github.com/Minh1billion/tabular-manner)
 
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB)
