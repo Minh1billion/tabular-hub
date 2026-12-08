@@ -18,6 +18,7 @@ The application is available as a hosted service at **[app.tabular.duckdns.org](
 
 ## Contents
 
+- [Demo](#demo)
 - [Highlights](#highlights)
 - [How it works](#how-it-works)
 - [Plans and limits](#plans-and-limits)
@@ -25,6 +26,12 @@ The application is available as a hosted service at **[app.tabular.duckdns.org](
 - [Repository layout](#repository-layout)
 - [Support](#support)
 - [License](#license)
+
+## Demo
+
+[![Watch the 80-second intro: join two CSV files and total revenue by region](docs/media/tabular-hub-intro-poster.jpg)](docs/media/tabular-hub-intro.mp4)
+
+An 80-second walkthrough: upload `orders` and `customers`, join them on a canvas, total revenue by region, run it, then share the workspace. Select the image to watch it.
 
 ## Highlights
 
