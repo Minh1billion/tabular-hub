@@ -12,21 +12,29 @@ interface NodeProgressState {
   total?: number
 }
 
+function numberOf(value: unknown): number | undefined {
+  return typeof value === 'number' ? value : undefined
+}
+
 function computeNodeProgress(events: RunStreamEvent[]): Record<string, NodeProgressState> {
   const state: Record<string, NodeProgressState> = {}
 
   for (const event of events) {
     const nodeId = typeof event.node_id === 'string' ? event.node_id : undefined
     if (!nodeId) continue
+    const prev = state[nodeId]
 
     if (event.event === 'node_started') {
-      state[nodeId] = { status: 'running' }
+      state[nodeId] = { status: 'running', processed: prev?.processed, total: prev?.total }
     } else if (event.event === 'node_progress') {
-      const processed = typeof event.rows_processed === 'number' ? event.rows_processed : undefined
-      const total = typeof event.rows_total === 'number' ? event.rows_total : undefined
-      state[nodeId] = { status: 'running', processed, total }
+      state[nodeId] = {
+        status: prev?.status === 'completed' ? 'completed' : 'running',
+        processed: numberOf(event.rows_processed) ?? prev?.processed,
+        total: numberOf(event.rows_total) ?? prev?.total,
+      }
     } else if (event.event === 'node_completed') {
-      state[nodeId] = { status: 'completed' }
+      const processed = numberOf(event.rows_processed) ?? prev?.processed
+      state[nodeId] = { status: 'completed', processed, total: prev?.total ?? processed }
     }
   }
 
@@ -40,21 +48,27 @@ function kindOf(name: string) {
   return 'n'
 }
 
-function NodeProgressBar({ nodeId, progress }: { nodeId: string; progress: NodeProgressState }) {
-  const percent = progress.processed != null && progress.total ? Math.min(100, Math.round((progress.processed / progress.total) * 100)) : null
+function NodeProgressBar({ nodeId, progress, stopped }: { nodeId: string; progress: NodeProgressState; stopped: boolean }) {
+  const completed = progress.status === 'completed'
+  const percent = completed
+    ? 100
+    : progress.processed != null && progress.total
+      ? Math.min(100, Math.round((progress.processed / progress.total) * 100))
+      : null
+  const rows = progress.processed != null ? `${progress.processed.toLocaleString()} rows` : null
 
   return (
     <div className="tl-prog">
       <div className="tl-prog-top">
         <span>{nodeId}</span>
-        {percent != null && <span>{percent}%</span>}
+        <span>{[rows, percent != null ? `${percent}%` : null].filter(Boolean).join(' · ')}</span>
       </div>
       {percent != null ? (
-        <div className="bar live">
+        <div className={completed || stopped ? 'bar' : 'bar live'}>
           <i style={{ width: `${percent}%` }} />
         </div>
       ) : (
-        <div className="bar indet">
+        <div className={stopped ? 'bar' : 'bar indet'}>
           <i />
         </div>
       )}
@@ -68,7 +82,7 @@ export function RunEventTimeline({ events, finished = false }: RunEventTimelineP
   const leaves = (completedEvent?.data?.leaves as Array<{ node_id: string; columns: string[]; history: string[] }>) ?? []
 
   const nodeProgress = computeNodeProgress(events)
-  const activeNodes = finished ? [] : Object.entries(nodeProgress).filter(([, progress]) => progress.status === 'running')
+  const trackedNodes = Object.entries(nodeProgress)
   const visibleEvents = events.filter((event) => event.event !== 'node_progress')
 
   return (
@@ -86,11 +100,11 @@ export function RunEventTimeline({ events, finished = false }: RunEventTimelineP
         </div>
       )}
 
-      {activeNodes.length > 0 && (
+      {trackedNodes.length > 0 && (
         <div className="tl-sec">
-          <span className="kicker">In progress</span>
-          {activeNodes.map(([nodeId, progress]) => (
-            <NodeProgressBar key={nodeId} nodeId={nodeId} progress={progress} />
+          <span className="kicker">{finished ? 'Nodes' : 'In progress'}</span>
+          {trackedNodes.map(([nodeId, progress]) => (
+            <NodeProgressBar key={nodeId} nodeId={nodeId} progress={progress} stopped={finished} />
           ))}
         </div>
       )}
