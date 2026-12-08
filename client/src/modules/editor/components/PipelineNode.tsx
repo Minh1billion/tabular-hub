@@ -20,6 +20,7 @@ export interface PipelineNodeData {
   hasError?: boolean
   errorMessages?: string[]
   highlighted?: boolean
+  armed?: boolean
   lockedBy?: LockHolder | null
   onRename?: (name: string) => void
   renameSignal?: number
@@ -29,7 +30,7 @@ export interface PipelineNodeData {
 
 export function PipelineNode({ id, data, selected, dragging }: NodeProps) {
   const nodeData = data as PipelineNodeData
-  const { label, nodeType, category = 'Transform', params, descriptor, hasError, errorMessages, highlighted, lockedBy, onRename, renameSignal, readOnly } = nodeData
+  const { label, nodeType, category = 'Transform', params, descriptor, hasError, errorMessages, highlighted, armed, lockedBy, onRename, renameSignal, readOnly } = nodeData
   const locked = Boolean(lockedBy) || Boolean(readOnly)
   const { rect, show, hide } = useHoverRect()
   const [isEditing, setIsEditing] = useState(false)
@@ -118,6 +119,12 @@ export function PipelineNode({ id, data, selected, dragging }: NodeProps) {
           </div>
         )}
 
+        {armed && !isEditing && !dragging && (
+          <div className="nx-hint" role="status">
+            Click again to open inspector
+          </div>
+        )}
+
         {outPorts.length > 0 ? (
           outPorts.map((port, index) => (
             <Handle
@@ -163,7 +170,7 @@ export function PipelineNode({ id, data, selected, dragging }: NodeProps) {
       </div>
       {category !== 'Custom' && nodeLabel(nodeType) !== label && <small className="nx-type">{nodeLabel(nodeType)}</small>}
 
-      {rect && !isEditing && !dragging && (
+      {rect && !isEditing && !dragging && !armed && (
         <NodeTip rect={rect} label={label} nodeType={nodeType} category={category} descriptor={descriptor} params={params} hasError={hasError} errorMessages={errorMessages} />
       )}
     </div>

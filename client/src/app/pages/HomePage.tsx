@@ -6,7 +6,7 @@ import { GridPattern } from '@/shared/components/ui/GridPattern'
 import { NodeOverlay } from '@/shared/components/ui/NodeOverlay'
 import { Badge } from '@/shared/components/ui/Badge'
 import { ThemeToggle } from '@/shared/components/ui/ThemeToggle'
-import { GitHubIcon, ArrowRightIcon } from '@/shared/components/ui/icons'
+import { ArrowRightIcon, BookIcon, GitHubIcon, GridIcon } from '@/shared/components/ui/icons'
 import { useCurrentUser } from '@/modules/auth/hooks'
 import { useLoginModal } from '@/modules/auth/components/LoginModal'
 import { consumeLoginIntent } from '@/modules/auth/login-intent'
@@ -138,10 +138,23 @@ export function HomePage() {
         <div className="hm-nav-in">
           <Brand />
           <nav>
+            {user ? (
+              <Link to="/app">
+                <GridIcon className="w-4 h-4" />
+                Workspaces
+              </Link>
+            ) : (
+              <button type="button" onClick={open}>
+                <GridIcon className="w-4 h-4" />
+                Workspaces
+              </button>
+            )}
             <a href={DOCS_URL} target="_blank" rel="noreferrer">
+              <BookIcon className="w-4 h-4" />
               Docs
             </a>
             <a href={HUB_REPO_URL} target="_blank" rel="noreferrer">
+              <GitHubIcon className="w-4 h-4" />
               GitHub
             </a>
           </nav>

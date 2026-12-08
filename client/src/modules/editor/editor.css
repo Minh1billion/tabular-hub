@@ -271,6 +271,8 @@ body.pal-dragging, body.pal-dragging * { cursor: grabbing !important; user-selec
 .nx-badge.err { background: var(--warn); }
 .nx-badge.warn { background: var(--accent-gold); }
 .nx-bar { position: absolute; left: 50%; bottom: calc(100% + 8px); z-index: 3; display: flex; gap: 2px; padding: 3px; background: var(--white); border: 1px solid var(--line-2); border-radius: 10px; opacity: 0; pointer-events: none; transform: translate(-50%, 4px); transition: opacity 0.15s, transform 0.15s var(--ease-out); }
+.nx-hint { position: absolute; left: calc(100% + 14px); top: 50%; z-index: 4; padding: 5px 10px; font: 600 12px/1.3 var(--font-body); white-space: nowrap; color: var(--white); background: var(--ink); border-radius: 6px; transform: translateY(-50%); pointer-events: none; animation: tip-in 0.15s var(--ease-out); }
+.nx-hint::before { content: ''; position: absolute; right: 100%; top: 50%; margin-top: -5px; border: 5px solid transparent; border-right-color: var(--ink); }
 .nx-bar::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 10px; }
 .nx:hover .nx-bar, .nx.selected .nx-bar { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
 .nx-bar button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; color: var(--slate); background: transparent; border: 0; border-radius: 7px; cursor: pointer; transition: background-color 0.15s, color 0.15s; }

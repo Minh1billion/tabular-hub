@@ -5,6 +5,7 @@ import { Button } from '@/shared/components/ui/Button'
 import { IconButton } from '@/shared/components/ui/IconButton'
 import { Input } from '@/shared/components/ui/Input'
 import { Modal } from '@/shared/components/ui/Modal'
+import { Select } from '@/shared/components/ui/Select'
 import { TrashIcon } from '@/shared/components/ui/icons'
 import { useClickOutside } from '@/shared/hooks/useClickOutside'
 import { useDebounce } from '@/shared/hooks/useDebounce'
@@ -42,6 +43,8 @@ const ROLE_LABELS: Record<AssignableWorkspaceRole, string> = {
   member: 'Can edit',
   viewer: 'Can view',
 }
+
+const ROLE_OPTIONS = (Object.keys(ROLE_LABELS) as AssignableWorkspaceRole[]).map((value) => ({ value, label: ROLE_LABELS[value] }))
 
 function messageOf(error: unknown) {
   return error instanceof Error ? error.message : 'Something went wrong. Please try again.'
@@ -252,15 +255,14 @@ export function ShareDialog({ workspace, onClose }: ShareDialogProps) {
                 </ul>
               )}
             </div>
-            <select
-              className="input sh-role-select"
-              aria-label="Permission level"
-              value={role}
-              onChange={(e) => setRole(e.target.value as AssignableWorkspaceRole)}
-            >
-              <option value="member">Can edit</option>
-              <option value="viewer">Can view</option>
-            </select>
+            <div className="sh-role">
+              <Select
+                ariaLabel="Permission level"
+                value={role}
+                options={ROLE_OPTIONS}
+                onChange={(value) => setRole(value as AssignableWorkspaceRole)}
+              />
+            </div>
             {!confirmTarget && (
               <Button type="submit" size="sm" disabled={!email.trim() || invite.isPending}>
                 Invite
@@ -351,16 +353,16 @@ export function ShareDialog({ workspace, onClose }: ShareDialogProps) {
                   key={member.user_id}
                   member={member}
                   roleControl={
-                    <select
-                      className="input sh-role-select sh-role-inline"
-                      aria-label={`Permission for ${member.display_name || member.email}`}
-                      value={memberRole}
-                      disabled={updating}
-                      onChange={(e) => handleRoleChange(member.user_id, e.target.value as AssignableWorkspaceRole)}
-                    >
-                      <option value="member">Can edit</option>
-                      <option value="viewer">Can view</option>
-                    </select>
+                    <div className="sh-role sh-role-inline">
+                      <Select
+                        className="sel-sm"
+                        ariaLabel={`Permission for ${member.display_name || member.email}`}
+                        value={memberRole}
+                        disabled={updating}
+                        options={ROLE_OPTIONS}
+                        onChange={(value) => handleRoleChange(member.user_id, value as AssignableWorkspaceRole)}
+                      />
+                    </div>
                   }
                   action={
                     <IconButton
