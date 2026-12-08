@@ -1,5 +1,5 @@
 import { CSSProperties, useEffect, useState } from 'react'
-import { Handle, NodeProps, Position } from '@xyflow/react'
+import { Handle, NodeProps, Position, useUpdateNodeInternals } from '@xyflow/react'
 import { cn } from '@/shared/lib/cn'
 import { Avatar } from '@/shared/components/ui/Avatar'
 import { LockHolder } from '@/modules/collab/types'
@@ -69,6 +69,12 @@ export function PipelineNode({ id, data, selected, dragging }: NodeProps) {
   const inPorts = descriptor?.fan_in ? descriptor.in_ports ?? [] : []
   const outPorts = descriptor && descriptor.ports_out.length > 1 ? descriptor.ports_out : []
   const needsSetup = !hasError && countMissingParams(descriptor, params) > 0
+  const updateNodeInternals = useUpdateNodeInternals()
+  const portsKey = `${inPorts.join('|')}#${outPorts.join('|')}`
+
+  useEffect(() => {
+    updateNodeInternals(id)
+  }, [id, portsKey, updateNodeInternals])
 
   return (
     <div

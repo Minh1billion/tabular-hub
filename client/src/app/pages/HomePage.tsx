@@ -6,7 +6,7 @@ import { GridPattern } from '@/shared/components/ui/GridPattern'
 import { NodeOverlay } from '@/shared/components/ui/NodeOverlay'
 import { Badge } from '@/shared/components/ui/Badge'
 import { ThemeToggle } from '@/shared/components/ui/ThemeToggle'
-import { GitHubIcon, StarIcon, ArrowRightIcon } from '@/shared/components/ui/icons'
+import { GitHubIcon, ArrowRightIcon } from '@/shared/components/ui/icons'
 import { useCurrentUser } from '@/modules/auth/hooks'
 import { useLoginModal } from '@/modules/auth/components/LoginModal'
 import { consumeLoginIntent } from '@/modules/auth/login-intent'
@@ -19,6 +19,7 @@ import { cn } from '@/shared/lib/cn'
 const ENGINE_REPO_URL = 'https://github.com/Minh1billion/tabular-manner'
 const HUB_REPO_URL = 'https://github.com/Minh1billion/tabular-hub'
 const DOCS_URL = 'https://minh1billion.github.io/tabular-manner/'
+const SELF_HOST_URL = `${HUB_REPO_URL}/blob/main/docs/self-hosting.md`
 
 function Section({ className, children }: PropsWithChildren<{ className?: string }>) {
   const ref = useReveal<HTMLElement>()
@@ -53,17 +54,29 @@ function Feature({ category, icon, title, description }: { category: string; ico
   )
 }
 
-function Repo({ title, path, description, tags, href }: { title: string; path: string; description: string; tags: string[]; href: string }) {
+function Option({
+  eyebrow,
+  title,
+  description,
+  tags,
+  icon,
+  actions,
+}: {
+  eyebrow: string
+  title: string
+  description: string
+  tags: string[]
+  icon: ReactNode
+  actions: ReactNode
+}) {
   return (
     <div className="hm-repo">
       <div className="hm-repo-top">
         <div>
-          <div className="hm-repo-path">{path}</div>
+          <div className="hm-repo-path">{eyebrow}</div>
           <h3>{title}</h3>
         </div>
-        <span className="hm-repo-ico">
-          <GitHubIcon />
-        </span>
+        <span className="hm-repo-ico">{icon}</span>
       </div>
       <p>{description}</p>
       <div className="hm-repo-tags">
@@ -73,10 +86,7 @@ function Repo({ title, path, description, tags, href }: { title: string; path: s
           </Badge>
         ))}
       </div>
-      <a href={href} target="_blank" rel="noreferrer" className="btn btn-deep btn-md">
-        <StarIcon />
-        Star on GitHub
-      </a>
+      <div className="hm-repo-actions">{actions}</div>
     </div>
   )
 }
@@ -282,31 +292,50 @@ export function HomePage() {
 
       <Section>
         <div className="hm-os">
-          <span className="kicker">Open source, in two parts</span>
+          <span className="kicker">Hosted or self-hosted</span>
           <h2 className="hm-h2" style={{ maxWidth: '28ch' }}>
-            The core library and the application
+            Use it as a service, or run it yourself
           </h2>
           <p>
-            Tabular Manner is the core library underneath everything - it can run on its own from a JSON spec, with no server attached. Tabular Hub is
-            the application built on top of it: the canvas, the accounts, and the background workers that run your flows. Both repos are MIT licensed, and a
-            star helps other people looking for a low-code data tool find them.
+            Tabular Hub is available as a hosted service: sign in and start building, on a free plan or a paid one when you need more room. The code is
+            public and MIT licensed too, together with its engine,{' '}
+            <a href={ENGINE_REPO_URL} target="_blank" rel="noreferrer">
+              Tabular Manner
+            </a>
+            , so you can run your own copy. A self-hosted instance is yours to operate, including sign-in, payments, email and storage.
           </p>
         </div>
 
         <div className="hm-repos">
-          <Repo
-            title="Tabular Manner"
-            path="Minh1billion / tabular-manner"
-            description="The core library: a hexagonal Python package that compiles a JSON graph of nodes into a Polars execution plan and streams progress as it runs."
-            tags={['Python', 'Polars', 'Library']}
-            href={ENGINE_REPO_URL}
+          <Option
+            eyebrow="app.tabular.duckdns.org"
+            title="Hosted service"
+            description="Nothing to install or maintain. Sign in with Google or GitHub, start on the Free plan, and upgrade to Pro or Team for more storage, memory and concurrent runs."
+            tags={['Free plan', 'Pro & Team', 'Managed']}
+            icon={
+              <svg {...FEATURE_ICON}>
+                <path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 12 3.5 3.5 0 0 0 6 19h11.5Z" />
+              </svg>
+            }
+            actions={<EntryAction size="md" label="Get started" />}
           />
-          <Repo
-            title="Tabular Hub"
-            path="Minh1billion / tabular-hub"
-            description="This app: a FastAPI server and React canvas that wrap the core library with accounts, workspaces, storage, and real-time run tracking."
-            tags={['FastAPI', 'React', 'Application']}
-            href={HUB_REPO_URL}
+          <Option
+            eyebrow="Minh1billion / tabular-hub"
+            title="Self-host"
+            description="Run the full stack with Docker Compose on your own infrastructure. You configure the SaaS modules yourself: OAuth sign-in, Stripe payments (or none), email invitations and storage."
+            tags={['Docker Compose', 'MIT', 'Open source']}
+            icon={<GitHubIcon />}
+            actions={
+              <>
+                <a href={SELF_HOST_URL} target="_blank" rel="noreferrer" className="btn btn-deep btn-md">
+                  <GitHubIcon />
+                  Self-hosting guide
+                </a>
+                <a href={HUB_REPO_URL} target="_blank" rel="noreferrer" className="btn btn-outline btn-md">
+                  View source
+                </a>
+              </>
+            }
           />
         </div>
       </Section>
