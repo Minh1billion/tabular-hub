@@ -154,6 +154,7 @@ interface CanvasProps {
   selectedNodeId: string | null
   onSelectedNodeIdChange: (id: string | null) => void
   onNodeOpen: (id: string) => void
+  inspectorOpen: boolean
   onSelectionTargetsChange: (targets: LockTarget[]) => void
   locks: LockMap
   actionsRef: MutableRefObject<CanvasActions | null>
@@ -170,6 +171,7 @@ export function Canvas({
   selectedNodeId,
   onSelectedNodeIdChange,
   onNodeOpen,
+  inspectorOpen,
   onSelectionTargetsChange,
   locks,
   actionsRef,
@@ -525,6 +527,8 @@ export function Canvas({
     )
   }, [highlightNodeId, setNodes])
 
+  const errorsKey = JSON.stringify(nodeErrors ?? {})
+
   useEffect(() => {
     setNodes((current) =>
       current.map((node) => ({
@@ -532,7 +536,7 @@ export function Canvas({
         data: { ...node.data, hasError: Boolean(nodeErrors?.[node.id]), errorMessages: nodeErrors?.[node.id] },
       })),
     )
-  }, [nodeErrors, setNodes])
+  }, [errorsKey, setNodes])
 
   useEffect(() => {
     if (!focusNodeId) return
@@ -644,6 +648,25 @@ export function Canvas({
     return () => window.removeEventListener(NODE_DELETE_EVENT, onDelete)
   }, [deleteNode])
 
+  const armedRef = useRef<string | null>(null)
+  const hintTimerRef = useRef<number>()
+
+  function setHint(id: string | null) {
+    window.clearTimeout(hintTimerRef.current)
+    setNodes((current) =>
+      current.map((node) => (Boolean(node.data.armed) === (node.id === id) ? node : { ...node, data: { ...node.data, armed: node.id === id } })),
+    )
+    if (id) hintTimerRef.current = window.setTimeout(() => setHint(null), 2800)
+  }
+
+  function disarm() {
+    if (armedRef.current === null) return
+    armedRef.current = null
+    setHint(null)
+  }
+
+  useEffect(() => () => window.clearTimeout(hintTimerRef.current), [])
+
   const lastPushedSpecRef = useRef<string | null>(null)
 
   useEffect(() => {
@@ -676,22 +699,33 @@ export function Canvas({
           reactFlowInstance.current = instance
         }}
         onSelectionChange={({ nodes: selected, edges: selectedEdges }) => {
+          if (armedRef.current && selected[0]?.id !== armedRef.current) disarm()
           onSelectedNodeIdChange(selected[0]?.id ?? null)
           onSelectionTargetsChange([
             ...selected.map((node) => ({ kind: 'node' as const, id: node.id })),
             ...selectedEdges.map((edge) => ({ kind: 'edge' as const, id: edge.id })),
           ])
         }}
-        onNodeDragStart={() => !readOnly && pushHistory()}
+        onNodeDragStart={() => {
+          disarm()
+          if (!readOnly) pushHistory()
+        }}
         onSelectionDragStart={() => !readOnly && pushHistory()}
         deleteKeyCode={null}
-        nodeClickDistance={4}
+        nodeClickDistance={8}
+        connectOnClick={false}
         nodeDragThreshold={4}
         onNodeClick={(event, node) => {
           closeMenu()
           if (event.shiftKey || event.metaKey || event.ctrlKey) return
           if (locksRef.current[lockKey('node', node.id)]) return
-          onNodeOpen(node.id)
+          if (inspectorOpen || armedRef.current === node.id) {
+            disarm()
+            onNodeOpen(node.id)
+            return
+          }
+          armedRef.current = node.id
+          setHint(node.id)
         }}
         onEdgeClick={closeMenu}
         onNodeContextMenu={readOnly ? undefined : onNodeContextMenu}
@@ -700,7 +734,10 @@ export function Canvas({
           event.preventDefault()
           closeMenu()
         }}
-        onPaneClick={closeMenu}
+        onPaneClick={() => {
+          closeMenu()
+          disarm()
+        }}
         nodeTypes={nodeTypes}
         defaultEdgeOptions={defaultEdgeOptions}
         connectionRadius={28}

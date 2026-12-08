@@ -18,6 +18,9 @@ interface SelectProps {
   emptyText?: string
   searchable?: boolean
   loading?: boolean
+  disabled?: boolean
+  className?: string
+  ariaLabel?: string
 }
 
 interface MenuPosition {
@@ -33,7 +36,7 @@ const MENU_MIN_WITH_HINT = 240
 const GAP = 6
 const EDGE = 8
 
-export function Select({ value, options, onChange, placeholder = 'Select…', emptyText = 'No options', searchable, loading }: SelectProps) {
+export function Select({ value, options, onChange, placeholder = 'Select…', emptyText = 'No options', searchable, loading, disabled, className, ariaLabel }: SelectProps) {
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -151,7 +154,9 @@ export function Select({ value, options, onChange, placeholder = 'Select…', em
       <button
         ref={triggerRef}
         type="button"
-        className={cn('sel-trigger', open && 'open', missing && 'missing')}
+        className={cn('sel-trigger', open && 'open', missing && 'missing', className)}
+        aria-label={ariaLabel}
+        disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => (open ? close() : openMenu())}

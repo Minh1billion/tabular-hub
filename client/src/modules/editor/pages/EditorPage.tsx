@@ -549,6 +549,7 @@ export function EditorPage() {
             if (!id) setInspectorOpen(false)
           }}
           onNodeOpen={() => setInspectorOpen(true)}
+          inspectorOpen={inspectorOpen}
           onSelectionTargetsChange={readOnly ? () => {} : collab.syncSelection}
           locks={lockHolders}
           actionsRef={actionsRef}
