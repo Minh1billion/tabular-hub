@@ -67,7 +67,7 @@ export function EditorPage() {
   const isMobile = useIsMobile()
   const { data: workspace, isLoading, isError: workspaceFailed, error: workspaceError } = useWorkspace(workspaceId)
   const updateWorkspace = useUpdateWorkspace(workspaceId)
-  const { data: nodeLibrary } = useNodeLibrary(workspaceId)
+  const { data: nodeLibrary, isPending: libraryPending } = useNodeLibrary(workspaceId)
 
   const queryClient = useQueryClient()
   const [spec, setSpec] = useState<GraphSpec | null>(null)
@@ -437,7 +437,7 @@ export function EditorPage() {
     )
   }
 
-  if (isLoading || !spec) {
+  if (isLoading || libraryPending || !spec) {
     return (
       <div className="h-full grid place-items-center">
         <div className="spinner" />
