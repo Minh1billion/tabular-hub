@@ -164,6 +164,13 @@ export const CopyIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3" />
   </Icon>
 )
+export const UploadIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M12 16V4" />
+    <path d="m7 9 5-5 5 5" />
+    <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+  </Icon>
+)
 export const PasteIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}>
     <rect x="5" y="4" width="14" height="17" rx="2" />

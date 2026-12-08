@@ -48,6 +48,7 @@ export interface CanvasActions {
   arrangeChain: (ids: string[]) => void
   deselectElements: (targets: LockTarget[]) => void
   applyRemote: (merged: GraphSpec, previousBase: GraphSpec, remote: GraphSpec) => void
+  replaceSpec: (next: GraphSpec) => void
 }
 
 type LockMap = Record<string, LockHolder>
@@ -411,6 +412,11 @@ export function Canvas({
   ])
 
   actionsRef.current = {
+    replaceSpec: (next) => {
+      if (readOnlyRef.current) return
+      pushHistory()
+      restore(next)
+    },
     updateParams: (id, params) => {
       if (readOnlyRef.current) return
       if (locksRef.current[lockKey('node', id)]) return
@@ -699,7 +705,7 @@ export function Canvas({
           reactFlowInstance.current = instance
         }}
         onSelectionChange={({ nodes: selected, edges: selectedEdges }) => {
-          if (armedRef.current && selected[0]?.id !== armedRef.current) disarm()
+          if (armedRef.current && selected.length > 0 && selected[0].id !== armedRef.current) disarm()
           onSelectedNodeIdChange(selected[0]?.id ?? null)
           onSelectionTargetsChange([
             ...selected.map((node) => ({ kind: 'node' as const, id: node.id })),
