@@ -705,7 +705,7 @@ export function Canvas({
           reactFlowInstance.current = instance
         }}
         onSelectionChange={({ nodes: selected, edges: selectedEdges }) => {
-          if (armedRef.current && selected[0]?.id !== armedRef.current) disarm()
+          if (armedRef.current && selected.length > 0 && selected[0].id !== armedRef.current) disarm()
           onSelectedNodeIdChange(selected[0]?.id ?? null)
           onSelectionTargetsChange([
             ...selected.map((node) => ({ kind: 'node' as const, id: node.id })),
