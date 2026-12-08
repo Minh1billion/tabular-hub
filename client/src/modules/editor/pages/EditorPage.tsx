@@ -393,6 +393,8 @@ export function EditorPage() {
     [collab.touch, readOnly],
   )
 
+  const importSpec = useCallback((next: GraphSpec) => actionsRef.current?.replaceSpec(next), [])
+
   const lockHolders = useMemo(() => {
     const byId = new Map(collab.users.map((user) => [user.id, user]))
     const result: Record<string, LockHolder> = {}
@@ -461,7 +463,7 @@ export function EditorPage() {
   const saving = updateWorkspace.isPending
 
   const tabs: BottomPanelTab[] = [
-    { id: 'spec', label: 'Spec', content: panelOpen && tabId === 'spec' ? <SpecView spec={spec} /> : null },
+    { id: 'spec', label: 'Spec', content: panelOpen && tabId === 'spec' ? <SpecView spec={spec} readOnly={readOnly} onImport={importSpec} /> : null },
     {
       id: 'errors',
       label: 'Errors',

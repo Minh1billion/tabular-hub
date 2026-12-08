@@ -159,6 +159,7 @@
 
 .spec-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 10px; padding: 7px 16px; font-family: var(--font-mono); font-size: 11px; color: var(--slate); background: var(--white); border-bottom: var(--edge-soft); }
 .spec-head .grow { flex: 1; }
+.spec-head .spec-err { color: var(--warn); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .spec-code { margin: 0; padding: 10px 0 14px; font-family: var(--font-mono); font-size: 12px; line-height: 1.7; }
 .spec-line { display: flex; padding-right: 16px; }
 .spec-line:hover { background: var(--brand-tint); }

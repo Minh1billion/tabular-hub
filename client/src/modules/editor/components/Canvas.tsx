@@ -48,6 +48,7 @@ export interface CanvasActions {
   arrangeChain: (ids: string[]) => void
   deselectElements: (targets: LockTarget[]) => void
   applyRemote: (merged: GraphSpec, previousBase: GraphSpec, remote: GraphSpec) => void
+  replaceSpec: (next: GraphSpec) => void
 }
 
 type LockMap = Record<string, LockHolder>
@@ -411,6 +412,11 @@ export function Canvas({
   ])
 
   actionsRef.current = {
+    replaceSpec: (next) => {
+      if (readOnlyRef.current) return
+      pushHistory()
+      restore(next)
+    },
     updateParams: (id, params) => {
       if (readOnlyRef.current) return
       if (locksRef.current[lockKey('node', id)]) return
