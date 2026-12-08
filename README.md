@@ -29,7 +29,9 @@ The application is available as a hosted service at **[app.tabular.duckdns.org](
 
 ## Demo
 
-Temporary Content
+[Temporary Content](https://github.com/user-attachments/assets/0a309786-c32d-482e-9e6e-697c19a473d1)
+
+An 80-second walkthrough: upload `orders` and `customers`, join them on a canvas, total revenue by region, run it, then share the workspace.
 
 ## Highlights
 
