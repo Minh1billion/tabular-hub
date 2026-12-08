@@ -90,6 +90,8 @@
 
 .hm-os { max-width: 62ch; margin-bottom: 32px; }
 .hm-os p { margin: 0; font-size: 14px; line-height: 1.7; color: var(--slate); }
+.hm-os p a { font-weight: 600; color: var(--ink); text-decoration: underline; text-decoration-color: var(--brand); text-underline-offset: 3px; }
+.hm-os p a:hover { color: var(--brand-hover); }
 .hm-repos { display: grid; gap: 24px; }
 @media (min-width: 768px) { .hm-repos { grid-template-columns: 1fr 1fr; } }
 .hm-repo { display: flex; flex-direction: column; padding: 22px; background: var(--white); border: var(--edge-thin); border-radius: var(--r-l); transition: transform 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out), border-color 0.2s; }
@@ -103,6 +105,7 @@
 .hm-repo p { flex: 1; margin: 0 0 16px; font-size: 13.5px; line-height: 1.6; color: var(--slate); }
 .hm-repo-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
 .hm-repo-tags .badge { background: var(--surface-2); }
+.hm-repo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .hm-repo .btn { align-self: flex-start; padding-bottom: 8px; }
 .hm-repo .btn svg { width: 15px; height: 15px; }
 
