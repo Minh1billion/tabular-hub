@@ -1,4 +1,7 @@
-from fastapi import FastAPI
+from urllib.parse import urlsplit
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -16,6 +19,33 @@ from app.core.exceptions import register_exception_handlers
 app = FastAPI(title="Tabular Manner App", lifespan=engine_lifespan)
 
 app.add_middleware(SessionMiddleware, secret_key=settings.SESSION_SECRET)
+
+_SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
+def _request_origin(request: Request) -> str | None:
+    origin = request.headers.get("origin")
+    if origin:
+        return origin
+    referer = request.headers.get("referer")
+    if referer:
+        parts = urlsplit(referer)
+        if parts.scheme and parts.netloc:
+            return f"{parts.scheme}://{parts.netloc}"
+    return None
+
+
+@app.middleware("http")
+async def reject_cross_origin_cookie_writes(request: Request, call_next):
+    if (
+        request.method not in _SAFE_METHODS
+        and request.cookies.get("access_token")
+        and "authorization" not in request.headers
+    ):
+        origin = _request_origin(request)
+        if origin is not None and origin not in allowed_origins():
+            return JSONResponse(status_code=403, content={"detail": "Cross-origin request blocked"})
+    return await call_next(request)
 
 app.add_middleware(
     CORSMiddleware,
