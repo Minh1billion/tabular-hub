@@ -356,8 +356,7 @@ export function EditorPage() {
       hydratedForRef.current = workspace.id
       validationSeqRef.current += 1
       setValidation(null)
-      lastValidatedRef.current = JSON.stringify(initial)
-      if (initial.nodes.length > 0) validate(initial).catch(() => undefined)
+      lastValidatedRef.current = null
       return
     }
     if (baseRef.current && workspace.spec && workspace.spec_version > baseRef.current.version) {
@@ -375,13 +374,17 @@ export function EditorPage() {
     flushSave()
   }, [debouncedSpec, saveTick, readOnly])
 
+  const resourcesSignature = resourcesLoaded ? resourceKeys.join('\u0000') : null
+
   useEffect(() => {
-    if (!debouncedSpec) return
-    const serialized = JSON.stringify(debouncedSpec)
-    if (serialized === lastValidatedRef.current) return
-    lastValidatedRef.current = serialized
-    validate(debouncedSpec).catch(() => undefined)
-  }, [debouncedSpec])
+    if (!debouncedSpec || resourcesSignature === null) return
+    const signature = `${JSON.stringify(debouncedSpec)}#${resourcesSignature}`
+    if (signature === lastValidatedRef.current) return
+    lastValidatedRef.current = signature
+    validate(debouncedSpec).catch(() => {
+      if (lastValidatedRef.current === signature) lastValidatedRef.current = null
+    })
+  }, [debouncedSpec, resourcesSignature])
 
   const handleSpecChange = useCallback(
     (next: GraphSpec) => {
