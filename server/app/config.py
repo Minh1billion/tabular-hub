@@ -78,11 +78,13 @@ class Settings(BaseSettings):
     COLLAB_ACCESS_RECHECK_SECONDS: float = 15.0
     COLLAB_MAX_LOCKS_PER_CONNECTION: int = 200
 
-    STRIPE_SECRET_KEY: str
-    STRIPE_WEBHOOK_SECRET: str
-    STRIPE_PUBLISHABLE_KEY: str
-    STRIPE_PRICE_ID_PRO: str
-    STRIPE_PRICE_ID_TEAM: str
+    BILLING_ENABLED: bool = True
+
+    STRIPE_SECRET_KEY: str = ""
+    STRIPE_WEBHOOK_SECRET: str = ""
+    STRIPE_PUBLISHABLE_KEY: str = ""
+    STRIPE_PRICE_ID_PRO: str = ""
+    STRIPE_PRICE_ID_TEAM: str = ""
 
     SMTP_HOST: str | None = None
     SMTP_PORT: int = 587

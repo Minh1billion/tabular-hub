@@ -30,7 +30,8 @@ register_exception_handlers(app)
 
 app.include_router(features_router)
 app.include_router(auth_router)
-app.include_router(billing_router)
+if settings.BILLING_ENABLED:
+    app.include_router(billing_router)
 app.include_router(workspace_router)
 app.include_router(collab_router)
 app.include_router(run_router)
