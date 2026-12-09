@@ -496,18 +496,8 @@ export function EditorPage() {
       content: activeRun ? (
         <RunPanel workspaceId={workspaceId} runId={activeRun.id} initialStatus={activeRun.status} onNodeStates={setRunStates} />
       ) : (
-        <DockState
-          icon={<PlayIcon />}
-          action={
-            readOnly ? undefined : (
-              <Button type="button" size="sm" onClick={handleRun} loading={createRun.isPending} disabled={runBlocked}>
-                <PlayIcon className="w-3 h-3" />
-                Run
-              </Button>
-            )
-          }
-        >
-          {readOnly ? 'No run yet.' : 'No run yet. Run the pipeline to see step progress and results here.'}
+        <DockState icon={<PlayIcon />}>
+          No run yet. Press <b className="dock-hl">Run</b> to execute the pipeline.
         </DockState>
       ),
     },

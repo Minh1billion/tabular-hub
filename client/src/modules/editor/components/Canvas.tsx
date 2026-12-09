@@ -403,6 +403,12 @@ export function Canvas({
     return true
   }
 
+  function deselectFromKey() {
+    if (!nodes.some((node) => node.selected) && !edges.some((edge) => edge.selected)) return false
+    window.setTimeout(clearSelection, 0)
+    return true
+  }
+
   useHotkeys([
     ...(readOnly
       ? []
@@ -417,7 +423,7 @@ export function Canvas({
     ...bind('copy', () => !window.getSelection()?.toString() && copySelection()),
     ...bind('fit', fitAll),
     ...bind('zoomSelected', zoomSelected),
-    ...bind('deselect', clearSelection),
+    ...bind('deselect', deselectFromKey),
   ])
 
   actionsRef.current = {
@@ -707,6 +713,8 @@ export function Canvas({
     [nodes, runStates],
   )
 
+  const selectedCount = useMemo(() => nodes.filter((node) => node.selected).length, [nodes])
+
   const closeMenu = () => setContextMenu(null)
 
   return (
@@ -728,7 +736,7 @@ export function Canvas({
         }}
         onSelectionChange={({ nodes: selected, edges: selectedEdges }) => {
           if (armedRef.current && selected.length > 0 && selected[0].id !== armedRef.current) disarm()
-          onSelectedNodeIdChange(selected[0]?.id ?? null)
+          onSelectedNodeIdChange(selected.length === 1 ? selected[0].id : null)
           onSelectionTargetsChange([
             ...selected.map((node) => ({ kind: 'node' as const, id: node.id })),
             ...selectedEdges.map((edge) => ({ kind: 'edge' as const, id: edge.id })),
@@ -786,7 +794,9 @@ export function Canvas({
             </Button>
           </Panel>
         )}
-        {nodes.length > 0 && <CanvasHints panning={panKeyPressed} armed={armed} inspectorOpen={inspectorOpen} />}
+        {nodes.length > 0 && (
+          <CanvasHints panning={panKeyPressed} armed={armed} inspectorOpen={inspectorOpen} selectedCount={selectedCount} onClear={clearSelection} />
+        )}
         <MiniMap pannable zoomable nodeStrokeWidth={2} nodeStrokeColor="var(--ink)" />
       </ReactFlow>
 
