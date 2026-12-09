@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router-dom'
 import { ThemeToggle } from '@/shared/components/ui/ThemeToggle'
 import { useIsMobile } from '@/shared/hooks/useIsMobile'
+import { useFeatures } from '@/modules/features/hooks'
 import { UsageTracker } from '@/modules/billing/components/UsageTracker'
 import { Brand } from './Brand'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
@@ -13,6 +14,7 @@ interface AppHeaderProps {
 
 export function AppHeader({ slotRef }: AppHeaderProps) {
   const { pathname } = useLocation()
+  const { billing_enabled } = useFeatures()
   const isMobile = useIsMobile()
   const inWorkspaceEditor = pathname.startsWith('/app/')
   const inWorkspaces = pathname === '/app'
@@ -41,7 +43,7 @@ export function AppHeader({ slotRef }: AppHeaderProps) {
       <div ref={slotRef} className="topbar-slot" />
 
       {!inWorkspaceEditor && <HelpMenu />}
-      <UsageTracker />
+      {billing_enabled && <UsageTracker />}
       <ThemeToggle compact={isMobile} />
 
       <UserMenu />

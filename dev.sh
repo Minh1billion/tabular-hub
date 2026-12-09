@@ -12,7 +12,9 @@ set -a
 source .env
 set +a
 
-if [[ -z "${STRIPE_SECRET_KEY:-}" ]]; then
+BILLING_ENABLED="${BILLING_ENABLED:-true}"
+
+if [[ "${BILLING_ENABLED}" == "true" && -z "${STRIPE_SECRET_KEY:-}" ]]; then
   echo "Error: STRIPE_SECRET_KEY is not set in .env" >&2
   exit 1
 fi
@@ -36,6 +38,11 @@ for i in $(seq 1 30); do
     echo "    Warning: server didn't respond after 30s, continuing anyway."
   fi
 done
+
+if [[ "${BILLING_ENABLED}" != "true" ]]; then
+  echo "==> Billing is disabled, skipping Stripe CLI listener."
+  exit 0
+fi
 
 UNAME_S="$(uname -s)"
 if [[ "$UNAME_S" == "Linux" ]]; then

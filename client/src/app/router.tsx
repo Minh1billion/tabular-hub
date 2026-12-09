@@ -1,7 +1,8 @@
-import { createBrowserRouter, useParams } from 'react-router-dom'
+import { Navigate, createBrowserRouter, useParams } from 'react-router-dom'
 import { AppLayout } from './layouts/AppLayout'
 import { EditorPage } from '@/modules/editor/pages/EditorPage'
 import { BillingPage } from '@/modules/billing/pages/BillingPage'
+import { useFeatures } from '@/modules/features/hooks'
 import { WorkspacesPage } from '@/modules/workspace/pages/WorkspacesPage'
 import { HomePage } from './pages/HomePage'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -11,6 +12,11 @@ function EditorRoute() {
   return <EditorPage key={id} />
 }
 
+function BillingRoute() {
+  const { billing_enabled } = useFeatures()
+  return billing_enabled ? <BillingPage /> : <Navigate to="/app" replace />
+}
+
 export const router = createBrowserRouter([
   { path: '/', element: <HomePage /> },
   {
@@ -18,7 +24,7 @@ export const router = createBrowserRouter([
     children: [
       { path: '/app', element: <WorkspacesPage /> },
       { path: '/app/:id', element: <EditorRoute /> },
-      { path: '/billing', element: <BillingPage /> },
+      { path: '/billing', element: <BillingRoute /> },
     ],
   },
   { path: '*', element: <NotFoundPage /> },

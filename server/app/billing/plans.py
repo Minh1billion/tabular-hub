@@ -1,7 +1,12 @@
+import os
+import shutil
+from pathlib import Path
+
 from app.config import settings
 
 MB = 1024 * 1024
 GB = 1024 * MB
+UNLIMITED = 2**53 - 1
 
 TIER_ORDER = ["free", "pro", "team"]
 
@@ -34,6 +39,38 @@ PLAN_LIMITS = {
         "max_export_bytes": 5 * GB,
     },
 }
+
+def _machine_memory_bytes() -> int:
+    candidates = []
+    try:
+        candidates.append(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES"))
+    except (AttributeError, ValueError, OSError):
+        pass
+    try:
+        raw = Path("/sys/fs/cgroup/memory.max").read_text().strip()
+        if raw.isdigit():
+            candidates.append(int(raw))
+    except OSError:
+        pass
+    return min(candidates) if candidates else UNLIMITED
+
+def _machine_disk_bytes() -> int:
+    try:
+        return shutil.disk_usage("/").total
+    except OSError:
+        return UNLIMITED
+
+def machine_limits() -> dict:
+    disk = _machine_disk_bytes()
+    return {
+        "stripe_price_id": None,
+        "max_workspaces": UNLIMITED,
+        "max_resource_size_bytes": disk,
+        "max_total_storage_bytes": disk,
+        "max_run_memory_bytes": _machine_memory_bytes(),
+        "max_active_runs": os.cpu_count() or 1,
+        "max_export_bytes": disk,
+    }
 
 def tier_for_price(price_id: str) -> str | None:
     for tier, limits in PLAN_LIMITS.items():

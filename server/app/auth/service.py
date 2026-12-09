@@ -1,6 +1,22 @@
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth.models import OAuthAccount, User
+from app.config import settings
+
+def get_or_create_local_user(db: Session) -> User:
+    user = db.query(User).filter(User.email == settings.LOCAL_USER_EMAIL).first()
+    if user:
+        return user
+    user = User(email=settings.LOCAL_USER_EMAIL, display_name=settings.LOCAL_USER_NAME)
+    db.add(user)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        return db.query(User).filter(User.email == settings.LOCAL_USER_EMAIL).one()
+    db.refresh(user)
+    return user
 
 def get_or_create_user(
     db: Session,

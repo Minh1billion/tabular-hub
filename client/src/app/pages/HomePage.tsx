@@ -315,7 +315,8 @@ export function HomePage() {
             <a href={ENGINE_REPO_URL} target="_blank" rel="noreferrer">
               Tabular Manner
             </a>
-            , so you can run your own copy. A self-hosted instance is yours to operate, including sign-in, payments, email and storage.
+            , so you can run your own copy. On a self-hosted instance, sign-in and payments are switches you can turn off: it then opens straight to your
+            workspaces and runs on your own hardware instead of plan quotas.
           </p>
         </div>
 
@@ -335,8 +336,8 @@ export function HomePage() {
           <Option
             eyebrow="Minh1billion / tabular-hub"
             title="Self-host"
-            description="Run the full stack with Docker Compose on your own infrastructure. You configure the SaaS modules yourself: OAuth sign-in, Stripe payments (or none), email invitations and storage."
-            tags={['Docker Compose', 'MIT', 'Open source']}
+            description="Run the full stack with Docker Compose on your own machine. Sign-in and billing are optional, and with billing off there are no plan limits: runs use the memory, CPU and disk you have."
+            tags={['Docker Compose', 'Your hardware', 'MIT']}
             icon={<GitHubIcon />}
             actions={
               <>
