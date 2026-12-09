@@ -21,8 +21,8 @@ def test_wb_tc_41_token_from_bearer_header():
     assert deps._extract_token(req(headers={"Authorization": "Bearer h-token"})) == "h-token"
 
 
-def test_wb_tc_42_token_from_query_string():
-    assert deps._extract_token(req(query={"token": "q-token"})) == "q-token"
+def test_wb_tc_42_query_string_token_is_ignored():
+    assert deps._extract_token(req(query={"token": "q-token"})) is None
 
 
 def test_wb_tc_43_cookie_has_priority_over_header():
@@ -30,9 +30,9 @@ def test_wb_tc_43_cookie_has_priority_over_header():
     assert deps._extract_token(r) == "c"
 
 
-def test_wb_tc_44_non_bearer_header_falls_back_to_query():
+def test_wb_tc_44_non_bearer_header_is_ignored():
     r = req(headers={"Authorization": "Basic abc"}, query={"token": "q"})
-    assert deps._extract_token(r) == "q"
+    assert deps._extract_token(r) is None
 
 
 def test_wb_tc_45_bearer_scheme_is_case_insensitive_and_trimmed():

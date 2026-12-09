@@ -87,7 +87,7 @@ async def collab_socket(websocket: WebSocket, workspace_id: uuid.UUID):
     await websocket.accept()
 
     try:
-        user, spec_version, can_edit = await run_in_threadpool(_authorize, workspace_id, websocket.cookies.get("access_token") or websocket.query_params.get("token"))
+        user, spec_version, can_edit = await run_in_threadpool(_authorize, workspace_id, websocket.cookies.get("access_token"))
     except AppError as error:
         await websocket.close(code=_close_code(error), reason=error.detail)
         return

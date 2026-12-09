@@ -18,7 +18,7 @@ def _extract_token(request: Request) -> str | None:
     auth_header = request.headers.get("Authorization")
     if auth_header and auth_header.lower().startswith("bearer "):
         return auth_header[7:].strip()
-    return request.query_params.get("token")
+    return None
 
 
 def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
