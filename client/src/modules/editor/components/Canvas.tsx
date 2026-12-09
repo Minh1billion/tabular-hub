@@ -32,6 +32,7 @@ import { bind } from '../shortcuts'
 import { LayoutIcon } from '@/shared/components/ui/icons'
 import { autoLayout } from '../lib/autoLayout'
 import { nodeLabel } from '../nodes/lib/nodeMeta'
+import { NodeRunStatus } from '@/modules/runs/lib/progress'
 import { NODE_DELETE_EVENT, PipelineNode, PipelineNodeData } from './PipelineNode'
 
 const HISTORY_LIMIT = 100
@@ -155,6 +156,7 @@ interface CanvasProps {
   nodeErrors?: Record<string, string[]>
   focusNodeId?: string | null
   highlightNodeId?: string | null
+  runStates?: Record<string, NodeRunStatus>
   selectedNodeId: string | null
   onSelectedNodeIdChange: (id: string | null) => void
   onNodeOpen: (id: string) => void
@@ -172,6 +174,7 @@ export function Canvas({
   nodeErrors,
   focusNodeId,
   highlightNodeId,
+  runStates,
   selectedNodeId,
   onSelectedNodeIdChange,
   onNodeOpen,
@@ -696,6 +699,11 @@ export function Canvas({
     onSpecChange(nextSpec)
   }, [nodes, edges, readOnly])
 
+  const displayNodes = useMemo(
+    () => nodes.map((node) => (runStates?.[node.id] ? { ...node, data: { ...node.data, runStatus: runStates[node.id] } } : node)),
+    [nodes, runStates],
+  )
+
   const closeMenu = () => setContextMenu(null)
 
   return (
@@ -705,7 +713,7 @@ export function Canvas({
       onContextMenu={(event) => event.preventDefault()}
     >
       <ReactFlow
-        nodes={nodes}
+        nodes={displayNodes}
         edges={edges}
         onNodesChange={guardedNodesChange}
         onEdgesChange={guardedEdgesChange}

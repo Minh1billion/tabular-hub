@@ -4,6 +4,7 @@ import { cn } from '@/shared/lib/cn'
 import { Avatar } from '@/shared/components/ui/Avatar'
 import { LockHolder } from '@/modules/collab/types'
 import { NodeDescriptor } from '@/modules/editor/types'
+import { NodeRunStatus } from '@/modules/runs/lib/progress'
 import { NodeIcon, PencilIcon, TrashIcon } from '../nodes/icons'
 import { NodeTip, countMissingParams, useHoverRect } from './NodeTip'
 import { isMobileViewport } from '@/shared/hooks/useIsMobile'
@@ -20,6 +21,7 @@ export interface PipelineNodeData {
   hasError?: boolean
   errorMessages?: string[]
   highlighted?: boolean
+  runStatus?: NodeRunStatus
   armed?: boolean
   lockedBy?: LockHolder | null
   onRename?: (name: string) => void
@@ -30,7 +32,7 @@ export interface PipelineNodeData {
 
 export function PipelineNode({ id, data, selected, dragging }: NodeProps) {
   const nodeData = data as PipelineNodeData
-  const { label, nodeType, category = 'Transform', params, descriptor, hasError, errorMessages, highlighted, armed, lockedBy, onRename, renameSignal, readOnly } = nodeData
+  const { label, nodeType, category = 'Transform', params, descriptor, hasError, errorMessages, highlighted, armed, lockedBy, onRename, renameSignal, readOnly, runStatus } = nodeData
   const locked = Boolean(lockedBy) || Boolean(readOnly)
   const { rect, show, hide } = useHoverRect()
   const [isEditing, setIsEditing] = useState(false)
@@ -79,7 +81,7 @@ export function PipelineNode({ id, data, selected, dragging }: NodeProps) {
 
   return (
     <div
-      className={cn('nx', selected && 'selected', hasError && 'error', needsSetup && 'setup', highlighted && 'hl', Boolean(lockedBy) && 'locked')}
+      className={cn('nx', selected && 'selected', hasError && 'error', needsSetup && 'setup', highlighted && 'hl', Boolean(lockedBy) && 'locked', runStatus && `run-${runStatus}`)}
       style={lockedBy ? ({ '--lock': lockedBy.color } as CSSProperties) : undefined}
       data-cat={category}
       data-tour={`canvas-node-${nodeType}`}
@@ -100,6 +102,11 @@ export function PipelineNode({ id, data, selected, dragging }: NodeProps) {
 
         {hasError && <span className="nx-badge err">!</span>}
         {needsSetup && <span className="nx-badge warn">!</span>}
+        {runStatus && runStatus !== 'stopped' && (
+          <span className={`nx-run ${runStatus}`} role="status" aria-label={`Step ${runStatus}`}>
+            {runStatus === 'completed' ? '✓' : runStatus === 'failed' ? '✕' : ''}
+          </span>
+        )}
 
         {lockedBy && (
           <div className="nx-lock" title={`Being edited by ${lockedBy.name}`}>

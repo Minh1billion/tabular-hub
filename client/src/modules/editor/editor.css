@@ -266,6 +266,21 @@ body.pal-dragging, body.pal-dragging * { cursor: grabbing !important; user-selec
 .nx.error:hover .nx-tile { box-shadow: 0 5px 0 var(--warn); }
 .nx.error:active .nx-tile { box-shadow: 0 1px 0 var(--warn); }
 .nx.error.selected .nx-tile { box-shadow: 0 4px 0 var(--warn), 0 0 0 3px var(--white), 0 0 0 7px var(--brand); }
+.nx.run-running .nx-tile { border-color: var(--accent-gold); animation: nx-running 1.1s ease-in-out infinite; }
+.nx.run-completed .nx-tile { border-color: var(--brand); }
+.nx.run-failed .nx-tile { border-color: var(--warn); box-shadow: 0 4px 0 var(--warn), 0 0 0 5px color-mix(in srgb, var(--warn) 35%, transparent); }
+.nx.selected[class*='run-'] .nx-tile { outline: 3px solid var(--brand); outline-offset: 6px; }
+.nx-run { position: absolute; top: -8px; left: -8px; z-index: 2; display: grid; place-items: center; width: 20px; height: 20px; font-size: 11px; font-weight: 800; line-height: 1; color: var(--on-solid); border: 2px solid var(--bg); border-radius: 50%; }
+.nx-run.running { background: var(--accent-gold); }
+.nx-run.running::after { content: ''; width: 10px; height: 10px; border: 2px solid var(--on-solid); border-right-color: transparent; border-radius: 50%; animation: nx-spin 0.7s linear infinite; }
+.nx-run.completed { background: var(--brand); }
+.nx-run.failed { background: var(--warn); }
+@keyframes nx-running { 0%, 100% { box-shadow: 0 4px 0 var(--accent-gold), 0 0 0 4px color-mix(in srgb, var(--accent-gold) 55%, transparent); } 50% { box-shadow: 0 4px 0 var(--accent-gold), 0 0 0 10px color-mix(in srgb, var(--accent-gold) 12%, transparent); } }
+@keyframes nx-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .nx.run-running .nx-tile { animation: none; box-shadow: 0 0 0 5px var(--accent-gold); }
+  .nx-run.running::after { animation: none; }
+}
 .nx.hl .nx-tile { border-color: var(--warn); animation: nx-hl 0.9s ease-in-out infinite; }
 @keyframes nx-hl { 0%, 100% { box-shadow: 0 4px 0 var(--warn), 0 0 0 4px color-mix(in srgb, var(--warn) 35%, transparent); } 50% { box-shadow: 0 4px 0 var(--warn), 0 0 0 9px color-mix(in srgb, var(--warn) 10%, transparent); } }
 .nx-label { width: 100%; margin-top: 7px; text-align: center; font-size: 12.5px; font-weight: 600; line-height: 1.25; letter-spacing: -0.005em; }
