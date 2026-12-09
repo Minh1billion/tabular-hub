@@ -99,8 +99,5 @@
   .app-body > * { animation: fade-in 0.25s ease-out; }
 }
 
-.theme-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 5px; padding: 4px 10px; font-size: 13px; font-weight: 600; }
 .theme-seg button { display: grid; place-items: center; width: 30px; height: 26px; padding: 0; }
 .theme-seg svg { width: 15px; height: 15px; }
-.user-list .theme-seg button { width: 30px; margin-top: 0; padding: 0; }
-.user-list .theme-seg button.on { background: var(--white); }
