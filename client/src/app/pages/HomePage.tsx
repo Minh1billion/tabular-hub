@@ -322,7 +322,7 @@ export function HomePage() {
 
         <div className="hm-repos">
           <Option
-            eyebrow="app.tabular.duckdns.org"
+            eyebrow="tabular.site"
             title="Hosted service"
             description="Nothing to install or maintain. Sign in with Google or GitHub, start on the Free plan, and upgrade to Pro or Team for more storage, memory and concurrent runs."
             tags={['Free plan', 'Pro & Team', 'Managed']}

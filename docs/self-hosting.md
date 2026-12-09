@@ -1,6 +1,6 @@
 # Self-hosting
 
-Self-hosting runs the same code as the [hosted service](https://app.tabular.duckdns.org/). The SaaS modules (sign-in, payments, email and storage) are yours to configure and operate. Nothing is provided for you, and sign-in and payments can be switched off.
+Self-hosting runs the same code as the [hosted service](https://tabular.site/). The SaaS modules (sign-in, payments, email and storage) are yours to configure and operate. Nothing is provided for you, and sign-in and payments can be switched off.
 
 See the [README](../README.md) for what the application does and how it is built.
 

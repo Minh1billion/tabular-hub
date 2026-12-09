@@ -4,7 +4,7 @@
 
 **Visual data workflows for tabular data. Use the hosted service, or run it on your own infrastructure.**
 
-**[Open the app](https://app.tabular.duckdns.org/)** · [Documentation](https://minh1billion.github.io/tabular-manner/) · [Self-hosting](docs/self-hosting.md) · [Core library](https://github.com/Minh1billion/tabular-manner)
+**[Open the app](https://tabular.site/)** · [Documentation](https://minh1billion.github.io/tabular-manner/) · [Self-hosting](docs/self-hosting.md) · [Core library](https://github.com/Minh1billion/tabular-manner)
 
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB)
@@ -14,7 +14,7 @@
 
 Tabular Hub is a SaaS web app for filtering, joining, cleaning and reshaping tabular data without writing code. Build a workflow on a canvas, run it in the background, follow it live, and keep a full history of every run. It is built on [Tabular Manner](https://github.com/Minh1billion/tabular-manner), the open-source engine that compiles a workflow into a Polars query.
 
-The application is available as a hosted service at **[app.tabular.duckdns.org](https://app.tabular.duckdns.org/)**. Both repositories are public and MIT licensed, so you can also [self-host](docs/self-hosting.md) your own copy.
+The application is available as a hosted service at **[tabular.site](https://tabular.site/)**. Both repositories are public and MIT licensed, so you can also [self-host](docs/self-hosting.md) your own copy.
 
 ## Contents
 
