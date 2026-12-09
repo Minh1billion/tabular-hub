@@ -1,0 +1,11 @@
+target-version = "py310"
+line-length = 120
+extend-exclude = ["client", "server/.venv"]
+
+[lint]
+select = ["E4", "E7", "E9", "F", "B"]
+ignore = ["B008", "B904", "B905"]
+
+[lint.per-file-ignores]
+"server/alembic/env.py" = ["F401"]
+"server/app/worker/main.py" = ["F401"]

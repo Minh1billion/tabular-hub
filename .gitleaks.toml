@@ -1,0 +1,13 @@
+title = "tabular-hub gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Generated lockfiles and test artifacts"
+paths = [
+  '''(^|/)package-lock\.json$''',
+  '''(^|/)uv\.lock$''',
+  '''(^|/)playwright-report/''',
+  '''(^|/)test-results/''',
+]

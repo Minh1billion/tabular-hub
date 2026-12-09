@@ -1,0 +1,28 @@
+{
+  "name": "protect-main-develop",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": {
+    "ref_name": {
+      "include": ["refs/heads/main", "refs/heads/develop"],
+      "exclude": []
+    }
+  },
+  "bypass_actors": [],
+  "rules": [
+    { "type": "deletion" },
+    { "type": "non_fast_forward" },
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": false,
+        "required_status_checks": [
+          { "context": "Lint (Ruff & ESLint)" },
+          { "context": "Secret scan (Gitleaks)" },
+          { "context": "Client (Typecheck & Build)" },
+          { "context": "Server (Verify & Test)" }
+        ]
+      }
+    }
+  ]
+}
