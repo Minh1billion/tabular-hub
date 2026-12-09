@@ -5,6 +5,8 @@ from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from app.auth.models import User
+from app.auth.service import get_or_create_local_user
+from app.config import settings
 from app.core.exceptions import ForbiddenError, NotFoundError, UnauthorizedError
 from app.core.security import decode_access_token
 from app.database import get_db
@@ -20,6 +22,9 @@ def _extract_token(request: Request) -> str | None:
 
 
 def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
+    if not settings.AUTH_ENABLED:
+        return get_or_create_local_user(db)
+
     token = _extract_token(request)
     if not token:
         raise UnauthorizedError("Not authenticated")

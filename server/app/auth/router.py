@@ -7,7 +7,7 @@ from app.auth.oauth_providers import SUPPORTED_PROVIDERS, oauth
 from app.auth.schemas import UserRead
 from app.auth.service import get_or_create_user
 from app.config import settings
-from app.core.exceptions import AppError
+from app.core.exceptions import AppError, NotFoundError
 from app.core.security import create_access_token
 from app.database import get_db
 from app.dependencies import get_current_user
@@ -29,8 +29,13 @@ def _set_auth_cookie(response: RedirectResponse, token: str) -> None:
         max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
     )
 
+def _require_auth_enabled() -> None:
+    if not settings.AUTH_ENABLED:
+        raise NotFoundError("Sign-in is disabled on this server")
+
 @router.get("/{provider}/login")
 async def login(provider: str, request: Request):
+    _require_auth_enabled()
     if provider not in SUPPORTED_PROVIDERS:
         raise AppError(f"Unsupported provider: {provider}")
 
@@ -40,6 +45,7 @@ async def login(provider: str, request: Request):
 
 @router.get("/{provider}/callback")
 async def callback(provider: str, request: Request, db: Session = Depends(get_db)):
+    _require_auth_enabled()
     if provider not in SUPPORTED_PROVIDERS:
         raise AppError(f"Unsupported provider: {provider}")
 

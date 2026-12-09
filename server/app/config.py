@@ -9,10 +9,14 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7
     SESSION_SECRET: str
 
-    GOOGLE_CLIENT_ID: str
-    GOOGLE_CLIENT_SECRET: str
-    GITHUB_CLIENT_ID: str
-    GITHUB_CLIENT_SECRET: str
+    AUTH_ENABLED: bool = True
+    LOCAL_USER_EMAIL: str = "local@tabular-hub.local"
+    LOCAL_USER_NAME: str = "Local user"
+
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
+    GITHUB_CLIENT_ID: str = ""
+    GITHUB_CLIENT_SECRET: str = ""
 
     OAUTH_REDIRECT_BASE_URL: str
     FRONTEND_URL: str

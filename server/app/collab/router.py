@@ -6,6 +6,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
 
 from app.auth.models import User
+from app.auth.service import get_or_create_local_user
 from app.collab.hub import CLOSE_REMOVED, Connection, hub
 from app.config import allowed_origins, settings
 from app.core.exceptions import AppError
@@ -21,17 +22,23 @@ CLOSE_UNAUTHORIZED = 4401
 CLOSE_NOT_FOUND = 4404
 CLOSE_IDLE = 4408
 
-def _authorize(workspace_id: uuid.UUID, token: str | None) -> tuple[dict, int, bool]:
+def _resolve_user(db, token: str | None) -> User:
+    if not settings.AUTH_ENABLED:
+        return get_or_create_local_user(db)
     if not token:
         raise AppError("Not authenticated")
     user_id = decode_access_token(token)
     if not user_id:
         raise AppError("Invalid or expired token")
+    user = db.query(User).filter(User.id == user_id).first()
+    if user is None:
+        raise AppError("User not found")
+    return user
+
+def _authorize(workspace_id: uuid.UUID, token: str | None) -> tuple[dict, int, bool]:
     db = SessionLocal()
     try:
-        user = db.query(User).filter(User.id == user_id).first()
-        if user is None:
-            raise AppError("User not found")
+        user = _resolve_user(db, token)
         access = resolve_workspace_access(db, workspace_id, user.id)
         info = {
             "id": str(user.id),
