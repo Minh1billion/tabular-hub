@@ -20,6 +20,7 @@ import { useGraphSchema, useNodeLibrary } from '@/modules/editor/nodes/hooks'
 import { useCreateRun, useRun, useValidateSpec } from '@/modules/runs/hooks'
 import { ValidateResponse } from '@/modules/runs/types'
 import { RunPanel } from '@/modules/runs/components/RunPanel'
+import { NodeRunStatus } from '@/modules/runs/lib/progress'
 import { RunHistoryPanel } from '@/modules/runs/components/RunHistoryPanel'
 import { resourcesQueryKey, useImportResource, useResources } from '@/modules/resources/hooks'
 import { TourOverlay } from '@/modules/onboarding/TourOverlay'
@@ -87,6 +88,7 @@ export function EditorPage() {
   const validationSeqRef = useRef(0)
   const createRun = useCreateRun(workspaceId)
   const [activeRun, setActiveRun] = useState<{ id: string; status: string } | null>(null)
+  const [runStates, setRunStates] = useState<Record<string, NodeRunStatus>>({})
   const { data: polledActiveRun } = useRun(workspaceId, activeRun?.id)
   const runStatus = polledActiveRun?.id === activeRun?.id ? polledActiveRun?.status ?? activeRun?.status : activeRun?.status
   const runLockRef = useRef(false)
@@ -491,7 +493,7 @@ export function EditorPage() {
       id: 'run',
       label: 'Run',
       content: activeRun ? (
-        <RunPanel workspaceId={workspaceId} runId={activeRun.id} initialStatus={activeRun.status} />
+        <RunPanel workspaceId={workspaceId} runId={activeRun.id} initialStatus={activeRun.status} onNodeStates={setRunStates} />
       ) : (
         <p className="dock-empty">No run yet. Press Run to execute the pipeline.</p>
       ),
@@ -548,6 +550,7 @@ export function EditorPage() {
           nodeErrors={nodeErrors}
           focusNodeId={focusNodeId}
           highlightNodeId={hoverNodeId}
+          runStates={runStates}
           selectedNodeId={selectedNodeId}
           onSelectedNodeIdChange={(id) => {
             setSelectedNodeId(id)

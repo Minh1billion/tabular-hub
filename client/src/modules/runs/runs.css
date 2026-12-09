@@ -45,7 +45,12 @@
 .rn-meta dd small { font-weight: 400; color: var(--slate); }
 .rn-err { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 20px; font-size: 13.5px; color: var(--warn); }
 
-.tl-wrap { display: flex; flex-direction: column; gap: 16px; }
+.tl-wrap { display: flex; flex-direction: column; gap: 16px; container-type: inline-size; }
+.tl-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; gap: 20px; }
+.tl-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+@container (max-width: 640px) {
+  .tl-cols { grid-template-columns: minmax(0, 1fr); }
+}
 .tl-sec { display: flex; flex-direction: column; gap: 10px; }
 .tl-sec > .kicker { display: block; }
 .tl-fail { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; font-size: 13px; line-height: 1.55; color: var(--warn); background: var(--warn-tint); border: 1px solid var(--warn); border-radius: var(--r-m); animation: pop-in 0.22s var(--ease-out); }
