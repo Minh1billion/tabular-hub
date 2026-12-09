@@ -10,6 +10,7 @@ from app.billing.router import router as billing_router
 from app.nodes.router import router as nodes_router
 from app.resources.router import router as resources_router, staging_router
 from app.collab.router import router as collab_router
+from app.features import router as features_router
 from app.run.router import router as run_router
 from app.workspace.router import router as workspace_router
 from app.config import allowed_origins, settings
@@ -57,8 +58,10 @@ app.add_middleware(
 
 register_exception_handlers(app)
 
+app.include_router(features_router)
 app.include_router(auth_router)
-app.include_router(billing_router)
+if settings.BILLING_ENABLED:
+    app.include_router(billing_router)
 app.include_router(workspace_router)
 app.include_router(collab_router)
 app.include_router(run_router)

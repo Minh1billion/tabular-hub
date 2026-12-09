@@ -77,11 +77,16 @@
 .dock-grip::after { content: ''; position: absolute; left: 50%; top: 2px; width: 44px; height: 4px; margin-left: -22px; border-radius: 2px; background: var(--ink); opacity: 0; transition: opacity 0.15s; }
 .dock-grip:hover::after, .dock-grip.active::after { opacity: 0.8; }
 .dock-empty { padding: 20px; color: var(--slate); font-size: 13px; }
-.dock-state { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 16px; font-size: 13px; color: var(--slate); }
-.dock-state-icon { display: grid; flex: none; place-items: center; width: 16px; height: 16px; }
-.dock-state-icon svg { width: 16px; height: 16px; }
-.dock-state.ok .dock-state-icon { color: var(--brand); }
-.dock-state.warn { color: var(--warn); }
+.dock-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 100%; padding: 20px 16px; text-align: center; color: var(--slate); background-image: radial-gradient(circle at 1px 1px, var(--surface-2) 1px, transparent 0); background-size: 16px 16px; }
+.dock-state-icon { position: relative; display: grid; flex: none; place-items: center; width: 52px; height: 52px; margin-bottom: 6px; color: var(--brand-deep); background: var(--brand-tint-2); border: var(--edge); border-radius: 14px; box-shadow: var(--shadow-btn); animation: dock-state-float 3.2s ease-in-out infinite; }
+.dock-state-icon svg { width: 22px; height: 22px; }
+.dock-state-title { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
+.dock-state-text { max-width: 320px; margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--slate); }
+.dock-state-action { margin-top: 10px; }
+.dock-state.ok .dock-state-icon { color: var(--on-solid); background: var(--brand); }
+.dock-state.warn .dock-state-icon { color: var(--warn); background: var(--warn-tint); }
+@keyframes dock-state-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .dock-state-icon { animation: none; } }
 .dock-hl { display: inline-block; padding: 0 8px; font-weight: 600; line-height: 1.55; color: var(--ink); background: var(--brand-tint-2); border: 1px solid var(--outline); border-radius: 6px; box-shadow: 0 2px 0 var(--outline); }
 
 .insp { display: flex; flex-direction: column; flex: 1; min-height: 0; }

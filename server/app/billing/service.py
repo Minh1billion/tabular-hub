@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.billing.models import ProcessedWebhookEvent, Subscription
-from app.billing.plans import PLAN_LIMITS, TIER_ORDER, run_memory_limit_bytes, tier_for_price
+from app.billing.plans import PLAN_LIMITS, TIER_ORDER, machine_limits, run_memory_limit_bytes, tier_for_price
 from app.billing.schemas import SubscriptionRead
 from app.config import settings
 from app.core.exceptions import AppError, ConflictError, OverQuotaReadOnlyError
@@ -44,6 +44,8 @@ def grace_period_ends_at(sub: Subscription) -> datetime | None:
     return since + timedelta(days=settings.PAST_DUE_GRACE_DAYS)
 
 def effective_limits(sub: Subscription, now: datetime | None = None) -> dict:
+    if not settings.BILLING_ENABLED:
+        return machine_limits()
     if sub.status in ("active", "trialing"):
         return PLAN_LIMITS.get(sub.tier, PLAN_LIMITS["free"])
     ends = grace_period_ends_at(sub)
@@ -104,6 +106,8 @@ def sync_over_quota(
     return _aware(sub.over_quota_since) + timedelta(days=settings.OVER_QUOTA_CLEANUP_DAYS)
 
 def assert_owner_writable(db: Session, owner_id: uuid.UUID, now: datetime | None = None) -> None:
+    if not settings.BILLING_ENABLED:
+        return
     now = now or datetime.now(timezone.utc)
     sub = get_or_create_subscription(db, owner_id)
     deadline = sync_over_quota(

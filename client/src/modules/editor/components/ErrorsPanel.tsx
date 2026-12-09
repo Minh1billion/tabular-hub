@@ -92,6 +92,7 @@ export function ErrorsPanel({ status, valid, hasNodes, groups, categoryFor, onRe
       <DockState
         tone="warn"
         icon={<AlertIcon />}
+        title="Check failed"
         action={
           <Button type="button" variant="outline" size="sm" onClick={onRetry}>
             Try again
@@ -104,15 +105,23 @@ export function ErrorsPanel({ status, valid, hasNodes, groups, categoryFor, onRe
   }
 
   if (!hasProblems) {
-    if (status === 'checking') return <DockState icon={<span className="spinner sm" />}>Checking pipeline…</DockState>
+    if (status === 'checking') return <DockState icon={<span className="spinner sm" />} title="Checking pipeline…" />
     if (valid) {
       return (
-        <DockState tone="ok" icon={<CheckIcon />}>
-          No <b className="dock-hl">problems</b> found.
+        <DockState tone="ok" icon={<CheckIcon />} title="All clear">
+          Your pipeline has no problems.
         </DockState>
       )
     }
-    return <DockState icon={<PlayIcon />}>{hasNodes ? 'Not checked yet.' : 'Add a step to start checking your pipeline.'}</DockState>
+    return hasNodes ? (
+      <DockState icon={<PlayIcon />} title="Not checked yet">
+        Problems will show up here as you build.
+      </DockState>
+    ) : (
+      <DockState icon={<PlayIcon />} title="Nothing to check yet">
+        Add a step to the canvas and problems will show up here.
+      </DockState>
+    )
   }
 
   const { pipeline, primary, cascaded, problemCount } = groups as ErrorGroups

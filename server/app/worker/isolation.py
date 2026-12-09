@@ -7,6 +7,7 @@ import time
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterator
 
+from app.config import settings
 from app.core.units import format_bytes
 
 logger = logging.getLogger("app.worker.isolation")
@@ -38,6 +39,11 @@ def anon_rss_bytes(pid: int) -> int | None:
         return None
 
 def memory_limit_message(limit_bytes: int) -> str:
+    if not settings.BILLING_ENABLED:
+        return (
+            f"Run used more than {format_bytes(limit_bytes)} of memory, the limit of this server, and was stopped. "
+            "Filter rows or drop columns earlier in the pipeline."
+        )
     return (
         f"Run used more than {format_bytes(limit_bytes)} of memory, the limit on your plan, and was stopped. "
         "Filter rows or drop columns earlier in the pipeline, or upgrade your plan."

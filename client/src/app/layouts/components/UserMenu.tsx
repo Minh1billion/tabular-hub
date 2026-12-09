@@ -5,9 +5,11 @@ import { ConfirmDialog } from '@/shared/components/ui/ConfirmDialog'
 import { CardIcon, LogoutIcon } from '@/shared/components/ui/icons'
 import { useClickOutside } from '@/shared/hooks/useClickOutside'
 import { useCurrentUser, useLogout } from '@/modules/auth/hooks'
+import { useFeatures } from '@/modules/features/hooks'
 
 export function UserMenu() {
   const navigate = useNavigate()
+  const { auth_enabled, billing_enabled } = useFeatures()
   const { data: user } = useCurrentUser()
   const logout = useLogout()
   const [open, setOpen] = useState(false)
@@ -16,6 +18,8 @@ export function UserMenu() {
   const ref = useRef<HTMLDivElement>(null)
   useClickOutside(ref, () => setOpen(false), open)
   const displayName = user?.display_name ?? user?.email ?? 'U'
+
+  if (!auth_enabled && !billing_enabled) return null
 
   function handleLogout() {
     setError(null)
@@ -39,22 +43,26 @@ export function UserMenu() {
             <strong>{user?.display_name ?? 'Account'}</strong>
             <small>{user?.email}</small>
           </div>
-          <Link to="/billing" role="menuitem" onClick={() => setOpen(false)}>
-            <CardIcon className="w-4 h-4" />
-            Plan &amp; Billing
-          </Link>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false)
-              setError(null)
-              setConfirm(true)
-            }}
-          >
-            <LogoutIcon className="w-4 h-4" />
-            Log out
-          </button>
+          {billing_enabled && (
+            <Link to="/billing" role="menuitem" onClick={() => setOpen(false)}>
+              <CardIcon className="w-4 h-4" />
+              Plan &amp; Billing
+            </Link>
+          )}
+          {auth_enabled && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false)
+                setError(null)
+                setConfirm(true)
+              }}
+            >
+              <LogoutIcon className="w-4 h-4" />
+              Log out
+            </button>
+          )}
         </div>
       )}
 

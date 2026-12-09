@@ -46,6 +46,7 @@ import { shortErrorMessage } from '../lib/errors'
 import { groupErrors } from '../lib/errorGroups'
 import { ErrorsPanel, ValidationStatus } from '../components/ErrorsPanel'
 import { DockState } from '../components/DockState'
+import { useFeatures } from '@/modules/features/hooks'
 
 const MAX_SAVE_FAILURES = 5
 const NOTICE_MS = 4000
@@ -105,6 +106,7 @@ export function EditorPage() {
   const [hoverNodeId, setHoverNodeId] = useState<string | null>(null)
   const [showShortcuts, setShowShortcuts] = useState(false)
   const [showShare, setShowShare] = useState(false)
+  const { auth_enabled } = useFeatures()
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(() =>
     localStorage.getItem(`canvas.selectedNodeId:${workspaceId}`),
   )
@@ -496,8 +498,8 @@ export function EditorPage() {
       content: activeRun ? (
         <RunPanel workspaceId={workspaceId} runId={activeRun.id} initialStatus={activeRun.status} onNodeStates={setRunStates} />
       ) : (
-        <DockState icon={<PlayIcon />}>
-          No run yet. Press <b className="dock-hl">Run</b> to execute the pipeline.
+        <DockState icon={<PlayIcon />} title="No run yet">
+          Press <b className="dock-hl">Run</b> to execute the pipeline and watch it live here.
         </DockState>
       ),
     },
@@ -515,7 +517,7 @@ export function EditorPage() {
           {!isMobile && workspace?.role === 'member' && <Badge tone="team">Shared</Badge>}
           {readOnly && <Badge tone="personal">View only</Badge>}
           {!isMobile && collab.status !== 'connecting' && <PresenceBar users={collab.users} meId={collab.me?.id} status={collab.status} />}
-          {!isMobile && workspace?.role === 'owner' && (
+          {auth_enabled && !isMobile && workspace?.role === 'owner' && (
             <Button type="button" variant="outline" size="sm" onClick={() => setShowShare(true)}>
               <ShareIcon className="w-3.5 h-3.5" />
               Share
@@ -540,7 +542,7 @@ export function EditorPage() {
         <span className="topbar-sep" aria-hidden="true" />
         <HelpMenu
           items={[
-            ...(isMobile && workspace?.role === 'owner' ? [{ label: 'Share', icon: <ShareIcon className="w-4 h-4" />, onSelect: () => setShowShare(true) }] : []),
+            ...(auth_enabled && isMobile && workspace?.role === 'owner' ? [{ label: 'Share', icon: <ShareIcon className="w-4 h-4" />, onSelect: () => setShowShare(true) }] : []),
             { label: 'Product tour', icon: <StarIcon className="w-4 h-4" />, onSelect: tour.start },
             ...(isMobile ? [] : [{ label: 'Keyboard shortcuts', icon: <KeyboardIcon className="w-4 h-4" />, onSelect: () => setShowShortcuts(true) }]),
           ]}

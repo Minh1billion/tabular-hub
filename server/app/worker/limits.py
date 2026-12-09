@@ -3,12 +3,19 @@ from datetime import datetime, timezone
 from typing import Any, Callable
 
 from app.billing import service as billing_service
+from app.config import settings
 from app.core.resource_store import output_keys
 from app.core.units import format_bytes
 from app.resources.models import ResourceUsage
 from app.resources.usage import upsert_resource_usage
 
 logger = logging.getLogger("app.worker.limits")
+
+def _scope() -> str:
+    return "your plan" if settings.BILLING_ENABLED else "this server"
+
+def _with_upgrade(text: str) -> str:
+    return f"{text}, or upgrade your plan." if settings.BILLING_ENABLED else f"{text}."
 
 def failed_event(message: str, error_type: str) -> dict[str, Any]:
     return {"event": "failed", "ts": datetime.now(timezone.utc).isoformat(), "error": message, "error_type": error_type}
@@ -38,16 +45,16 @@ def settle_pipeline_outputs(
     for key, size in written.items():
         if size > per_dataset:
             problem = (
-                f"Output dataset '{key}' is {format_bytes(size)}, above the {format_bytes(per_dataset)} per-dataset limit of your plan, so it was not saved. "
-                "Filter rows or drop columns before saving, or upgrade your plan."
+                f"Output dataset '{key}' is {format_bytes(size)}, above the {format_bytes(per_dataset)} per-dataset limit of {_scope()}, so it was not saved. "
+                + _with_upgrade("Filter rows or drop columns before saving")
             )
             break
     if problem is None:
         total = billing_service.get_storage_used(db, run.workspace.owner_id)
         if total > limits["max_total_storage_bytes"]:
             problem = (
-                f"Saving this output would use {format_bytes(total)} of storage, above the {format_bytes(limits['max_total_storage_bytes'])} limit of your plan, so it was not saved. "
-                "Delete datasets you no longer need or upgrade your plan."
+                f"Saving this output would use {format_bytes(total)} of storage, above the {format_bytes(limits['max_total_storage_bytes'])} limit of {_scope()}, so it was not saved. "
+                + _with_upgrade("Delete datasets you no longer need")
             )
 
     if problem is None:
@@ -81,7 +88,7 @@ def check_export_size(
     except Exception:
         logger.warning("failed to delete over-limit export file", exc_info=True)
     return failed_event(
-        f"The export is {format_bytes(size)}, above the {format_bytes(cap)} export limit of your plan. "
-        "Filter the dataset first, export a smaller format such as Parquet, or upgrade your plan.",
+        f"The export is {format_bytes(size)}, above the {format_bytes(cap)} export limit of {_scope()}. "
+        + _with_upgrade("Filter the dataset first or export a smaller format such as Parquet"),
         "ExportTooLarge",
     )
