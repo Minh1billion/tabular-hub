@@ -1,11 +1,12 @@
-import { KeyboardEvent, useEffect, useRef, useState } from 'react'
+import { KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { SchemaColumn } from '../../types'
 import { Segmented } from '@/shared/components/ui/Segmented'
 import { inputColumns } from '../lib/params'
 import { fromDisplay, lintDisplay, parseArithmetic, parseFilter, toDisplay } from '../lib/expression'
 import { ArithmeticBuilder } from './ArithmeticBuilder'
 import { ConditionBuilder } from './ConditionBuilder'
-import { DtypeBadge } from './DtypeBadge'
+import { ExpressionCode } from './ExpressionCode'
+import { InsertPopover } from './InsertPopover'
 import { ParamContext } from './ParamControls'
 
 const OPERATORS = ['+', '-', '*', '/', '>=', '<=', '>', '<', '==', '!=', 'and', 'or']
@@ -56,6 +57,23 @@ function AdvancedEditor({ text, onChange, columns, nodeType }: AdvancedEditorPro
   const prefix = token ? token[1].toLowerCase() : null
   const shown = prefix === null ? columns : columns.filter((column) => column.name.toLowerCase().startsWith(prefix))
   const warning = lintDisplay(display, columns)
+  const boxRef = useRef<HTMLDivElement>(null)
+  const toggleRef = useRef<HTMLButtonElement>(null)
+  const [manual, setManual] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const [dismissed, setDismissed] = useState(false)
+  const typing = focused && !dismissed && token !== null
+  const open = columns.length > 0 && (manual || typing)
+  const hint = warning ?? (typing && shown.length > 0 ? 'Tab to complete' : null)
+
+  useEffect(() => {
+    if (prefix === null) setDismissed(false)
+  }, [prefix])
+
+  const close = useCallback(() => {
+    setManual(false)
+    setDismissed(true)
+  }, [])
 
   function place(next: string, position: number) {
     onChange(fromDisplay(next))
@@ -91,6 +109,12 @@ function AdvancedEditor({ text, onChange, columns, nodeType }: AdvancedEditorPro
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === 'Escape' && open) {
+      event.preventDefault()
+      event.stopPropagation()
+      close()
+      return
+    }
     if (event.key === 'Enter') {
       event.preventDefault()
       return
@@ -101,61 +125,60 @@ function AdvancedEditor({ text, onChange, columns, nodeType }: AdvancedEditorPro
     }
   }
 
-  const lines = Math.min(5, Math.max(2, Math.ceil(display.length / 34)))
-
   return (
     <>
-      <textarea
-        ref={inputRef}
-        className="input expr-input"
-        rows={lines}
-        spellCheck={false}
-        value={display}
-        placeholder={example(nodeType, columns)}
-        onChange={(event) => {
-          setCaret(event.target.selectionStart)
-          onChange(fromDisplay(event.target.value.replace(/\n/g, ' ')))
-        }}
-        onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
-        onKeyDown={onKeyDown}
-      />
-
-      {columns.length > 0 && (
-        <div className="expr-chips" aria-label="Columns">
-          {shown.map((column, index) => (
-            <button
-              key={column.name}
-              type="button"
-              className={`expr-chip${token && index === 0 ? ' first' : ''}`}
-              title={`${column.name} (${column.dtype})`}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => insertColumn(column)}
-            >
-              <DtypeBadge column={column} />
-              <span>{column.name}</span>
-            </button>
-          ))}
-          {shown.length === 0 && <span className="expr-note">No column starts with “{token?.[1]}”.</span>}
+      <div ref={boxRef} className={`expr-box${warning ? ' warn' : ''}`}>
+        <div className="expr-layer" aria-hidden="true">
+          <ExpressionCode text={display} columns={columns.map((column) => column.name)} />
+          {'\u200b'}
         </div>
-      )}
-
-      <div className="expr-ops" aria-label="Operators">
-        {OPERATORS.map((operator) => (
-          <button
-            key={operator}
-            type="button"
-            className="expr-op"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => insertText(operator, true)}
-          >
-            {operator}
-          </button>
-        ))}
+        <textarea
+          ref={inputRef}
+          className="expr-layer expr-input"
+          aria-label="Expression"
+          spellCheck={false}
+          value={display}
+          placeholder={example(nodeType, columns)}
+          onChange={(event) => {
+            setCaret(event.target.selectionStart)
+            onChange(fromDisplay(event.target.value.replace(/\n/g, ' ')))
+          }}
+          onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          onKeyDown={onKeyDown}
+        />
       </div>
 
-      <p className={`expr-note${warning ? ' warn' : ''}`}>
-        {warning ?? (token && shown.length > 0 ? 'Press Tab to complete the first match.' : 'Click a column to insert it. Combine conditions with and / or.')}
-      </p>
+      <div className="expr-bar">
+        {columns.length > 0 && (
+          <button
+            ref={toggleRef}
+            type="button"
+            className="expr-insert"
+            aria-expanded={open}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => (open ? close() : setManual(true))}
+          >
+            + Insert
+          </button>
+        )}
+        {hint && <p className={`expr-note${warning ? ' warn' : ''}`}>{hint}</p>}
+      </div>
+
+      {open && (
+        <InsertPopover
+          anchorRef={boxRef}
+          toggleRef={toggleRef}
+          columns={columns}
+          operators={OPERATORS}
+          prefix={typing ? prefix : null}
+          layoutKey={display}
+          onColumn={insertColumn}
+          onOperator={(operator) => insertText(operator, true)}
+          onClose={close}
+        />
+      )}
     </>
   )
 }
@@ -196,17 +219,17 @@ export function ExpressionField({ value, onChange, ctx, nodeType }: ExpressionFi
     <div className="expr">
       {canSwitch && (
         <div className="expr-mode">
-          <Segmented value={showBuilder ? 'builder' : 'advanced'} options={MODE_OPTIONS} onChange={pick} />
+          {buildable ? (
+            <Segmented value={showBuilder ? 'builder' : 'advanced'} options={MODE_OPTIONS} onChange={pick} />
+          ) : (
+            <span className="expr-tag">Advanced</span>
+          )}
         </div>
       )}
 
       {showBuilder && nodeType === 'filter' && <ConditionBuilder value={text} onChange={onChange} columns={columns} />}
       {showBuilder && nodeType === 'derive' && <ArithmeticBuilder value={text} onChange={onChange} columns={columns} />}
       {!showBuilder && <AdvancedEditor text={text} onChange={onChange} columns={columns} nodeType={nodeType} />}
-
-      {canSwitch && !showBuilder && !buildable && text.trim() !== '' && (
-        <p className="expr-note">This expression is too complex for the builder, so it stays in Advanced.</p>
-      )}
     </div>
   )
 }
