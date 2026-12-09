@@ -7,6 +7,9 @@ on:
     branches: [main, develop]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   client:
     name: Client (Typecheck & Build)
@@ -231,29 +234,58 @@ jobs:
           tar czf - docker-compose.yml deploy \
             | ssh vps "mkdir -p '${VPS_DEPLOY_PATH}' && tar xzf - -C '${VPS_DEPLOY_PATH}'"
 
-      - name: Sync public URLs into .env on VPS
+      - name: Render .env from GitHub secrets and upload to VPS
         env:
-          S3_URL: ${{ vars.STAGING_S3_PUBLIC_ENDPOINT_URL }}
+          # Required
+          FRONTEND_URL: ${{ vars.FRONTEND_URL }}
+          STAGING_S3_PUBLIC_ENDPOINT_URL: ${{ vars.STAGING_S3_PUBLIC_ENDPOINT_URL }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+          MINIO_ROOT_PASSWORD: ${{ secrets.MINIO_ROOT_PASSWORD }}
+          BILLING_ENABLED: ${{ vars.BILLING_ENABLED }}
+          # Auth (at least one OAuth provider while AUTH_ENABLED is true)
+          AUTH_ENABLED: ${{ vars.AUTH_ENABLED }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          OAUTH_GITHUB_CLIENT_ID: ${{ vars.OAUTH_GITHUB_CLIENT_ID }}
+          OAUTH_GITHUB_CLIENT_SECRET: ${{ secrets.OAUTH_GITHUB_CLIENT_SECRET }}
+          # Billing (required when BILLING_ENABLED is true)
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          STRIPE_PUBLISHABLE_KEY: ${{ vars.STRIPE_PUBLISHABLE_KEY }}
+          STRIPE_PRICE_ID_PRO: ${{ vars.STRIPE_PRICE_ID_PRO }}
+          STRIPE_PRICE_ID_TEAM: ${{ vars.STRIPE_PRICE_ID_TEAM }}
+          # Email (optional; SMTP_FROM_EMAIL required when SMTP_HOST is set)
+          SMTP_HOST: ${{ vars.SMTP_HOST }}
+          SMTP_PORT: ${{ vars.SMTP_PORT }}
+          SMTP_USERNAME: ${{ vars.SMTP_USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          SMTP_FROM_EMAIL: ${{ vars.SMTP_FROM_EMAIL }}
+          SMTP_FROM_NAME: ${{ vars.SMTP_FROM_NAME }}
+          SMTP_USE_STARTTLS: ${{ vars.SMTP_USE_STARTTLS }}
+          SMTP_USE_SSL: ${{ vars.SMTP_USE_SSL }}
+          # Optional tuning (defaults live in deploy/render-env.sh)
+          POSTGRES_USER: ${{ vars.POSTGRES_USER }}
+          POSTGRES_DB: ${{ vars.POSTGRES_DB }}
+          MINIO_ROOT_USER: ${{ vars.MINIO_ROOT_USER }}
+          ACCESS_TOKEN_EXPIRE_MINUTES: ${{ vars.ACCESS_TOKEN_EXPIRE_MINUTES }}
+          WORKER_REPLICAS: ${{ vars.WORKER_REPLICAS }}
+          WORKER_MEM_LIMIT: ${{ vars.WORKER_MEM_LIMIT }}
+          WORKER_CPUS: ${{ vars.WORKER_CPUS }}
+          WORKER_POLARS_THREADS: ${{ vars.WORKER_POLARS_THREADS }}
+          WORKER_RUN_MEMORY_CEILING_MB: ${{ vars.WORKER_RUN_MEMORY_CEILING_MB }}
+          RUN_MAX_SECONDS: ${{ vars.RUN_MAX_SECONDS }}
+          RUN_MAX_ATTEMPTS: ${{ vars.RUN_MAX_ATTEMPTS }}
+          PAST_DUE_GRACE_DAYS: ${{ vars.PAST_DUE_GRACE_DAYS }}
+          OVER_QUOTA_CLEANUP_DAYS: ${{ vars.OVER_QUOTA_CLEANUP_DAYS }}
+          INVITATION_TTL_DAYS: ${{ vars.INVITATION_TTL_DAYS }}
         run: |
-          for name in APP_URL API_URL S3_URL; do
-            [ -n "${!name}" ] || { echo "::error::$name is not set"; exit 1; }
-          done
-          ssh vps bash -s -- "${VPS_DEPLOY_PATH}" "${APP_URL%/}" "${API_URL%/}" "${S3_URL%/}" <<'REMOTE'
           set -euo pipefail
-          cd "$1"
-          touch .env
-          upsert() {
-            if grep -q "^$1=" .env; then
-              sed -i "s|^$1=.*|$1=$2|" .env
-            else
-              echo "$1=$2" >> .env
-            fi
-          }
-          upsert NODE_ENV production
-          upsert FRONTEND_URL "$2"
-          upsert OAUTH_REDIRECT_BASE_URL "$3"
-          upsert STAGING_S3_PUBLIC_ENDPOINT_URL "$4"
-          REMOTE
+          env_file="$(mktemp)"
+          trap 'rm -f "$env_file"' EXIT
+          bash deploy/render-env.sh > "$env_file"
+          ssh vps "umask 077 && mkdir -p '${VPS_DEPLOY_PATH}' && cat > '${VPS_DEPLOY_PATH}/.env.new' && mv '${VPS_DEPLOY_PATH}/.env.new' '${VPS_DEPLOY_PATH}/.env'" < "$env_file"
 
       - name: Pull images and restart stack
         run: |
