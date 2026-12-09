@@ -187,6 +187,30 @@ jobs:
           tar czf - docker-compose.yml deploy \
             | ssh vps "mkdir -p '${VPS_DEPLOY_PATH}' && tar xzf - -C '${VPS_DEPLOY_PATH}'"
 
+      - name: Sync public URLs into .env on VPS
+        env:
+          S3_URL: ${{ vars.STAGING_S3_PUBLIC_ENDPOINT_URL }}
+        run: |
+          for name in APP_URL API_URL S3_URL; do
+            [ -n "${!name}" ] || { echo "::error::$name is not set"; exit 1; }
+          done
+          ssh vps bash -s -- "${VPS_DEPLOY_PATH}" "${APP_URL%/}" "${API_URL%/}" "${S3_URL%/}" <<'REMOTE'
+          set -euo pipefail
+          cd "$1"
+          touch .env
+          upsert() {
+            if grep -q "^$1=" .env; then
+              sed -i "s|^$1=.*|$1=$2|" .env
+            else
+              echo "$1=$2" >> .env
+            fi
+          }
+          upsert NODE_ENV production
+          upsert FRONTEND_URL "$2"
+          upsert OAUTH_REDIRECT_BASE_URL "$3"
+          upsert STAGING_S3_PUBLIC_ENDPOINT_URL "$4"
+          REMOTE
+
       - name: Pull images and restart stack
         run: |
           ssh vps "cd '${VPS_DEPLOY_PATH}' && DOCKERHUB_USERNAME='${DOCKERHUB_USERNAME}' IMAGE_TAG='${GITHUB_SHA}' bash deploy/deploy.sh"
