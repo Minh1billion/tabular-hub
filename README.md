@@ -26,6 +26,7 @@ The application is available as a hosted service at **[tabular.site](https://tab
 - [How it works](#how-it-works)
 - [Plans and limits](#plans-and-limits)
 - [Architecture](#architecture)
+- [Deployment](#deployment)
 - [Repository layout](#repository-layout)
 - [Support](#support)
 - [License](#license)
@@ -137,13 +138,25 @@ Presence and edit locks live in Redis and are fanned out over a pub/sub channel 
 
 ![Collaboration](docs/images/tabular-hub-4-collaboration.svg)
 
+## Deployment
+
+The hosted service runs on a single VPS with Docker Compose. Pushing to GitHub starts a pipeline that checks the code, builds the images and deploys them.
+
+![Deployment](docs/images/tabular-hub-6-deployment.svg)
+
+1. **Check.** GitHub Actions runs client, server, lint and secret-scan checks in parallel.
+2. **Build.** When all checks pass on `main`, the server and client images are pushed to Docker Hub.
+3. **Deploy.** The pipeline connects to the VPS over SSH, pulls the new images and restarts the stack with `deploy.sh`.
+
+Secrets and settings live in the GitHub `production` environment, not in the repository. On the VPS, Caddy serves the app, and data is kept in Docker volumes so it survives redeploys.
+
 ## Repository layout
 
 ```
 client/    React app (editor, runs, resources, billing, collaboration)
 server/    FastAPI app, worker, Alembic migrations
 deploy/    Caddyfile and VPS scripts
-docs/      Architecture diagrams and the self-hosting guide
+docs/      Architecture and deployment diagrams, self-hosting guide
 tests/     Whitebox and blackbox tests, e2e (Playwright), load (k6)
 ```
 
