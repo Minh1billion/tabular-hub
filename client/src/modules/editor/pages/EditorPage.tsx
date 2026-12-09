@@ -6,7 +6,7 @@ import { useIsMobile } from '@/shared/hooks/useIsMobile'
 import { ApiError } from '@/shared/lib/api-client'
 import { Badge } from '@/shared/components/ui/Badge'
 import { Button } from '@/shared/components/ui/Button'
-import { KeyboardIcon, ShareIcon, StarIcon } from '@/shared/components/ui/icons'
+import { KeyboardIcon, PlayIcon, ShareIcon, StarIcon } from '@/shared/components/ui/icons'
 import { cn } from '@/shared/lib/cn'
 import { useUpdateWorkspace, useWorkspace, workspaceQueryKey, workspacesQueryKey } from '@/modules/workspace/hooks'
 import { getWorkspace } from '@/modules/workspace/api'
@@ -45,6 +45,7 @@ import { categoryOf } from '../nodes/category'
 import { shortErrorMessage } from '../lib/errors'
 import { groupErrors } from '../lib/errorGroups'
 import { ErrorsPanel, ValidationStatus } from '../components/ErrorsPanel'
+import { DockState } from '../components/DockState'
 
 const MAX_SAVE_FAILURES = 5
 const NOTICE_MS = 4000
@@ -495,7 +496,7 @@ export function EditorPage() {
       content: activeRun ? (
         <RunPanel workspaceId={workspaceId} runId={activeRun.id} initialStatus={activeRun.status} onNodeStates={setRunStates} />
       ) : (
-        <p className="dock-empty">No run yet. Press Run to execute the pipeline.</p>
+        <DockState icon={<PlayIcon />}>No run yet. Press Run to execute the pipeline.</DockState>
       ),
     },
     {
