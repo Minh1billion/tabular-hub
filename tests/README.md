@@ -36,6 +36,8 @@ npm run report
 
 Optional variables: `E2E_BASE_URL` (default `http://localhost:5173`) and `E2E_API_URL` (default `http://localhost:8000`).
 
+Local mode specs run only with `E2E_AUTH_DISABLED=1` against a stack started with `AUTH_ENABLED=false`; no token is needed for them.
+
 ## Load
 
 ```bash

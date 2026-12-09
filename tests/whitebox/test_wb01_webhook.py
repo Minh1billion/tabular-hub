@@ -85,7 +85,7 @@ def test_wb_tc_01_duplicate_event_is_ignored(stripe_event):
 
 def test_wb_tc_02_checkout_completed(stripe_event, stripe_state, monkeypatch):
     sub = make_sub(tier="free", status="incomplete", stripe_subscription_id=None)
-    monkeypatch.setattr(service, "get_or_create_subscription", lambda db, user_id, **k: sub)
+    monkeypatch.setattr(service, "get_or_create_subscription", lambda db, user_id, sub=sub, **k: sub)
     stripe_event(event("checkout.session.completed", {
         "metadata": {"user_id": str(UID), "tier": "pro"}, "subscription": SUB_ID}))
     db = make_db(None)
@@ -97,7 +97,7 @@ def test_wb_tc_02_checkout_completed(stripe_event, stripe_state, monkeypatch):
 
 def test_wb_tc_02b_checkout_completed_with_existing_subscription_cancels_new_one(stripe_event, monkeypatch):
     sub = make_sub(tier="pro", stripe_subscription_id="sub_old")
-    monkeypatch.setattr(service, "get_or_create_subscription", lambda db, user_id, **k: sub)
+    monkeypatch.setattr(service, "get_or_create_subscription", lambda db, user_id, sub=sub, **k: sub)
     cancel = MagicMock()
     monkeypatch.setattr(service.stripe.Subscription, "cancel", cancel)
     stripe_event(event("checkout.session.completed", {
@@ -142,7 +142,7 @@ def test_wb_tc_05_subscription_updated_but_sub_not_found(stripe_event, stripe_st
 def test_wb_tc_05b_updated_before_checkout_adopts_by_metadata(stripe_event, stripe_state, monkeypatch):
     stripe_state["sub"] = stripe_sub_obj(metadata={"user_id": str(UID)})
     sub = make_sub(tier="free", status="active", stripe_subscription_id=None)
-    monkeypatch.setattr(service, "get_or_create_subscription", lambda db, user_id, **k: sub)
+    monkeypatch.setattr(service, "get_or_create_subscription", lambda db, user_id, sub=sub, **k: sub)
     stripe_event(event("customer.subscription.updated", {"id": SUB_ID}))
     db = make_db(None)
     service.handle_webhook_event(db, b"{}", "sig")
@@ -152,7 +152,7 @@ def test_wb_tc_05b_updated_before_checkout_adopts_by_metadata(stripe_event, stri
 def test_wb_tc_05c_event_for_old_subscription_is_ignored(stripe_event, stripe_state, monkeypatch):
     stripe_state["sub"] = stripe_sub_obj(sub_id="sub_old", metadata={"user_id": str(UID)})
     sub = make_sub(tier="team", stripe_subscription_id="sub_new")
-    monkeypatch.setattr(service, "get_or_create_subscription", lambda db, user_id, **k: sub)
+    monkeypatch.setattr(service, "get_or_create_subscription", lambda db, user_id, sub=sub, **k: sub)
     stripe_event(event("customer.subscription.updated", {"id": "sub_old"}))
     db = make_db(None)
     service.handle_webhook_event(db, b"{}", "sig")
@@ -242,7 +242,7 @@ def test_wb_tc_13_checkout_blocked_when_subscription_exists_in_any_status(monkey
     user = SimpleNamespace(id=UID, email="a@b.c")
     for status in ("active", "trialing", "past_due", "unpaid", "incomplete"):
         sub = make_sub(tier="pro", status=status)
-        monkeypatch.setattr(service, "get_or_create_subscription", lambda db, user_id, **k: sub)
+        monkeypatch.setattr(service, "get_or_create_subscription", lambda db, user_id, sub=sub, **k: sub)
         with pytest.raises(ConflictError):
             service.create_checkout_session(MagicMock(), user, "team")
 
@@ -250,7 +250,7 @@ def test_wb_tc_13_checkout_blocked_when_subscription_exists_in_any_status(monkey
 def test_wb_tc_14_change_plan_modifies_existing_subscription(monkeypatch):
     user = SimpleNamespace(id=UID, email="a@b.c")
     sub = make_sub(tier="pro", status="active")
-    monkeypatch.setattr(service, "get_or_create_subscription", lambda db, user_id, **k: sub)
+    monkeypatch.setattr(service, "get_or_create_subscription", lambda db, user_id, sub=sub, **k: sub)
     monkeypatch.setitem(service.PLAN_LIMITS["team"], "stripe_price_id", "price_team")
     monkeypatch.setattr(service.stripe.Subscription, "retrieve", lambda sid: stripe_sub_obj())
     modify = MagicMock(return_value=stripe_sub_obj("price_team"))
@@ -269,10 +269,10 @@ def test_wb_tc_15_change_plan_rejects_without_subscription_or_downgrade(monkeypa
     monkeypatch.setitem(service.PLAN_LIMITS["pro"], "stripe_price_id", "price_pro")
     monkeypatch.setitem(service.PLAN_LIMITS["team"], "stripe_price_id", "price_team")
     sub = make_sub(tier="free", stripe_subscription_id=None)
-    monkeypatch.setattr(service, "get_or_create_subscription", lambda db, user_id, **k: sub)
+    monkeypatch.setattr(service, "get_or_create_subscription", lambda db, user_id, sub=sub, **k: sub)
     with pytest.raises(AppError):
         service.change_plan(MagicMock(), user, "pro")
     sub = make_sub(tier="team")
-    monkeypatch.setattr(service, "get_or_create_subscription", lambda db, user_id, **k: sub)
+    monkeypatch.setattr(service, "get_or_create_subscription", lambda db, user_id, sub=sub, **k: sub)
     with pytest.raises(AppError):
         service.change_plan(MagicMock(), user, "pro")

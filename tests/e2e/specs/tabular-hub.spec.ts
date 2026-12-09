@@ -62,7 +62,7 @@ test.describe('Tabular Hub E2E', () => {
 
     await page.getByRole('button', { name: /^Import$/ }).click()
     await expect(page.getByText(/rows imported/i)).toBeVisible({ timeout: 30_000 })
-    await page.getByRole('button', { name: 'Done' }).click()
+    await page.getByRole('button', { name: 'Close', exact: true }).click()
 
     await page.getByText('sample_products').first().click()
     await expect(page.locator('table')).toBeVisible()
@@ -75,8 +75,8 @@ test.describe('Tabular Hub E2E', () => {
     const spec = {
       name: 'E2E Pipeline',
       nodes: [
-        { id: 'n1', name: 'Read products', type: 'read_resource', params: { key: 'sample_products' } },
-        { id: 'n2', name: 'Write output', type: 'write_resource', params: { key: 'products_out', overwrite: true } },
+        { id: 'n1', name: 'Read products', type: 'fetch_internal', params: { key: 'sample_products' } },
+        { id: 'n2', name: 'Write output', type: 'push_internal', params: { key: 'products_out' } },
       ],
       connections: [{ from: 'n1', to: 'n2' }],
     }
@@ -87,12 +87,11 @@ test.describe('Tabular Hub E2E', () => {
     expect(patchRes.status()).toBe(200)
 
     await page.goto(`/app/${workspaceId}`)
-    await page.reload()
-    await expect(page.getByText('Read products')).toBeVisible()
-    await expect(page.getByText('Write output')).toBeVisible()
+    await expect(page.getByText('Read products').first()).toBeVisible()
+    await expect(page.getByText('Write output').first()).toBeVisible()
 
-    await page.getByRole('button', { name: /^Run$/i }).click()
-    await expect(page.getByText(/completed/i)).toBeVisible({ timeout: 30_000 })
+    await page.locator('[data-tour="run-btn"]').click()
+    await expect(page.locator('.rp-head').getByText('completed', { exact: true })).toBeVisible({ timeout: 30_000 })
   })
 
   test('E2E-04: Export the result and cancel a queued or running run', async ({ page, context, request }) => {
@@ -105,8 +104,8 @@ test.describe('Tabular Hub E2E', () => {
     await page.getByRole('button', { name: /Export/i }).first().click()
     await expect(page.getByRole('heading', { name: 'Export dataset' })).toBeVisible()
     await page.getByRole('button', { name: /^Export$/ }).click()
-    await expect(page.getByRole('link', { name: 'Download' })).toBeVisible({ timeout: 30_000 })
-    await page.getByRole('button', { name: 'Close' }).click()
+    await expect(page.getByRole('link', { name: 'Download again' })).toBeVisible({ timeout: 30_000 })
+    await page.getByRole('button', { name: 'Close', exact: true }).click()
 
     const runRes = await request.post(`${API_URL}/workspaces/${workspaceId}/runs`, {
       headers: { Authorization: `Bearer ${ACCESS_TOKEN}` },

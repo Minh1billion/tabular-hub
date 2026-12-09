@@ -113,7 +113,9 @@ def usage(db):
 
 
 def test_output_keys_only_from_push_nodes():
-    push = lambda i, key: {"id": f"o{i}", "type": "push_internal", "params": {"key": key}}
+    def push(i, key):
+        return {"id": f"o{i}", "type": "push_internal", "params": {"key": key}}
+
     spec = {"nodes": [{"id": "n0", "type": "fetch_internal", "params": {"key": "src"}}, push(1, "a"), push(2, "b"), push(3, "a"), push(4, " ")]}
     assert output_keys(spec) == ["a", "b"]
 

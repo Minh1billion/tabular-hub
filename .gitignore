@@ -1,5 +1,7 @@
 # Environments
 .env
+.env.*
+!.env.example
 .agents
 .tm
 skills-lock.json
@@ -13,3 +15,27 @@ __pycache__/
 tests/e2e/node_modules/
 tests/e2e/playwright-report/
 tests/e2e/test-results/
+
+# Python
+.venv/
+venv/
+.ruff_cache/
+
+# Secrets and key material
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+
+# Secret scan artifacts
+/gitleaks
+/gitleaks.exe
+gitleaks*.tar.gz
+gitleaks*.zip
+gitleaks-report.*
+
+# OS / editors
+.DS_Store
+.idea/
