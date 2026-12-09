@@ -51,6 +51,14 @@ An 80-second walkthrough: upload `orders` and `customers`, join them on a canvas
 4. **Run it.** The request is queued and picked up by a worker, so the canvas stays responsive.
 5. **Review and export.** The output is stored as a dataset you can preview, export and download.
 
+### Node states on the canvas
+
+Every step on the canvas is a tile that changes as you work with it. The diagram follows one tile from idle to its settings panel, then shows what you can do with it, which badges point to trouble, and what teammates and viewers see.
+
+![Node states](docs/images/tabular-hub-5-node-states.svg)
+
+A first click selects a node and a second click opens its settings. Selecting a node also takes it for you, so teammates see it as locked until you let go.
+
 ### Collaboration
 
 The owner invites people by email and gives each one a role: **Member** ("Can edit") or **Viewer** ("Can view"). Roles can be changed at any time.
