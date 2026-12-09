@@ -13,7 +13,9 @@ import {
   Panel,
   ReactFlow,
   ReactFlowInstance,
+  SelectionMode,
   useEdgesState,
+  useKeyPress,
   useNodesState,
 } from '@xyflow/react'
 import { NodeDescriptor, NodeLibrary } from '@/modules/editor/types'
@@ -25,6 +27,7 @@ import { NODE_DROP_EVENT, NODE_TILE, PaletteDrop } from '@/modules/editor/nodes/
 import { CategoryIcon, categoryOf } from '../nodes/category'
 import { GraphConnection, GraphNode, GraphSpec } from '../types'
 import { useHotkeys } from '@/shared/hooks/useHotkeys'
+import { useIsMobile } from '@/shared/hooks/useIsMobile'
 import { bind } from '../shortcuts'
 import { LayoutIcon } from '@/shared/components/ui/icons'
 import { autoLayout } from '../lib/autoLayout'
@@ -178,6 +181,8 @@ export function Canvas({
   actionsRef,
   readOnly = false,
 }: CanvasProps) {
+  const isMobile = useIsMobile()
+  const panKeyPressed = useKeyPress('Space')
   const locksRef = useRef(locks)
   locksRef.current = locks
   const readOnlyRef = useRef(readOnly)
@@ -415,7 +420,13 @@ export function Canvas({
     replaceSpec: (next) => {
       if (readOnlyRef.current) return
       pushHistory()
-      restore(next)
+      const positions = autoLayout(
+        next.nodes.map((node) => ({ id: node.id, x: node.position.x, y: node.position.y })),
+        next.connections.map((connection) => ({ source: connection.from, target: connection.to })),
+        LAYOUT,
+      )
+      restore({ ...next, nodes: next.nodes.map((node) => ({ ...node, position: positions.get(node.id) ?? node.position })) })
+      setTimeout(() => reactFlowInstance.current?.fitView({ duration: 400, padding: 0.25, maxZoom: 1.2 }), 80)
     },
     updateParams: (id, params) => {
       if (readOnlyRef.current) return
@@ -690,7 +701,7 @@ export function Canvas({
   return (
     <div
       ref={wrapperRef}
-      className="ed-canvas"
+      className={panKeyPressed ? 'ed-canvas panning' : 'ed-canvas'}
       onContextMenu={(event) => event.preventDefault()}
     >
       <ReactFlow
@@ -718,6 +729,10 @@ export function Canvas({
         }}
         onSelectionDragStart={() => !readOnly && pushHistory()}
         deleteKeyCode={null}
+        panOnDrag={isMobile ? true : [1]}
+        selectionOnDrag={!isMobile}
+        selectionMode={SelectionMode.Partial}
+        panActivationKeyCode="Space"
         nodeClickDistance={8}
         connectOnClick={false}
         nodeDragThreshold={4}

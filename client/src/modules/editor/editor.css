@@ -183,6 +183,10 @@
 
 .react-flow__node:hover, .react-flow__node.selected { z-index: 1000 !important; }
 .react-flow__edge-path { stroke-linecap: round; }
+.react-flow__selection, .react-flow__nodesselection-rect { background: color-mix(in srgb, var(--brand) 12%, transparent); border: 1.5px dashed var(--brand); border-radius: 6px; }
+.ed-canvas.panning .react-flow__node, .ed-canvas.panning .react-flow__edge, .ed-canvas.panning .react-flow__nodesselection { pointer-events: none !important; }
+.ed-canvas.panning .react-flow__pane { cursor: grab; }
+.ed-canvas.panning .react-flow__pane:active { cursor: grabbing; }
 .react-flow__edge.selected .react-flow__edge-path { stroke: var(--brand); stroke-width: 3; stroke-dasharray: 8 4; animation: dash-flow 0.6s linear infinite; }
 .react-flow__connection-path { stroke-dasharray: 6 4; animation: dash-flow 0.5s linear infinite; }
 
@@ -257,15 +261,17 @@ body.pal-dragging, body.pal-dragging * { cursor: grabbing !important; user-selec
 .nx.setup .nx-tile { border-color: var(--accent-gold); box-shadow: 0 4px 0 var(--accent-gold); }
 .nx.setup:hover .nx-tile { box-shadow: 0 5px 0 var(--accent-gold); }
 .nx.setup:active .nx-tile { box-shadow: 0 1px 0 var(--accent-gold); }
-.nx.selected .nx-tile { background: color-mix(in srgb, var(--cat, var(--brand)) 50%, var(--white)); box-shadow: 0 4px 0 var(--outline), 0 0 0 5px var(--brand-tint-2); }
+.nx.selected .nx-tile, .nx.setup.selected .nx-tile { background: color-mix(in srgb, var(--cat, var(--brand)) 50%, var(--white)); border-color: var(--brand); box-shadow: 0 4px 0 var(--brand), 0 0 0 3px var(--white), 0 0 0 7px var(--brand); }
 .nx.error .nx-tile { color: var(--warn); background: var(--warn-tint); border-color: var(--warn); box-shadow: 0 4px 0 var(--warn); }
 .nx.error:hover .nx-tile { box-shadow: 0 5px 0 var(--warn); }
 .nx.error:active .nx-tile { box-shadow: 0 1px 0 var(--warn); }
-.nx.error.selected .nx-tile { box-shadow: 0 4px 0 var(--warn), 0 0 0 5px color-mix(in srgb, var(--warn) 25%, var(--white)); }
+.nx.error.selected .nx-tile { box-shadow: 0 4px 0 var(--warn), 0 0 0 3px var(--white), 0 0 0 7px var(--brand); }
 .nx.hl .nx-tile { border-color: var(--warn); animation: nx-hl 0.9s ease-in-out infinite; }
 @keyframes nx-hl { 0%, 100% { box-shadow: 0 4px 0 var(--warn), 0 0 0 4px color-mix(in srgb, var(--warn) 35%, transparent); } 50% { box-shadow: 0 4px 0 var(--warn), 0 0 0 9px color-mix(in srgb, var(--warn) 10%, transparent); } }
 .nx-label { width: 100%; margin-top: 7px; text-align: center; font-size: 12.5px; font-weight: 600; line-height: 1.25; letter-spacing: -0.005em; }
 .nx-label span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; cursor: text; }
+.nx.selected .nx-label span { padding: 1px 6px; color: var(--white); background: var(--brand); border-radius: 6px; }
+.nx.selected .nx-label { margin-top: 12px; }
 .nx-label input { width: 100%; padding: 0; font: inherit; font-weight: 600; text-align: center; color: var(--ink); background: var(--white); border: 0; border-bottom: 2px solid var(--brand); outline: none; }
 .nx-type { max-width: 100%; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); }
 .nx-badge { position: absolute; top: -8px; right: -8px; z-index: 2; display: grid; place-items: center; width: 20px; height: 20px; font-size: 11px; font-weight: 700; line-height: 1; color: var(--on-solid); border: 2px solid var(--bg); border-radius: 50%; }
