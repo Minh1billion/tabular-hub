@@ -496,7 +496,19 @@ export function EditorPage() {
       content: activeRun ? (
         <RunPanel workspaceId={workspaceId} runId={activeRun.id} initialStatus={activeRun.status} onNodeStates={setRunStates} />
       ) : (
-        <DockState icon={<PlayIcon />}>No run yet. Press Run to execute the pipeline.</DockState>
+        <DockState
+          icon={<PlayIcon />}
+          action={
+            readOnly ? undefined : (
+              <Button type="button" size="sm" onClick={handleRun} loading={createRun.isPending} disabled={runBlocked}>
+                <PlayIcon className="w-3 h-3" />
+                Run
+              </Button>
+            )
+          }
+        >
+          {readOnly ? 'No run yet.' : 'No run yet. Run the pipeline to see step progress and results here.'}
+        </DockState>
       ),
     },
     {
@@ -509,30 +521,33 @@ export function EditorPage() {
   return (
     <div className="ed">
       <TopbarPortal>
-        {!isMobile && workspace?.role === 'member' && <Badge tone="team">Shared</Badge>}
-        {readOnly && <Badge tone="personal">View only</Badge>}
-        {!isMobile && collab.status !== 'connecting' && <PresenceBar users={collab.users} meId={collab.me?.id} status={collab.status} />}
-        {!isMobile && workspace?.role === 'owner' && (
-          <Button type="button" variant="outline" size="sm" onClick={() => setShowShare(true)}>
-            <ShareIcon className="w-3.5 h-3.5" />
-            Share
-          </Button>
-        )}
-        {!readOnly && (
-          <>
-            <span className="topbar-sep" aria-hidden="true" />
-            <span className={cn('save-state', saving && 'busy')} title={notice ?? undefined}>
-              <i />
-              <span className={notice ? undefined : 'sv-text'}>{notice ?? (saving ? 'Saving…' : 'Saved')}</span>
-            </span>
-            <Button type="button" size="sm" data-tour="run-btn" onClick={handleRun} loading={createRun.isPending} disabled={runBlocked}>
-              <svg className="w-3 h-3" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5Z" />
-              </svg>
-              Run
+        <div className="tb-group">
+          {!isMobile && workspace?.role === 'member' && <Badge tone="team">Shared</Badge>}
+          {readOnly && <Badge tone="personal">View only</Badge>}
+          {!isMobile && collab.status !== 'connecting' && <PresenceBar users={collab.users} meId={collab.me?.id} status={collab.status} />}
+          {!isMobile && workspace?.role === 'owner' && (
+            <Button type="button" variant="outline" size="sm" onClick={() => setShowShare(true)}>
+              <ShareIcon className="w-3.5 h-3.5" />
+              Share
             </Button>
-          </>
-        )}
+          )}
+        </div>
+        <span className="topbar-sep" aria-hidden="true" />
+        <div className="tb-group">
+          {!readOnly && (
+            <>
+              <span className={cn('save-state', saving && 'busy')} title={notice ?? undefined}>
+                <i />
+                <span className={notice ? undefined : 'sv-text'}>{notice ?? (saving ? 'Saving…' : 'Saved')}</span>
+              </span>
+              <Button type="button" size="sm" data-tour="run-btn" onClick={handleRun} loading={createRun.isPending} disabled={runBlocked}>
+                <PlayIcon className="w-3 h-3" />
+                Run
+              </Button>
+            </>
+          )}
+        </div>
+        <span className="topbar-sep" aria-hidden="true" />
         <HelpMenu
           items={[
             ...(isMobile && workspace?.role === 'owner' ? [{ label: 'Share', icon: <ShareIcon className="w-4 h-4" />, onSelect: () => setShowShare(true) }] : []),

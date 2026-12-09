@@ -120,6 +120,14 @@ export const StarIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M12 2.5l2.77 5.86 6.36.75-4.72 4.4 1.24 6.31L12 16.9l-5.65 2.92 1.24-6.31-4.72-4.4 6.36-.75L12 2.5Z" />
   </svg>
 )
+export const SyncIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+    <path d="M21 3v5h-5" />
+    <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+    <path d="M8 16H3v5" />
+  </Icon>
+)
 export const PlayIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...p}>
     <path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5Z" />

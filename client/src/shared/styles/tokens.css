@@ -20,6 +20,9 @@
   --accent-teal: #3e7a82;
   --accent-plum: #7c5c86;
   --accent-olive: #7d7a4e;
+  --sel: #2563eb;
+  --sel-tint: #e3ecfd;
+  --run: #0b6b47;
 
   --r-s: 8px;
   --r-m: 12px;
@@ -77,6 +80,9 @@
   --accent-teal: #6fb0b8;
   --accent-plum: #b08cbb;
   --accent-olive: #aaa676;
+  --sel: #5b9cff;
+  --sel-tint: #14233f;
+  --run: #16805b;
 
   --outline: #5a6b60;
   --brand-lift: #3ccb94;

@@ -34,6 +34,7 @@ import { autoLayout } from '../lib/autoLayout'
 import { nodeLabel } from '../nodes/lib/nodeMeta'
 import { NodeRunStatus } from '@/modules/runs/lib/progress'
 import { NODE_DELETE_EVENT, PipelineNode, PipelineNodeData } from './PipelineNode'
+import { CanvasHints } from './CanvasHints'
 
 const HISTORY_LIMIT = 100
 const PASTE_STEP = 32
@@ -669,10 +670,12 @@ export function Canvas({
   }, [deleteNode])
 
   const armedRef = useRef<string | null>(null)
+  const [armed, setArmed] = useState(false)
   const hintTimerRef = useRef<number>()
 
   function setHint(id: string | null) {
     window.clearTimeout(hintTimerRef.current)
+    setArmed(id !== null)
     setNodes((current) =>
       current.map((node) => (Boolean(node.data.armed) === (node.id === id) ? node : { ...node, data: { ...node.data, armed: node.id === id } })),
     )
@@ -783,6 +786,7 @@ export function Canvas({
             </Button>
           </Panel>
         )}
+        {nodes.length > 0 && <CanvasHints panning={panKeyPressed} armed={armed} inspectorOpen={inspectorOpen} />}
         <MiniMap pannable zoomable nodeStrokeWidth={2} nodeStrokeColor="var(--ink)" />
       </ReactFlow>
 

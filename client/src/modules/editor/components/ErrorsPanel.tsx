@@ -107,12 +107,34 @@ export function ErrorsPanel({ status, valid, hasNodes, groups, categoryFor, onRe
     if (status === 'checking') return <DockState icon={<span className="spinner sm" />}>Checking pipeline…</DockState>
     if (valid) {
       return (
-        <DockState tone="ok" icon={<CheckIcon />}>
+        <DockState
+          tone="ok"
+          icon={<CheckIcon />}
+          action={
+            <Button type="button" size="sm" onClick={onRetry}>
+              <CheckIcon className="w-3.5 h-3.5" />
+              Check problems
+            </Button>
+          }
+        >
           No problems found.
         </DockState>
       )
     }
-    return <DockState icon={<PlayIcon />}>{hasNodes ? 'Not checked yet.' : 'Add a step to start checking your pipeline.'}</DockState>
+    if (!hasNodes) return <DockState icon={<PlayIcon />}>Add a step to start checking your pipeline.</DockState>
+    return (
+      <DockState
+        icon={<PlayIcon />}
+        action={
+          <Button type="button" size="sm" onClick={onRetry}>
+            <CheckIcon className="w-3.5 h-3.5" />
+            Check problems
+          </Button>
+        }
+      >
+        Not checked yet.
+      </DockState>
+    )
   }
 
   const { pipeline, primary, cascaded, problemCount } = groups as ErrorGroups

@@ -11,8 +11,12 @@
 
 .topbar { position: relative; z-index: 30; display: flex; align-items: center; gap: 10px; flex: none; height: var(--bar-h); padding: 0 16px; background: var(--white); border-bottom: var(--edge-soft); }
 .topbar-spacer { flex: 1; min-width: 8px; }
-.topbar-slot { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.topbar-slot { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .topbar-sep { flex: none; width: 1px; height: 20px; background: var(--line); }
+.tb-group { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tb-group:empty, .tb-group:empty + .topbar-sep { display: none; }
+.topbar .btn-sm { height: 32px; padding-top: 0; padding-bottom: 0; }
+.topbar .help-btn { width: 32px; height: 32px; }
 .crumbs { display: flex; align-items: stretch; box-sizing: border-box; height: 34px; min-width: 0; background: var(--white); border: 1px solid var(--line-2); border-radius: 11px; }
 .crumbs > * + * { border-left: var(--edge-soft); }
 .crumbs > .brand { height: auto; border: 0; border-radius: 10px 0 0 10px; }
@@ -55,7 +59,7 @@
 .menu-sep { height: 1px; margin: 5px 4px 0; background: var(--line); }
 
 
-.usage-chip { display: inline-flex; align-items: center; gap: 12px; height: 30px; padding: 0 12px; font-size: 12px; color: var(--ink); text-decoration: none; background: var(--surface-2); border: 1px solid transparent; border-radius: 999px; transition: background-color 0.15s, border-color 0.15s; }
+.usage-chip { display: inline-flex; align-items: center; gap: 12px; height: 32px; padding: 0 12px; font-size: 12px; color: var(--ink); text-decoration: none; background: var(--surface-2); border: 1px solid transparent; border-radius: 999px; transition: background-color 0.15s, border-color 0.15s; }
 .usage-chip:hover { background: var(--brand-tint); border-color: var(--line-2); }
 .usage-chip.warn { background: var(--warn-tint); border-color: var(--warn); color: var(--warn); }
 .usage-chip.skel { width: 150px; background: var(--surface-2); border-color: transparent; }
@@ -99,5 +103,5 @@
   .app-body > * { animation: fade-in 0.25s ease-out; }
 }
 
-.theme-seg button { display: grid; place-items: center; width: 30px; height: 26px; padding: 0; }
+.theme-seg button { display: grid; place-items: center; width: 30px; height: 24px; padding: 0; }
 .theme-seg svg { width: 15px; height: 15px; }

@@ -5,6 +5,7 @@ import { Avatar } from '@/shared/components/ui/Avatar'
 import { LockHolder } from '@/modules/collab/types'
 import { NodeDescriptor } from '@/modules/editor/types'
 import { NodeRunStatus } from '@/modules/runs/lib/progress'
+import { CheckIcon, SyncIcon } from '@/shared/components/ui/icons'
 import { NodeIcon, PencilIcon, TrashIcon } from '../nodes/icons'
 import { NodeTip, countMissingParams, useHoverRect } from './NodeTip'
 import { isMobileViewport } from '@/shared/hooks/useIsMobile'
@@ -102,9 +103,14 @@ export function PipelineNode({ id, data, selected, dragging }: NodeProps) {
 
         {hasError && <span className="nx-badge err">!</span>}
         {needsSetup && <span className="nx-badge warn">!</span>}
-        {runStatus && runStatus !== 'stopped' && (
+        {selected && !lockedBy && (
+          <span className="nx-badge sel" aria-hidden="true">
+            <CheckIcon />
+          </span>
+        )}
+        {(runStatus === 'running' || runStatus === 'failed') && (
           <span className={`nx-run ${runStatus}`} role="status" aria-label={`Step ${runStatus}`}>
-            {runStatus === 'completed' ? '✓' : runStatus === 'failed' ? '✕' : ''}
+            {runStatus === 'failed' ? '✕' : <SyncIcon />}
           </span>
         )}
 
@@ -123,12 +129,6 @@ export function PipelineNode({ id, data, selected, dragging }: NodeProps) {
             <button type="button" className="danger" aria-label="Delete node" onClick={requestDelete}>
               <TrashIcon />
             </button>
-          </div>
-        )}
-
-        {armed && !isEditing && !dragging && (
-          <div className="nx-hint" role="status">
-            Click again to open inspector
           </div>
         )}
 
