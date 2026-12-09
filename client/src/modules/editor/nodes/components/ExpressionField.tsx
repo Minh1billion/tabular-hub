@@ -9,6 +9,8 @@ import { DtypeBadge } from './DtypeBadge'
 import { ParamContext } from './ParamControls'
 
 const OPERATORS = ['+', '-', '*', '/', '>=', '<=', '>', '<', '==', '!=', 'and', 'or']
+const OPERATOR_PATTERN = />=|<=|==|!=|\band\b|\bor\b|[+\-*/<>]/g
+const LITERAL_PATTERN = /\[[^\]]*\]|'[^']*'|"[^"]*"/g
 const MODE_OPTIONS: { value: Mode; label: string }[] = [
   { value: 'builder', label: 'Builder' },
   { value: 'advanced', label: 'Advanced' },
@@ -56,6 +58,8 @@ function AdvancedEditor({ text, onChange, columns, nodeType }: AdvancedEditorPro
   const prefix = token ? token[1].toLowerCase() : null
   const shown = prefix === null ? columns : columns.filter((column) => column.name.toLowerCase().startsWith(prefix))
   const warning = lintDisplay(display, columns)
+  const hint = warning ?? (token && shown.length > 0 ? 'Tab to complete' : null)
+  const usedOperators = new Set<string>(display.replace(LITERAL_PATTERN, ' ').match(OPERATOR_PATTERN) ?? [])
 
   function place(next: string, position: number) {
     onChange(fromDisplay(next))
@@ -126,7 +130,7 @@ function AdvancedEditor({ text, onChange, columns, nodeType }: AdvancedEditorPro
             <button
               key={column.name}
               type="button"
-              className={`expr-chip${token && index === 0 ? ' first' : ''}`}
+              className={`expr-chip${token && index === 0 ? ' first' : ''}${display.includes(`[${column.name}]`) ? ' used' : ''}`}
               title={`${column.name} (${column.dtype})`}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => insertColumn(column)}
@@ -144,7 +148,7 @@ function AdvancedEditor({ text, onChange, columns, nodeType }: AdvancedEditorPro
           <button
             key={operator}
             type="button"
-            className="expr-op"
+            className={`expr-op${usedOperators.has(operator) ? ' used' : ''}`}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => insertText(operator, true)}
           >
@@ -153,9 +157,7 @@ function AdvancedEditor({ text, onChange, columns, nodeType }: AdvancedEditorPro
         ))}
       </div>
 
-      <p className={`expr-note${warning ? ' warn' : ''}`}>
-        {warning ?? (token && shown.length > 0 ? 'Press Tab to complete the first match.' : 'Click a column to insert it. Combine conditions with and / or.')}
-      </p>
+      {hint && <p className={`expr-note${warning ? ' warn' : ''}`}>{hint}</p>}
     </>
   )
 }
@@ -196,17 +198,17 @@ export function ExpressionField({ value, onChange, ctx, nodeType }: ExpressionFi
     <div className="expr">
       {canSwitch && (
         <div className="expr-mode">
-          <Segmented value={showBuilder ? 'builder' : 'advanced'} options={MODE_OPTIONS} onChange={pick} />
+          {buildable ? (
+            <Segmented value={showBuilder ? 'builder' : 'advanced'} options={MODE_OPTIONS} onChange={pick} />
+          ) : (
+            <span className="expr-tag">Advanced</span>
+          )}
         </div>
       )}
 
       {showBuilder && nodeType === 'filter' && <ConditionBuilder value={text} onChange={onChange} columns={columns} />}
       {showBuilder && nodeType === 'derive' && <ArithmeticBuilder value={text} onChange={onChange} columns={columns} />}
       {!showBuilder && <AdvancedEditor text={text} onChange={onChange} columns={columns} nodeType={nodeType} />}
-
-      {canSwitch && !showBuilder && !buildable && text.trim() !== '' && (
-        <p className="expr-note">This expression is too complex for the builder, so it stays in Advanced.</p>
-      )}
     </div>
   )
 }
