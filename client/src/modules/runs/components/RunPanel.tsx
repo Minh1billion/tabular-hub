@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/shared/components/ui/Button'
 import { ApiError } from '@/shared/lib/api-client'
 import { useRunEvents } from '../hooks-events'
+import { NodeRunStatus, computeNodeProgress } from '../lib/progress'
 import { TERMINAL_RUN_EVENTS } from '../types'
 import { resourcesQueryKey } from '@/modules/resources/hooks'
 import { workspacesQueryKey } from '@/modules/workspace/hooks'
@@ -15,13 +16,14 @@ interface RunPanelProps {
   workspaceId: string
   runId: string
   initialStatus: string
+  onNodeStates?: (states: Record<string, NodeRunStatus>) => void
 }
 
 function isTerminal(status: string | undefined) {
   return Boolean(status) && TERMINAL_RUN_EVENTS.includes(status as (typeof TERMINAL_RUN_EVENTS)[number])
 }
 
-export function RunPanel({ workspaceId, runId, initialStatus }: RunPanelProps) {
+export function RunPanel({ workspaceId, runId, initialStatus, onNodeStates }: RunPanelProps) {
   const [status, setStatus] = useState(initialStatus)
   const { events, latestEvent, refresh } = useRunEvents(workspaceId, runId)
   const { data: polledRun } = useRun(workspaceId, runId)
@@ -60,6 +62,14 @@ export function RunPanel({ workspaceId, runId, initialStatus }: RunPanelProps) {
     const timers = [1000, 3000, 6000].map((delay) => setTimeout(refresh, delay))
     return () => timers.forEach(clearTimeout)
   }, [status, workspaceId, runId])
+
+  const nodeStates = useMemo(
+    () => Object.fromEntries(Object.entries(computeNodeProgress(events, finished)).map(([id, item]) => [id, item.status])),
+    [events, finished],
+  )
+
+  useEffect(() => onNodeStates?.(nodeStates), [nodeStates, onNodeStates])
+  useEffect(() => () => onNodeStates?.({}), [onNodeStates])
 
   const canCancel = status === 'queued' || status === 'running'
 

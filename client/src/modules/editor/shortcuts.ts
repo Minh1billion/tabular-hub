@@ -60,10 +60,10 @@ export const SHORTCUTS = {
 export type ShortcutId = keyof typeof SHORTCUTS
 
 export const MOUSE_HINTS: { label: string; icon: IconType; keys: string[] }[] = [
-  { label: 'Select several nodes with a box', icon: SelectBoxIcon, keys: ['shift', 'Drag'] },
+  { label: 'Select several nodes with a box', icon: SelectBoxIcon, keys: ['Drag empty space'] },
   { label: 'Add or remove from selection', icon: PlusIcon, keys: ['mod', 'Click'] },
   { label: 'Zoom canvas', icon: ZoomIcon, keys: ['Scroll'] },
-  { label: 'Pan canvas', icon: HandIcon, keys: ['Drag empty space'] },
+  { label: 'Pan canvas', icon: HandIcon, keys: ['Space', 'Drag'] },
   { label: 'Node or connection menu', icon: MoreIcon, keys: ['Right-click'] },
 ]
 

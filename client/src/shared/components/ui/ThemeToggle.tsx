@@ -38,15 +38,28 @@ const OPTIONS: { value: ThemePreference; label: string; icon: ReactNode }[] = [
 ]
 
 interface ThemeToggleProps {
-  withLabel?: boolean
+  compact?: boolean
   className?: string
 }
 
-export function ThemeToggle({ withLabel = false, className }: ThemeToggleProps) {
+export function ThemeToggle({ compact = false, className }: ThemeToggleProps) {
   const { preference, setPreference } = useTheme()
 
-  const group = (
-    <div className="segmented theme-seg" role="radiogroup" aria-label="Theme">
+  if (compact) {
+    const index = OPTIONS.findIndex((option) => option.value === preference)
+    const current = OPTIONS[index] ?? OPTIONS[0]
+    const next = OPTIONS[(index + 1) % OPTIONS.length]
+    return (
+      <div className={cn('segmented theme-seg', className)}>
+        <button type="button" className="on" aria-label={`Theme: ${current.label}. Switch to ${next.label}`} onClick={() => setPreference(next.value)}>
+          {current.icon}
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <div className={cn('segmented theme-seg', className)} role="radiogroup" aria-label="Theme">
       {OPTIONS.map(({ value, label, icon }) => (
         <button
           key={value}
@@ -61,15 +74,6 @@ export function ThemeToggle({ withLabel = false, className }: ThemeToggleProps) 
           {icon}
         </button>
       ))}
-    </div>
-  )
-
-  if (!withLabel) return <div className={className}>{group}</div>
-
-  return (
-    <div className={cn('theme-row', className)}>
-      <span>Theme</span>
-      {group}
     </div>
   )
 }

@@ -1,44 +1,10 @@
 import { AlertIcon, ArrowRightIcon } from '@/shared/components/ui/icons'
+import { NodeProgressState, computeNodeProgress, stackOrder } from '../lib/progress'
 import { RunStreamEvent } from '../types'
 
 interface RunEventTimelineProps {
   events: RunStreamEvent[]
   finished?: boolean
-}
-
-interface NodeProgressState {
-  status: 'running' | 'completed'
-  processed?: number
-  total?: number
-}
-
-function numberOf(value: unknown): number | undefined {
-  return typeof value === 'number' ? value : undefined
-}
-
-function computeNodeProgress(events: RunStreamEvent[]): Record<string, NodeProgressState> {
-  const state: Record<string, NodeProgressState> = {}
-
-  for (const event of events) {
-    const nodeId = typeof event.node_id === 'string' ? event.node_id : undefined
-    if (!nodeId) continue
-    const prev = state[nodeId]
-
-    if (event.event === 'node_started') {
-      state[nodeId] = { status: 'running', processed: prev?.processed, total: prev?.total }
-    } else if (event.event === 'node_progress') {
-      state[nodeId] = {
-        status: prev?.status === 'completed' ? 'completed' : 'running',
-        processed: numberOf(event.rows_processed) ?? prev?.processed,
-        total: numberOf(event.rows_total) ?? prev?.total,
-      }
-    } else if (event.event === 'node_completed') {
-      const processed = numberOf(event.rows_processed) ?? prev?.processed
-      state[nodeId] = { status: 'completed', processed, total: prev?.total ?? processed }
-    }
-  }
-
-  return state
 }
 
 function kindOf(name: string) {
@@ -81,9 +47,9 @@ export function RunEventTimeline({ events, finished = false }: RunEventTimelineP
   const completedEvent = events.find((event) => event.event === 'completed')
   const leaves = (completedEvent?.data?.leaves as Array<{ node_id: string; columns: string[]; history: string[] }>) ?? []
 
-  const nodeProgress = computeNodeProgress(events)
-  const trackedNodes = Object.entries(nodeProgress)
-  const visibleEvents = events.filter((event) => event.event !== 'node_progress')
+  const trackedNodes = stackOrder(computeNodeProgress(events, finished))
+  const visibleEvents = events.filter((event) => event.event !== 'node_progress').reverse()
+  const hasResults = trackedNodes.length > 0 || leaves.length > 0
 
   return (
     <div className="tl-wrap">
@@ -100,59 +66,65 @@ export function RunEventTimeline({ events, finished = false }: RunEventTimelineP
         </div>
       )}
 
-      {trackedNodes.length > 0 && (
-        <div className="tl-sec">
-          <span className="kicker">{finished ? 'Nodes' : 'In progress'}</span>
-          {trackedNodes.map(([nodeId, progress]) => (
-            <NodeProgressBar key={nodeId} nodeId={nodeId} progress={progress} stopped={finished} />
-          ))}
-        </div>
-      )}
-
-      {leaves.length > 0 && (
-        <div className="tl-sec">
-          <span className="kicker">Output</span>
-          {leaves.map((leaf) => (
-            <div key={leaf.node_id} className="tl-leaf">
-              <b>{leaf.node_id}</b>
-              <div className="row">
-                <span>Columns</span>
-                <div className="tl-chips">
-                  {leaf.columns.map((column) => (
-                    <em key={column}>{column}</em>
-                  ))}
-                </div>
+      <div className={hasResults ? 'tl-cols' : undefined}>
+        {hasResults && (
+          <div className="tl-col">
+            {trackedNodes.length > 0 && (
+              <div className="tl-sec">
+                <span className="kicker">{finished ? 'Nodes' : 'In progress'}</span>
+                {trackedNodes.map(([nodeId, progress]) => (
+                  <NodeProgressBar key={nodeId} nodeId={nodeId} progress={progress} stopped={finished} />
+                ))}
               </div>
-              <div className="row">
-                <span>History</span>
-                <div className="tl-chips">
-                  {leaf.history.map((step, index) => (
-                    <span key={`${step}-${index}`} className="tl-chips">
-                      {index > 0 && <ArrowRightIcon />}
-                      <span className="hop">{step}</span>
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+            )}
 
-      <div className="tl-sec">
-        <span className="kicker">Events</span>
-        {visibleEvents.length === 0 ? (
-          <span className="tl-none">No events yet.</span>
-        ) : (
-          <ul className="tl">
-            {visibleEvents.map((event, index) => (
-              <li key={index} data-k={kindOf(event.event)}>
-                <b>{event.event}</b>
-                {typeof event.node_id === 'string' && <span className="node">{event.node_id}</span>}
-              </li>
-            ))}
-          </ul>
+            {leaves.length > 0 && (
+              <div className="tl-sec">
+                <span className="kicker">Output</span>
+                {leaves.map((leaf) => (
+                  <div key={leaf.node_id} className="tl-leaf">
+                    <b>{leaf.node_id}</b>
+                    <div className="row">
+                      <span>Columns</span>
+                      <div className="tl-chips">
+                        {leaf.columns.map((column) => (
+                          <em key={column}>{column}</em>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="row">
+                      <span>History</span>
+                      <div className="tl-chips">
+                        {leaf.history.map((step, index) => (
+                          <span key={`${step}-${index}`} className="tl-chips">
+                            {index > 0 && <ArrowRightIcon />}
+                            <span className="hop">{step}</span>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         )}
+
+        <div className="tl-sec">
+          <span className="kicker">Events</span>
+          {visibleEvents.length === 0 ? (
+            <span className="tl-none">No events yet.</span>
+          ) : (
+            <ul className="tl">
+              {visibleEvents.map((event, index) => (
+                <li key={visibleEvents.length - index} data-k={kindOf(event.event)}>
+                  <b>{event.event}</b>
+                  {typeof event.node_id === 'string' && <span className="node">{event.node_id}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
     </div>
   )

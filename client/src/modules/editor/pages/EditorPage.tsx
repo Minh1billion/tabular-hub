@@ -6,7 +6,7 @@ import { useIsMobile } from '@/shared/hooks/useIsMobile'
 import { ApiError } from '@/shared/lib/api-client'
 import { Badge } from '@/shared/components/ui/Badge'
 import { Button } from '@/shared/components/ui/Button'
-import { KeyboardIcon, ShareIcon, StarIcon } from '@/shared/components/ui/icons'
+import { KeyboardIcon, PlayIcon, ShareIcon, StarIcon } from '@/shared/components/ui/icons'
 import { cn } from '@/shared/lib/cn'
 import { useUpdateWorkspace, useWorkspace, workspaceQueryKey, workspacesQueryKey } from '@/modules/workspace/hooks'
 import { getWorkspace } from '@/modules/workspace/api'
@@ -20,6 +20,7 @@ import { useGraphSchema, useNodeLibrary } from '@/modules/editor/nodes/hooks'
 import { useCreateRun, useRun, useValidateSpec } from '@/modules/runs/hooks'
 import { ValidateResponse } from '@/modules/runs/types'
 import { RunPanel } from '@/modules/runs/components/RunPanel'
+import { NodeRunStatus } from '@/modules/runs/lib/progress'
 import { RunHistoryPanel } from '@/modules/runs/components/RunHistoryPanel'
 import { resourcesQueryKey, useImportResource, useResources } from '@/modules/resources/hooks'
 import { TourOverlay } from '@/modules/onboarding/TourOverlay'
@@ -44,6 +45,7 @@ import { categoryOf } from '../nodes/category'
 import { shortErrorMessage } from '../lib/errors'
 import { groupErrors } from '../lib/errorGroups'
 import { ErrorsPanel, ValidationStatus } from '../components/ErrorsPanel'
+import { DockState } from '../components/DockState'
 
 const MAX_SAVE_FAILURES = 5
 const NOTICE_MS = 4000
@@ -87,6 +89,7 @@ export function EditorPage() {
   const validationSeqRef = useRef(0)
   const createRun = useCreateRun(workspaceId)
   const [activeRun, setActiveRun] = useState<{ id: string; status: string } | null>(null)
+  const [runStates, setRunStates] = useState<Record<string, NodeRunStatus>>({})
   const { data: polledActiveRun } = useRun(workspaceId, activeRun?.id)
   const runStatus = polledActiveRun?.id === activeRun?.id ? polledActiveRun?.status ?? activeRun?.status : activeRun?.status
   const runLockRef = useRef(false)
@@ -491,9 +494,11 @@ export function EditorPage() {
       id: 'run',
       label: 'Run',
       content: activeRun ? (
-        <RunPanel workspaceId={workspaceId} runId={activeRun.id} initialStatus={activeRun.status} />
+        <RunPanel workspaceId={workspaceId} runId={activeRun.id} initialStatus={activeRun.status} onNodeStates={setRunStates} />
       ) : (
-        <p className="dock-empty">No run yet. Press Run to execute the pipeline.</p>
+        <DockState icon={<PlayIcon />}>
+          No run yet. Press <b className="dock-hl">Run</b> to execute the pipeline.
+        </DockState>
       ),
     },
     {
@@ -506,30 +511,33 @@ export function EditorPage() {
   return (
     <div className="ed">
       <TopbarPortal>
-        {!isMobile && workspace?.role === 'member' && <Badge tone="team">Shared</Badge>}
-        {readOnly && <Badge tone="personal">View only</Badge>}
-        {!isMobile && collab.status !== 'connecting' && <PresenceBar users={collab.users} meId={collab.me?.id} status={collab.status} />}
-        {!isMobile && workspace?.role === 'owner' && (
-          <Button type="button" variant="outline" size="sm" onClick={() => setShowShare(true)}>
-            <ShareIcon className="w-3.5 h-3.5" />
-            Share
-          </Button>
-        )}
-        {!readOnly && (
-          <>
-            <span className="topbar-sep" aria-hidden="true" />
-            <span className={cn('save-state', saving && 'busy')} title={notice ?? undefined}>
-              <i />
-              <span className={notice ? undefined : 'sv-text'}>{notice ?? (saving ? 'Saving…' : 'Saved')}</span>
-            </span>
-            <Button type="button" size="sm" data-tour="run-btn" onClick={handleRun} loading={createRun.isPending} disabled={runBlocked}>
-              <svg className="w-3 h-3" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5Z" />
-              </svg>
-              Run
+        <div className="tb-group">
+          {!isMobile && workspace?.role === 'member' && <Badge tone="team">Shared</Badge>}
+          {readOnly && <Badge tone="personal">View only</Badge>}
+          {!isMobile && collab.status !== 'connecting' && <PresenceBar users={collab.users} meId={collab.me?.id} status={collab.status} />}
+          {!isMobile && workspace?.role === 'owner' && (
+            <Button type="button" variant="outline" size="sm" onClick={() => setShowShare(true)}>
+              <ShareIcon className="w-3.5 h-3.5" />
+              Share
             </Button>
-          </>
-        )}
+          )}
+        </div>
+        <span className="topbar-sep" aria-hidden="true" />
+        <div className="tb-group">
+          {!readOnly && (
+            <>
+              <span className={cn('save-state', saving && 'busy')} title={notice ?? undefined}>
+                <i />
+                <span className={notice ? undefined : 'sv-text'}>{notice ?? (saving ? 'Saving…' : 'Saved')}</span>
+              </span>
+              <Button type="button" size="sm" data-tour="run-btn" onClick={handleRun} loading={createRun.isPending} disabled={runBlocked}>
+                <PlayIcon className="w-3 h-3" />
+                Run
+              </Button>
+            </>
+          )}
+        </div>
+        <span className="topbar-sep" aria-hidden="true" />
         <HelpMenu
           items={[
             ...(isMobile && workspace?.role === 'owner' ? [{ label: 'Share', icon: <ShareIcon className="w-4 h-4" />, onSelect: () => setShowShare(true) }] : []),
@@ -548,6 +556,7 @@ export function EditorPage() {
           nodeErrors={nodeErrors}
           focusNodeId={focusNodeId}
           highlightNodeId={hoverNodeId}
+          runStates={runStates}
           selectedNodeId={selectedNodeId}
           onSelectedNodeIdChange={(id) => {
             setSelectedNodeId(id)

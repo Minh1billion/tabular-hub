@@ -13,7 +13,9 @@ import {
   Panel,
   ReactFlow,
   ReactFlowInstance,
+  SelectionMode,
   useEdgesState,
+  useKeyPress,
   useNodesState,
 } from '@xyflow/react'
 import { NodeDescriptor, NodeLibrary } from '@/modules/editor/types'
@@ -25,11 +27,14 @@ import { NODE_DROP_EVENT, NODE_TILE, PaletteDrop } from '@/modules/editor/nodes/
 import { CategoryIcon, categoryOf } from '../nodes/category'
 import { GraphConnection, GraphNode, GraphSpec } from '../types'
 import { useHotkeys } from '@/shared/hooks/useHotkeys'
+import { useIsMobile } from '@/shared/hooks/useIsMobile'
 import { bind } from '../shortcuts'
 import { LayoutIcon } from '@/shared/components/ui/icons'
 import { autoLayout } from '../lib/autoLayout'
 import { nodeLabel } from '../nodes/lib/nodeMeta'
+import { NodeRunStatus } from '@/modules/runs/lib/progress'
 import { NODE_DELETE_EVENT, PipelineNode, PipelineNodeData } from './PipelineNode'
+import { CanvasHints } from './CanvasHints'
 
 const HISTORY_LIMIT = 100
 const PASTE_STEP = 32
@@ -152,6 +157,7 @@ interface CanvasProps {
   nodeErrors?: Record<string, string[]>
   focusNodeId?: string | null
   highlightNodeId?: string | null
+  runStates?: Record<string, NodeRunStatus>
   selectedNodeId: string | null
   onSelectedNodeIdChange: (id: string | null) => void
   onNodeOpen: (id: string) => void
@@ -169,6 +175,7 @@ export function Canvas({
   nodeErrors,
   focusNodeId,
   highlightNodeId,
+  runStates,
   selectedNodeId,
   onSelectedNodeIdChange,
   onNodeOpen,
@@ -178,6 +185,8 @@ export function Canvas({
   actionsRef,
   readOnly = false,
 }: CanvasProps) {
+  const isMobile = useIsMobile()
+  const panKeyPressed = useKeyPress('Space')
   const locksRef = useRef(locks)
   locksRef.current = locks
   const readOnlyRef = useRef(readOnly)
@@ -394,6 +403,12 @@ export function Canvas({
     return true
   }
 
+  function deselectFromKey() {
+    if (!nodes.some((node) => node.selected) && !edges.some((edge) => edge.selected)) return false
+    window.setTimeout(clearSelection, 0)
+    return true
+  }
+
   useHotkeys([
     ...(readOnly
       ? []
@@ -408,14 +423,20 @@ export function Canvas({
     ...bind('copy', () => !window.getSelection()?.toString() && copySelection()),
     ...bind('fit', fitAll),
     ...bind('zoomSelected', zoomSelected),
-    ...bind('deselect', clearSelection),
+    ...bind('deselect', deselectFromKey),
   ])
 
   actionsRef.current = {
     replaceSpec: (next) => {
       if (readOnlyRef.current) return
       pushHistory()
-      restore(next)
+      const positions = autoLayout(
+        next.nodes.map((node) => ({ id: node.id, x: node.position.x, y: node.position.y })),
+        next.connections.map((connection) => ({ source: connection.from, target: connection.to })),
+        LAYOUT,
+      )
+      restore({ ...next, nodes: next.nodes.map((node) => ({ ...node, position: positions.get(node.id) ?? node.position })) })
+      setTimeout(() => reactFlowInstance.current?.fitView({ duration: 400, padding: 0.25, maxZoom: 1.2 }), 80)
     },
     updateParams: (id, params) => {
       if (readOnlyRef.current) return
@@ -655,10 +676,12 @@ export function Canvas({
   }, [deleteNode])
 
   const armedRef = useRef<string | null>(null)
+  const [armed, setArmed] = useState(false)
   const hintTimerRef = useRef<number>()
 
   function setHint(id: string | null) {
     window.clearTimeout(hintTimerRef.current)
+    setArmed(id !== null)
     setNodes((current) =>
       current.map((node) => (Boolean(node.data.armed) === (node.id === id) ? node : { ...node, data: { ...node.data, armed: node.id === id } })),
     )
@@ -685,16 +708,23 @@ export function Canvas({
     onSpecChange(nextSpec)
   }, [nodes, edges, readOnly])
 
+  const displayNodes = useMemo(
+    () => nodes.map((node) => (runStates?.[node.id] ? { ...node, data: { ...node.data, runStatus: runStates[node.id] } } : node)),
+    [nodes, runStates],
+  )
+
+  const selectedCount = useMemo(() => nodes.filter((node) => node.selected).length, [nodes])
+
   const closeMenu = () => setContextMenu(null)
 
   return (
     <div
       ref={wrapperRef}
-      className="ed-canvas"
+      className={panKeyPressed ? 'ed-canvas panning' : 'ed-canvas'}
       onContextMenu={(event) => event.preventDefault()}
     >
       <ReactFlow
-        nodes={nodes}
+        nodes={displayNodes}
         edges={edges}
         onNodesChange={guardedNodesChange}
         onEdgesChange={guardedEdgesChange}
@@ -706,7 +736,7 @@ export function Canvas({
         }}
         onSelectionChange={({ nodes: selected, edges: selectedEdges }) => {
           if (armedRef.current && selected.length > 0 && selected[0].id !== armedRef.current) disarm()
-          onSelectedNodeIdChange(selected[0]?.id ?? null)
+          onSelectedNodeIdChange(selected.length === 1 ? selected[0].id : null)
           onSelectionTargetsChange([
             ...selected.map((node) => ({ kind: 'node' as const, id: node.id })),
             ...selectedEdges.map((edge) => ({ kind: 'edge' as const, id: edge.id })),
@@ -718,6 +748,10 @@ export function Canvas({
         }}
         onSelectionDragStart={() => !readOnly && pushHistory()}
         deleteKeyCode={null}
+        panOnDrag={isMobile ? true : [1]}
+        selectionOnDrag={!isMobile}
+        selectionMode={SelectionMode.Partial}
+        panActivationKeyCode="Space"
         nodeClickDistance={8}
         connectOnClick={false}
         nodeDragThreshold={4}
@@ -759,6 +793,9 @@ export function Canvas({
               Auto layout
             </Button>
           </Panel>
+        )}
+        {nodes.length > 0 && (
+          <CanvasHints panning={panKeyPressed} armed={armed} inspectorOpen={inspectorOpen} selectedCount={selectedCount} onClear={clearSelection} />
         )}
         <MiniMap pannable zoomable nodeStrokeWidth={2} nodeStrokeColor="var(--ink)" />
       </ReactFlow>

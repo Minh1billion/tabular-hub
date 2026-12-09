@@ -20,6 +20,9 @@
   --accent-teal: #3e7a82;
   --accent-plum: #7c5c86;
   --accent-olive: #7d7a4e;
+  --sel: var(--accent-teal);
+  --sel-tint: color-mix(in srgb, var(--accent-teal) 16%, var(--white));
+  --run: #0b6b47;
 
   --r-s: 8px;
   --r-m: 12px;
@@ -77,6 +80,9 @@
   --accent-teal: #6fb0b8;
   --accent-plum: #b08cbb;
   --accent-olive: #aaa676;
+  --sel: var(--accent-teal);
+  --sel-tint: color-mix(in srgb, var(--accent-teal) 18%, var(--white));
+  --run: #16805b;
 
   --outline: #5a6b60;
   --brand-lift: #3ccb94;

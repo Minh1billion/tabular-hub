@@ -1,10 +1,11 @@
 import { KeyboardEvent, MouseEvent } from 'react'
 import { Button } from '@/shared/components/ui/Button'
-import { CheckIcon } from '@/shared/components/ui/icons'
+import { AlertIcon, CheckIcon, PlayIcon } from '@/shared/components/ui/icons'
 import { cn } from '@/shared/lib/cn'
 import { ErrorText } from '../lib/errors'
 import { ErrorGroups, NodeIssue } from '../lib/errorGroups'
 import { NodeIcon } from '../nodes/icons'
+import { DockState } from './DockState'
 import { nodeLabel } from '../nodes/lib/nodeMeta'
 
 export type ValidationStatus = 'idle' | 'checking' | 'failed' | 'ready'
@@ -88,33 +89,30 @@ export function ErrorsPanel({ status, valid, hasNodes, groups, categoryFor, onRe
 
   if (status === 'failed') {
     return (
-      <div className="err-state warn">
-        <p>We couldn’t check the pipeline just now.</p>
-        <Button type="button" variant="outline" size="sm" onClick={onRetry}>
-          Try again
-        </Button>
-      </div>
+      <DockState
+        tone="warn"
+        icon={<AlertIcon />}
+        action={
+          <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+            Try again
+          </Button>
+        }
+      >
+        We couldn’t check the pipeline just now.
+      </DockState>
     )
   }
 
   if (!hasProblems) {
-    if (status === 'checking') {
-      return (
-        <div className="err-state">
-          <span className="spinner sm" aria-hidden="true" />
-          Checking pipeline…
-        </div>
-      )
-    }
+    if (status === 'checking') return <DockState icon={<span className="spinner sm" />}>Checking pipeline…</DockState>
     if (valid) {
       return (
-        <div className="ok-note">
-          <CheckIcon className="w-4 h-4 text-brand" />
-          No problems found.
-        </div>
+        <DockState tone="ok" icon={<CheckIcon />}>
+          No <b className="dock-hl">problems</b> found.
+        </DockState>
       )
     }
-    return <div className="err-state">{hasNodes ? 'Not checked yet.' : 'Add a step to start checking your pipeline.'}</div>
+    return <DockState icon={<PlayIcon />}>{hasNodes ? 'Not checked yet.' : 'Add a step to start checking your pipeline.'}</DockState>
   }
 
   const { pipeline, primary, cascaded, problemCount } = groups as ErrorGroups
