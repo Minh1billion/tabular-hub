@@ -30,6 +30,7 @@ import {
 } from '../lib/activity'
 import { WorkspaceListItem } from '../types'
 import { ShareDialog } from '../components/ShareDialog'
+import { useFeatures } from '@/modules/features/hooks'
 import { WorkspaceDialog } from '../components/WorkspaceDialog'
 
 type ScopeFilter = 'all' | 'owned' | 'shared'
@@ -52,6 +53,7 @@ export function WorkspacesPage() {
   const [creating, setCreating] = useState(false)
   const [renaming, setRenaming] = useState<WorkspaceListItem | null>(null)
   const [sharing, setSharing] = useState<WorkspaceListItem | null>(null)
+  const { auth_enabled } = useFeatures()
   const [deleting, setDeleting] = useState<WorkspaceListItem | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [menu, setMenu] = useState<MenuState | null>(null)
@@ -318,7 +320,7 @@ export function WorkspacesPage() {
             ...(menu.workspace.role === 'owner'
               ? [
                   { label: 'Rename', onClick: () => setRenaming(menu.workspace) },
-                  { label: 'Share', onClick: () => setSharing(menu.workspace) },
+                  ...(auth_enabled ? [{ label: 'Share', onClick: () => setSharing(menu.workspace) }] : []),
                   {
                     label: 'Delete',
                     destructive: true,
