@@ -29,9 +29,9 @@ The application is available as a hosted service at **[tabular.site](https://tab
 
 ## Demo
 
-[Temporary Content](https://github.com/user-attachments/assets/0a309786-c32d-482e-9e6e-697c19a473d1)
+[Temporary Content](https://github.com/user-attachments/assets/1428632f-c660-4cb6-8615-61721a28e390)
 
-An 80-second walkthrough: upload `orders` and `customers`, join them on a canvas, total revenue by region, run it, then share the workspace.
+An 90-second walkthrough: upload `orders` and `customers`, join them on a canvas, total revenue by region, run it, then share the workspace.
 
 ## Highlights
 
