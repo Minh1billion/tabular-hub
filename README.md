@@ -4,7 +4,10 @@
 
 **Visual data workflows for tabular data. Use the hosted service, or run it on your own infrastructure.**
 
-**[Open the app](https://tabular.site/)** · [Documentation](https://minh1billion.github.io/tabular-manner/) · [Self-hosting](docs/self-hosting.md) · [Core library](https://github.com/Minh1billion/tabular-manner)
+🚀 **Open the app:** [tabular.site](https://tabular.site/)\
+📖 **Documentation:** [minh1billion.github.io/tabular-manner](https://minh1billion.github.io/tabular-manner/)\
+🐳 **Self-hosting:** [docs/self-hosting.md](https://github.com/Minh1billion/tabular-hub/blob/main/docs/self-hosting.md)\
+📦 **Core library:** [Minh1billion/tabular-manner](https://github.com/Minh1billion/tabular-manner)
 
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB)

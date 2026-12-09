@@ -85,13 +85,51 @@ With `AUTH_ENABLED=false`, anyone who can reach the API can read and change ever
 ## Production
 
 1. Point three DNS names at your server: the app (`FRONTEND_URL`), the API (`OAUTH_REDIRECT_BASE_URL`) and the upload endpoint (`STAGING_S3_PUBLIC_ENDPOINT_URL`). Caddy obtains certificates automatically.
-2. In `.env`, set `NODE_ENV=production`, `COOKIE_SECURE=true`, strong secrets and MinIO credentials, and `VITE_API_URL` to your API URL. The client reads it at build time.
+2. In `.env` (when not using the GitHub Actions deploy below), set `NODE_ENV=production`, `COOKIE_SECURE=true`, strong secrets and MinIO credentials, and `VITE_API_URL` to your API URL. The client reads it at build time.
 3. Start the stack:
 
 ```bash
 docker compose --profile production up -d --build
 ```
 
-To deploy prebuilt images instead, the [CI/CD workflow](../.github/workflows/ci-cd.yml) builds and pushes them to Docker Hub from `main` (secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`, variable `VITE_API_URL`), and [`deploy/deploy.sh`](../deploy/deploy.sh) pulls and restarts them on the server. [`deploy/bootstrap-vps.sh`](../deploy/bootstrap-vps.sh) prepares a fresh Ubuntu VPS (Docker, a deploy user, firewall).
+### Deploy with GitHub Actions
+
+The [CI/CD workflow](../.github/workflows/ci-cd.yml) builds and pushes images to Docker Hub from `main`, then deploys them to your VPS over SSH. GitHub is the single source of truth: on every deploy, [`deploy/render-env.sh`](../deploy/render-env.sh) renders the complete `.env` from the secrets and variables below and overwrites the one on the server. Do not edit `.env` on the VPS by hand, because the next deploy replaces it.
+
+[`deploy/bootstrap-vps.sh`](../deploy/bootstrap-vps.sh) prepares a fresh Ubuntu VPS (Docker, a deploy user, firewall). `deploy/deploy.sh` pulls and restarts the stack.
+
+Create a GitHub Environment named `production`, then add the following. Docker Hub values and `VITE_API_URL` are also read by the build job, which does not use the environment, so set those four at repository level (Settings > Secrets and variables > Actions). Put everything else in the `production` environment.
+
+**Secrets**
+
+| Name | Required | Notes |
+| --- | --- | --- |
+| `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` | yes | repository level |
+| `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` | yes | `VPS_PORT` (default 22) and `VPS_KNOWN_HOSTS` are optional |
+| `POSTGRES_PASSWORD` | yes | only `A-Z a-z 0-9 . _ ~ -`, because it is embedded in `DATABASE_URL`. Use `openssl rand -hex 24` |
+| `JWT_SECRET`, `SESSION_SECRET` | yes | use `openssl rand -hex 32` |
+| `MINIO_ROOT_PASSWORD` | yes | also used as the S3 secret key for datasets and uploads |
+| `GOOGLE_CLIENT_SECRET` | with Google login | |
+| `OAUTH_GITHUB_CLIENT_SECRET` | with GitHub login | written to `GITHUB_CLIENT_SECRET` in `.env`. GitHub does not allow secret names starting with `GITHUB_` |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | if `BILLING_ENABLED=true` | |
+| `SMTP_PASSWORD` | optional | |
+
+**Variables**
+
+| Name | Required | Notes |
+| --- | --- | --- |
+| `VITE_API_URL` | yes | API URL, e.g. `https://api.example.com`. Repository level, baked into the client at build time, also used as `OAUTH_REDIRECT_BASE_URL` |
+| `FRONTEND_URL` | yes | e.g. `https://app.example.com` |
+| `STAGING_S3_PUBLIC_ENDPOINT_URL` | yes | e.g. `https://s3.example.com` |
+| `BILLING_ENABLED` | yes | `true` or `false`, with no default so it is never switched by accident |
+| `AUTH_ENABLED` | no | defaults to `true`. With `true`, at least one OAuth provider is required |
+| `GOOGLE_CLIENT_ID`, `OAUTH_GITHUB_CLIENT_ID` | with that provider | |
+| `STRIPE_PUBLISHABLE_KEY`, `STRIPE_PRICE_ID_PRO`, `STRIPE_PRICE_ID_TEAM` | if `BILLING_ENABLED=true` | |
+| `SMTP_HOST`, `SMTP_FROM_EMAIL` | optional | without `SMTP_HOST`, invitations are created but no email is sent. Also `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_FROM_NAME`, `SMTP_USE_STARTTLS`, `SMTP_USE_SSL` |
+| `VPS_DEPLOY_PATH` | no | defaults to `/opt/tabular-hub` |
+| `POSTGRES_USER`, `POSTGRES_DB`, `MINIO_ROOT_USER` | no | default `tm`, `tm`, `tm-minio` |
+| `WORKER_REPLICAS`, `WORKER_MEM_LIMIT`, `WORKER_CPUS`, `WORKER_POLARS_THREADS`, `WORKER_RUN_MEMORY_CEILING_MB`, `RUN_MAX_SECONDS`, `RUN_MAX_ATTEMPTS`, `ACCESS_TOKEN_EXPIRE_MINUTES`, `PAST_DUE_GRACE_DAYS`, `OVER_QUOTA_CLEANUP_DAYS`, `INVITATION_TTL_DAYS` | no | defaults match `.env.example` |
+
+These values are always set by the workflow and cannot be overridden: `NODE_ENV=production`, `COOKIE_SECURE=true`, the internal Postgres, Redis and MinIO addresses, and `DATABASE_URL` and the S3 credentials (derived from the values above). Values must not contain `$`, quotes, backticks, backslashes or `#`; the deploy fails with a clear error if they do.
 
 Scale out workers with `WORKER_REPLICAS`, and size them with `WORKER_MEM_LIMIT` and `WORKER_CPUS`.
