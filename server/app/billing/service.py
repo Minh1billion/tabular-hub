@@ -216,7 +216,7 @@ def change_plan(db: Session, user, tier: str) -> SubscriptionRead:
         updated = _as_dict(stripe.Subscription.modify(
             sub.stripe_subscription_id,
             items=[{"id": current["items"]["data"][0]["id"], "price": limits["stripe_price_id"]}],
-            proration_behavior="create_prorations",
+            proration_behavior="always_invoice",
             payment_behavior="error_if_incomplete",
             cancel_at_period_end=False,
         ))
