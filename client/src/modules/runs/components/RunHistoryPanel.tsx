@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@/shared/components/ui/Button'
+import { Select, SelectOption } from '@/shared/components/ui/Select'
 import { cn } from '@/shared/lib/cn'
 import { useRuns } from '../hooks'
 import { RunBadge } from './RunBadge'
@@ -14,6 +15,13 @@ const QUICK_STATUS_FILTERS = [
   { label: 'Running', value: 'running' },
   { label: 'Done', value: 'completed' },
 ] as const
+
+const KIND_OPTIONS: SelectOption[] = [
+  { value: '', label: 'All kinds' },
+  { value: 'pipeline', label: 'Pipeline' },
+  { value: 'import', label: 'Import' },
+  { value: 'export', label: 'Export' },
+]
 
 interface RunHistoryPanelProps {
   workspaceId: string
@@ -53,6 +61,11 @@ export function RunHistoryPanel({ workspaceId, readOnly = false, initialRunId = 
     setOffset(0)
   }
 
+  function changeKind(value: string) {
+    setKindFilter(value)
+    setOffset(0)
+  }
+
   function clearFilters() {
     setStatusFilter('')
     setKindFilter('')
@@ -71,12 +84,7 @@ export function RunHistoryPanel({ workspaceId, readOnly = false, initialRunId = 
             ))}
           </div>
           <div className="rh-filter-row">
-            <select className="input" value={kindFilter} onChange={(e) => { setKindFilter(e.target.value); setOffset(0) }} title="Filter by kind">
-              <option value="">All kinds</option>
-              <option value="pipeline">Pipeline</option>
-              <option value="import">Import</option>
-              <option value="export">Export</option>
-            </select>
+            <Select value={kindFilter} options={KIND_OPTIONS} onChange={changeKind} ariaLabel="Filter by kind" />
             <button type="button" className="rh-link" onClick={() => (hasFilters ? clearFilters() : refetch())}>
               {hasFilters ? 'Clear' : 'Refresh'}
             </button>

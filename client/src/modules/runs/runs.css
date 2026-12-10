@@ -7,7 +7,7 @@
 .rh-filters .segmented { width: 100%; }
 .rh-filters .segmented button { flex: 1; padding-left: 6px; padding-right: 6px; }
 .rh-filter-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.rh-filter-row select.input { flex: 1; min-width: 0; padding: 4px 30px 4px 10px; font-size: 12.5px; background-position: right 8px center; }
+.rh-filter-row .sel-trigger { flex: 1; min-width: 0; width: auto; padding: 4px 8px 4px 10px; font-size: 12.5px; }
 .rh-link { padding: 0 2px; font: inherit; font-size: 12px; font-weight: 600; color: var(--brand-hover); background: none; border: 0; cursor: pointer; }
 .rh-link:hover { text-decoration: underline; }
 
