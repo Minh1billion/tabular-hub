@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { useLocale } from '@/shared/hooks/useLocale'
 import { Button } from './Button'
 
 interface ConfirmDialogProps {
@@ -17,13 +18,15 @@ interface ConfirmDialogProps {
 export function ConfirmDialog({
   title,
   description,
-  confirmLabel = 'Delete',
+  confirmLabel,
   confirmVariant = 'danger',
   onConfirm,
   onCancel,
   isLoading = false,
   error,
 }: ConfirmDialogProps) {
+  const { t } = useLocale()
+  const resolvedConfirmLabel = confirmLabel ?? t('Xóa', 'Delete')
   const cancelRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
@@ -52,10 +55,10 @@ export function ConfirmDialog({
             <p>{description}</p>
           </div>
         </div>
-        {error && <p className="err mb-3">Error: {error}</p>}
+        {error && <p className="err mb-3">{t(`Lỗi: ${error}`, `Error: ${error}`)}</p>}
         <div className="modal-actions">
           <Button ref={cancelRef} type="button" variant="outline" size="sm" onClick={onCancel} disabled={isLoading}>
-            Cancel
+            {t('Hủy', 'Cancel')}
           </Button>
           <Button
             type="button"
@@ -64,7 +67,7 @@ export function ConfirmDialog({
             loading={isLoading}
             variant={danger ? 'solid-danger' : 'primary'}
           >
-            {confirmLabel}
+            {resolvedConfirmLabel}
           </Button>
         </div>
       </div>

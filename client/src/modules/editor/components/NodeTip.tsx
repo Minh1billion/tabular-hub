@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from '@/shared/lib/cn'
+import { useLocale } from '@/shared/hooks/useLocale'
+import { tr } from '@/shared/lib/i18n'
 import { NodeDescriptor } from '@/modules/editor/types'
 import { NodeIcon } from '../nodes/icons'
 import { toDisplay } from '../nodes/lib/expression'
-import { nodeHint, paramLabel, paramLevel } from '../nodes/lib/nodeMeta'
+import { categoryLabel, nodeHint, paramLabel, paramLevel } from '../nodes/lib/nodeMeta'
 
 const GAP = 12
 const EDGE = 8
@@ -45,11 +47,11 @@ export function useHoverRect(delay = 40) {
 function preview(value: unknown) {
   if (value === undefined || value === null || value === '') return null
   if (Array.isArray(value) && value.length === 0) return null
-  if (typeof value === 'boolean') return value ? 'Yes' : 'No'
+  if (typeof value === 'boolean') return value ? tr('Có', 'Yes') : tr('Không', 'No')
   if (Array.isArray(value)) return clip(value.map((item) => String(item)).join(', '))
   if (typeof value === 'object') {
     const count = Object.keys(value as Record<string, unknown>).length
-    return count === 0 ? null : `${count} item${count === 1 ? '' : 's'}`
+    return count === 0 ? null : tr(`${count} mục`, `${count} item${count === 1 ? '' : 's'}`)
   }
   return clip(typeof value === 'string' ? toDisplay(value) : String(value))
 }
@@ -106,6 +108,7 @@ interface NodeTipProps {
 }
 
 export function NodeTip({ rect, prefer = 'below', label, nodeType, category, descriptor, params, hasError, errorMessages }: NodeTipProps) {
+  const { t } = useLocale()
   const ref = useRef<HTMLDivElement>(null)
   const [position, setPosition] = useState<Position | null>(null)
 
@@ -117,7 +120,7 @@ export function NodeTip({ rect, prefer = 'below', label, nodeType, category, des
   const inPorts = descriptor?.fan_in ? descriptor.in_ports ?? ['a', 'b'] : ['in']
   const outPorts = descriptor?.ports_out.length ? descriptor.ports_out : ['out']
   const status = hasError ? 'err' : missing > 0 ? 'warn' : 'ok'
-  const statusLabel = status === 'err' ? 'Error' : status === 'warn' ? 'Needs setup' : 'Ready'
+  const statusLabel = status === 'err' ? t('Lỗi', 'Error') : status === 'warn' ? t('Cần cấu hình', 'Needs setup') : t('Sẵn sàng', 'Ready')
   const libraryOptional = optional.slice(0, Math.max(0, MAX_LIBRARY_ROWS - required.length))
 
   useLayoutEffect(() => {
@@ -140,20 +143,20 @@ export function NodeTip({ rect, prefer = 'below', label, nodeType, category, des
         </span>
         <div className="ntip-id">
           <strong>{label}</strong>
-          <small>{nodeHint(nodeType) || category}</small>
+          <small>{nodeHint(nodeType) || categoryLabel(category)}</small>
         </div>
         {!isLibrary && <span className={cn('ntip-status', status)}>{statusLabel}</span>}
       </div>
 
       {required.length > 0 && (
         <div className="ntip-sec">
-          <h4>{isLibrary ? 'Needs' : 'Settings'}</h4>
+          <h4>{isLibrary ? t('Cần thiết lập', 'Needs') : t('Thiết lập', 'Settings')}</h4>
           {required.map(([key]) => {
             const shown = isLibrary ? null : preview(params[key])
             return (
               <div key={key} className="ntip-row">
                 <span className="ntip-key">{paramLabel(nodeType, key)}</span>
-                {isLibrary ? null : shown ? <span className="ntip-val">{shown}</span> : <span className="ntip-val miss">not set</span>}
+                {isLibrary ? null : shown ? <span className="ntip-val">{shown}</span> : <span className="ntip-val miss">{t('chưa đặt', 'not set')}</span>}
               </div>
             )
           })}
@@ -162,28 +165,28 @@ export function NodeTip({ rect, prefer = 'below', label, nodeType, category, des
 
       {isLibrary && libraryOptional.length > 0 && (
         <div className="ntip-sec">
-          <h4>Options</h4>
+          <h4>{t('Tùy chọn', 'Options')}</h4>
           {libraryOptional.map(([key]) => (
             <div key={key} className="ntip-row">
               <span className="ntip-key">{paramLabel(nodeType, key)}</span>
             </div>
           ))}
-          {optional.length > libraryOptional.length && <div className="ntip-more">+{optional.length - libraryOptional.length} more</div>}
+          {optional.length > libraryOptional.length && <div className="ntip-more">{t(`+${optional.length - libraryOptional.length} tùy chọn khác`, `+${optional.length - libraryOptional.length} more`)}</div>}
         </div>
       )}
 
       {!isLibrary && optionalSet > 0 && (
         <div className="ntip-sec">
           <div className="ntip-row">
-            <span className="ntip-key">Extra options</span>
-            <span className="ntip-val">{optionalSet} set</span>
+            <span className="ntip-key">{t('Tùy chọn nâng cao', 'Extra options')}</span>
+            <span className="ntip-val">{t(`đã đặt ${optionalSet}`, `${optionalSet} set`)}</span>
           </div>
         </div>
       )}
 
       <div className="ntip-io">
         <div>
-          <h4>In</h4>
+          <h4>{t('Vào', 'In')}</h4>
           <div className="ntip-ports">
             {inPorts.map((port) => (
               <span key={port} className="ntip-port">
@@ -193,7 +196,7 @@ export function NodeTip({ rect, prefer = 'below', label, nodeType, category, des
           </div>
         </div>
         <div>
-          <h4>Out</h4>
+          <h4>{t('Ra', 'Out')}</h4>
           <div className="ntip-ports">
             {outPorts.map((port) => (
               <span key={port} className="ntip-port">
@@ -211,10 +214,10 @@ export function NodeTip({ rect, prefer = 'below', label, nodeType, category, des
               {errorMessages.slice(0, 2).map((message, index) => (
                 <p key={index}>{message}</p>
               ))}
-              {errorMessages.length > 2 && <small>+{errorMessages.length - 2} more in the Errors tab</small>}
+              {errorMessages.length > 2 && <small>{t(`+${errorMessages.length - 2} lỗi khác trong tab Lỗi`, `+${errorMessages.length - 2} more in the Errors tab`)}</small>}
             </>
           ) : (
-            'Needs attention — see the Errors tab.'
+            t('Cần kiểm tra — xem chi tiết ở tab Lỗi.', 'Needs attention — see the Errors tab.')
           )}
         </div>
       )}

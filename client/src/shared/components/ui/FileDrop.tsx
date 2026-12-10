@@ -1,4 +1,5 @@
 import { DragEvent, useRef, useState } from 'react'
+import { useLocale } from '@/shared/hooks/useLocale'
 import { cn } from '@/shared/lib/cn'
 import { formatBytes } from '@/modules/billing/lib/format'
 
@@ -10,6 +11,7 @@ interface FileDropProps {
 }
 
 export function FileDrop({ file, onChange, accept, disabled }: FileDropProps) {
+  const { t } = useLocale()
   const inputRef = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
 
@@ -46,8 +48,8 @@ export function FileDrop({ file, onChange, accept, disabled }: FileDropProps) {
         </svg>
       </span>
       <span className="drop-text">
-        <strong>{file ? file.name : 'Choose a file or drop it here'}</strong>
-        <small>{file ? formatBytes(file.size) : 'CSV, Parquet, Arrow or JSON'}</small>
+        <strong>{file ? file.name : t('Chọn file hoặc kéo thả vào đây', 'Choose a file or drop it here')}</strong>
+        <small>{file ? formatBytes(file.size) : t('Hỗ trợ CSV, Parquet, Arrow hoặc JSON', 'CSV, Parquet, Arrow or JSON')}</small>
       </span>
     </button>
   )

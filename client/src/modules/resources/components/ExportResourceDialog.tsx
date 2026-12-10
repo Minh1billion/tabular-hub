@@ -1,11 +1,12 @@
 import { FormEvent, useEffect, useRef, useState } from 'react'
 import { Modal } from '@/shared/components/ui/Modal'
 import { Button } from '@/shared/components/ui/Button'
-import { Badge } from '@/shared/components/ui/Badge'
 import { Field } from '@/shared/components/ui/Field'
 import { Segmented } from '@/shared/components/ui/Segmented'
 import { TableIcon } from '@/shared/components/ui/icons'
+import { useLocale } from '@/shared/hooks/useLocale'
 import { cn } from '@/shared/lib/cn'
+import { RunBadge } from '@/modules/runs/components/RunBadge'
 import { useRunTracking } from '@/modules/runs/hooks-tracking'
 import { useRunEventHistory } from '@/modules/runs/hooks-event-history'
 import { useExportDownloadUrl, useExportResource } from '../hooks'
@@ -21,6 +22,7 @@ interface ExportResourceDialogProps {
 }
 
 export function ExportResourceDialog({ workspaceId, resourceKey, onClose }: ExportResourceDialogProps) {
+  const { t } = useLocale()
   const [format, setFormat] = useState('csv')
   const [downloaded, setDownloaded] = useState(false)
   const downloadedRef = useRef(false)
@@ -81,7 +83,7 @@ export function ExportResourceDialog({ workspaceId, resourceKey, onClose }: Expo
   }
 
   return (
-    <Modal title="Export dataset" onClose={onClose}>
+    <Modal title={t('Xuất dataset', 'Export dataset')} onClose={onClose}>
       <form onSubmit={handleSubmit}>
         <div className="dlg-status" style={{ background: 'var(--white)' }}>
           <span className="cat-tile" data-cat="IO" style={{ width: 28, height: 28, border: 'var(--edge-thin)', borderRadius: 7 }}>
@@ -90,7 +92,7 @@ export function ExportResourceDialog({ workspaceId, resourceKey, onClose }: Expo
           <span className="grow font-mono font-semibold">{resourceKey}</span>
         </div>
 
-        <Field label="Format">
+        <Field label={t('Định dạng', 'Format')}>
           <Segmented value={format} options={FORMATS} onChange={handleFormatChange} className={cn(running && 'pointer-events-none opacity-60')} />
         </Field>
 
@@ -99,33 +101,32 @@ export function ExportResourceDialog({ workspaceId, resourceKey, onClose }: Expo
             <div className="bar indet">
               <i />
             </div>
-            <small>Preparing {downloadFilename}…</small>
+            <small>{t(`Đang chuẩn bị ${downloadFilename}…`, `Preparing ${downloadFilename}…`)}</small>
           </div>
         )}
 
         {exportResource.isError && <div className="dlg-status fail">{exportResource.error.message}</div>}
         {isDownloadError && (
           <div className="dlg-status fail">
-            {downloadError instanceof Error ? downloadError.message : 'Failed to prepare download link'}
+            {downloadError instanceof Error ? downloadError.message : t('Không thể tạo liên kết tải xuống', 'Failed to prepare download link')}
           </div>
         )}
 
         {run && (
           <div className={cn('dlg-status', failed && 'fail', completed && 'ok')}>
-            <Badge tone={failed ? 'error' : completed ? 'success' : 'pending'}>
-              <i className={cn('bdot', running && 'live')} />
-              {run.status}
-            </Badge>
-            {failed && <span className="grow">{errorMessage ?? 'Export failed'}</span>}
+            <RunBadge status={run.status} />
+            {failed && <span className="grow">{errorMessage ?? t('Xuất dữ liệu thất bại', 'Export failed')}</span>}
             {completed && (
-              <span className="grow">{downloadUrl ? `Downloading ${downloadFilename}…` : 'Preparing download link…'}</span>
+              <span className="grow">
+                {downloadUrl ? t(`Đang tải xuống ${downloadFilename}…`, `Downloading ${downloadFilename}…`) : t('Đang chuẩn bị liên kết tải xuống…', 'Preparing download link…')}
+              </span>
             )}
           </div>
         )}
 
         <div className="modal-actions">
           <Button type="button" variant="outline" size="sm" onClick={onClose}>
-            {completed ? 'Close' : 'Cancel'}
+            {completed ? t('Đóng', 'Close') : t('Hủy', 'Cancel')}
           </Button>
           {completed ? (
             downloadUrl ? (
@@ -135,20 +136,20 @@ export function ExportResourceDialog({ workspaceId, resourceKey, onClose }: Expo
                 className="btn btn-primary btn-sm"
                 onClick={() => window.dispatchEvent(new Event(TOUR_EXPORT_DONE_EVENT))}
               >
-                Download again
+                {t('Tải xuống lại', 'Download again')}
               </a>
             ) : isDownloadError ? (
               <Button type="button" size="sm" onClick={() => refetchDownloadUrl()}>
-                Retry link
+                {t('Thử lại liên kết', 'Retry link')}
               </Button>
             ) : (
               <Button type="button" size="sm" loading={isPreparingDownload} disabled>
-                Preparing…
+                {t('Đang chuẩn bị…', 'Preparing…')}
               </Button>
             )
           ) : (
             <Button type="submit" size="sm" loading={exportResource.isPending} disabled={exportResource.isPending || running}>
-              {exportResource.isPending ? 'Starting…' : running ? 'Exporting…' : 'Export'}
+              {exportResource.isPending ? t('Đang bắt đầu…', 'Starting…') : running ? t('Đang xuất…', 'Exporting…') : t('Tải xuống', 'Export')}
             </Button>
           )}
         </div>

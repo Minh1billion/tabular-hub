@@ -1,3 +1,4 @@
+import { tr } from '@/shared/lib/i18n'
 import { SchemaColumn } from '../../types'
 import { valueKind } from './params'
 
@@ -86,15 +87,15 @@ export function lintDisplay(display: string, columns: SchemaColumn[]): string | 
     if (char === ')') depth -= 1
     if (depth < 0) break
   }
-  if (depth !== 0) return 'Parentheses are not balanced.'
-  if (/["']/.test(code.replace(/""/g, ''))) return 'A quote is not closed.'
-  if (/[[\]]/.test(code.replace(/\[[^\]]*\]/g, ''))) return 'A column name is not closed. Pick one from the list.'
-  if (/[&|~]/.test(code)) return 'Use and, or, not instead of & | ~.'
-  if (/\*\*|\/\//.test(code)) return 'Only + - * / % are supported as arithmetic operators.'
+  if (depth !== 0) return tr('Dấu ngoặc đơn chưa cân bằng.', 'Parentheses are not balanced.')
+  if (/["']/.test(code.replace(/""/g, ''))) return tr('Dấu nháy chưa được đóng.', 'A quote is not closed.')
+  if (/[[\]]/.test(code.replace(/\[[^\]]*\]/g, ''))) return tr('Tên cột chưa đóng ngoặc vuông ]. Hãy chọn cột từ danh sách.', 'A column name is not closed. Pick one from the list.')
+  if (/[&|~]/.test(code)) return tr('Hãy dùng and, or, not thay cho & | ~.', 'Use and, or, not instead of & | ~.')
+  if (/\*\*|\/\//.test(code)) return tr('Chỉ hỗ trợ các phép tính + - * / %.', 'Only + - * / % are supported as arithmetic operators.')
   if (columns.length > 0) {
     const known = new Set(columns.map((column) => column.name))
     for (const match of code.matchAll(/\[([^\]]*)\]/g)) {
-      if (!known.has(match[1])) return `Column "${match[1]}" is not in the input of this node.`
+      if (!known.has(match[1])) return tr(`Cột "${match[1]}" không có trong dữ liệu đầu vào của node này.`, `Column "${match[1]}" is not in the input of this node.`)
     }
   }
   return null
@@ -192,7 +193,12 @@ export function describeFilter(model: FilterModel, columns: SchemaColumn[]): str
     const shown = kind === 'text' ? `“${row.value}”` : kind === 'boolean' ? row.value : literal
     pieces.push(`${column.name} ${COMPARE_LABELS[row.op]} ${shown}`)
   }
-  return pieces.length === 0 ? '' : `Keeps rows where ${pieces.join(model.join === 'and' ? ' and ' : ' or ')}.`
+  return pieces.length === 0
+    ? ''
+    : tr(
+        `Giữ các dòng thỏa ${pieces.join(model.join === 'and' ? ' và ' : ' hoặc ')}.`,
+        `Keeps rows where ${pieces.join(model.join === 'and' ? ' and ' : ' or ')}.`,
+      )
 }
 
 export function emptyArithmetic(): ArithmeticModel {
@@ -232,5 +238,8 @@ export function serializeArithmetic(model: ArithmeticModel, columns: SchemaColum
 export function describeArithmetic(model: ArithmeticModel, columns: SchemaColumn[]): string {
   if (serializeArithmetic(model, columns) === '') return ''
   const label = (operand: Operand) => operand.value.trim()
-  return `Adds a column equal to ${label(model.left)} ${ARITH_LABELS[model.op]} ${label(model.right)}.`
+  return tr(
+    `Tạo cột mới bằng ${label(model.left)} ${ARITH_LABELS[model.op]} ${label(model.right)}.`,
+    `Adds a column equal to ${label(model.left)} ${ARITH_LABELS[model.op]} ${label(model.right)}.`,
+  )
 }

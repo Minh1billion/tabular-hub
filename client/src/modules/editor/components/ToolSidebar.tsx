@@ -3,6 +3,7 @@ import { cn } from '@/shared/lib/cn'
 import { NodeLibrary } from '@/modules/editor/types'
 import { useHotkeys } from '@/shared/hooks/useHotkeys'
 import { isMobileViewport } from '@/shared/hooks/useIsMobile'
+import { useLocale } from '@/shared/hooks/useLocale'
 import { NODE_ADDED_EVENT } from '@/modules/editor/nodes/lib/usePaletteDrag'
 import { bind } from '../shortcuts'
 import { EdgeToggle } from '@/shared/components/ui/EdgeToggle'
@@ -14,11 +15,6 @@ import { ResourceInspector } from '@/modules/resources/components/ResourceInspec
 
 type ToolTab = 'nodes' | 'resources'
 
-const TABS: { id: ToolTab; label: string; Icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
-  { id: 'nodes', label: 'Nodes', Icon: NodesIcon },
-  { id: 'resources', label: 'Resources', Icon: TableIcon },
-]
-
 interface ToolSidebarProps {
   workspaceId: string
   nodeLibrary?: NodeLibrary
@@ -26,6 +22,11 @@ interface ToolSidebarProps {
 }
 
 export function ToolSidebar({ workspaceId, nodeLibrary, readOnly = false }: ToolSidebarProps) {
+  const { t } = useLocale()
+  const tabs: { id: ToolTab; label: string; Icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
+    { id: 'nodes', label: 'Nodes', Icon: NodesIcon },
+    { id: 'resources', label: t('Tài nguyên', 'Resources'), Icon: TableIcon },
+  ]
   const [isOpen, setIsOpen] = useState(() => !isMobileViewport())
   const [activeTab, setActiveTab] = useState<ToolTab>(() => (localStorage.getItem('toolSidebar.tab') as ToolTab | null) ?? 'nodes')
   const [activeResourceKey, setActiveResourceKey] = useState<string | null>(() =>
@@ -78,14 +79,14 @@ export function ToolSidebar({ workspaceId, nodeLibrary, readOnly = false }: Tool
     setIsOpen(true)
   }
 
-  const current = TABS.find((tab) => tab.id === activeTab) ?? TABS[0]
+  const current = tabs.find((tab) => tab.id === activeTab) ?? tabs[0]
 
   return (
     <>
       <aside className={cn('ed-tools', !isOpen && 'closed')}>
-        <EdgeToggle collapsed={!isOpen} onClick={() => setIsOpen((open) => !open)} label={isOpen ? 'Collapse panel' : 'Expand panel'} />
-        <nav className="tool-rail" aria-label="Editor tools">
-          {TABS.map(({ id, label, Icon }) => (
+        <EdgeToggle collapsed={!isOpen} onClick={() => setIsOpen((open) => !open)} label={isOpen ? t('Thu gọn bảng', 'Collapse panel') : t('Mở rộng bảng', 'Expand panel')} />
+        <nav className="tool-rail" aria-label={t('Công cụ thiết kế', 'Editor tools')}>
+          {tabs.map(({ id, label, Icon }) => (
             <button
               key={id}
               type="button"

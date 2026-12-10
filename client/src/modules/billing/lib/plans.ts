@@ -1,4 +1,5 @@
 import { ApiError } from '@/shared/lib/api-client'
+import { tr } from '@/shared/lib/i18n'
 import { Plan, PlanTier, Subscription } from '../types'
 import { formatBytes } from './format'
 
@@ -42,9 +43,9 @@ export function limitValue(reason: LimitReason, limits: PlanLimits): number {
 }
 
 export function describeLimit(reason: LimitReason, value: number): string {
-  if (reason === 'workspaces') return `${value} workspace${value === 1 ? '' : 's'}`
-  if (reason === 'file-size') return `up to ${formatBytes(value)} per file`
-  return `${formatBytes(value)} of total storage`
+  if (reason === 'workspaces') return tr(`${value} Workspace`, `${value} workspace${value === 1 ? '' : 's'}`)
+  if (reason === 'file-size') return tr(`tối đa ${formatBytes(value)} mỗi file`, `up to ${formatBytes(value)} per file`)
+  return tr(`tổng dung lượng lưu trữ ${formatBytes(value)}`, `${formatBytes(value)} of total storage`)
 }
 
 export function limitReasonFromError(error: unknown): LimitReason | null {

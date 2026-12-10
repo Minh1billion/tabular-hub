@@ -1,5 +1,6 @@
 import { KeyboardEvent, ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useLocale } from '@/shared/hooks/useLocale'
 import { cn } from '@/shared/lib/cn'
 import { CheckIcon, ChevronIcon, SearchIcon } from './icons'
 
@@ -36,7 +37,10 @@ const MENU_MIN_WITH_HINT = 240
 const GAP = 6
 const EDGE = 8
 
-export function Select({ value, options, onChange, placeholder = 'Select…', emptyText = 'No options', searchable, loading, disabled, className, ariaLabel }: SelectProps) {
+export function Select({ value, options, onChange, placeholder, emptyText, searchable, loading, disabled, className, ariaLabel }: SelectProps) {
+  const { t } = useLocale()
+  const resolvedPlaceholder = placeholder ?? t('Chọn…', 'Select…')
+  const resolvedEmptyText = emptyText ?? t('Không có tùy chọn', 'No options')
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -163,9 +167,9 @@ export function Select({ value, options, onChange, placeholder = 'Select…', em
         onKeyDown={onTriggerKey}
       >
         {selected?.icon && <span className="sel-ico">{selected.icon}</span>}
-        <span className={cn('sel-val', !value && 'ph')}>{selected?.label ?? (value || placeholder)}</span>
+        <span className={cn('sel-val', !value && 'ph')}>{selected?.label ?? (value || resolvedPlaceholder)}</span>
         {selected?.hint && <span className="sel-hint">{selected.hint}</span>}
-        {missing && <span className="sel-flag">missing</span>}
+        {missing && <span className="sel-flag">{t('thiếu', 'missing')}</span>}
         <ChevronIcon className="sel-chev" />
       </button>
 
@@ -185,7 +189,7 @@ export function Select({ value, options, onChange, placeholder = 'Select…', em
                 <input
                   ref={searchRef}
                   value={query}
-                  placeholder="Search…"
+                  placeholder={t('Tìm kiếm…', 'Search…')}
                   onChange={(e) => {
                     setQuery(e.target.value)
                     setActive(0)
@@ -194,8 +198,8 @@ export function Select({ value, options, onChange, placeholder = 'Select…', em
               </div>
             )}
             <div ref={listRef} className="sel-list" role="listbox">
-              {loading && <div className="sel-empty">Loading…</div>}
-              {!loading && visible.length === 0 && <div className="sel-empty">{query ? `No match for “${query}”` : emptyText}</div>}
+              {loading && <div className="sel-empty">{t('Đang tải…', 'Loading…')}</div>}
+              {!loading && visible.length === 0 && <div className="sel-empty">{query ? t(`Không khớp với “${query}”`, `No match for “${query}”`) : resolvedEmptyText}</div>}
               {!loading &&
                 visible.map((option, index) => (
                   <div

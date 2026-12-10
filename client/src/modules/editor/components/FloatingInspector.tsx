@@ -1,6 +1,7 @@
 import { PointerEvent as ReactPointerEvent, ReactNode, useEffect, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { useIsMobile } from '@/shared/hooks/useIsMobile'
+import { useLocale } from '@/shared/hooks/useLocale'
 import { IconButton } from '@/shared/components/ui/IconButton'
 import { ChevronIcon, CloseIcon } from '@/shared/components/ui/icons'
 
@@ -43,6 +44,7 @@ interface FloatingInspectorProps {
 }
 
 export function FloatingInspector({ children, title, category, onClose }: FloatingInspectorProps) {
+  const { t } = useLocale()
   const [pos, setPos] = useState(initialPos)
   const [collapsed, setCollapsed] = useState(false)
   const isMobile = useIsMobile()
@@ -99,12 +101,12 @@ export function FloatingInspector({ children, title, category, onClose }: Floati
           <circle cx="5" cy="12" r="1.3" />
           <circle cx="11" cy="12" r="1.3" />
         </svg>
-        {title ?? <span className="fi-title">Inspector</span>}
+        {title ?? <span className="fi-title">{t('Thiết lập', 'Inspector')}</span>}
         <div className="fi-tools">
-          <IconButton size="sm" flat className="fold" tip={collapsed ? 'Expand' : 'Collapse'} onClick={() => setCollapsed((current) => !current)}>
+          <IconButton size="sm" flat className="fold" tip={collapsed ? t('Mở rộng', 'Expand') : t('Thu gọn', 'Collapse')} onClick={() => setCollapsed((current) => !current)}>
             <ChevronIcon />
           </IconButton>
-          <IconButton size="sm" flat tip="Close" onClick={onClose}>
+          <IconButton size="sm" flat tip={t('Đóng', 'Close')} onClick={onClose}>
             <CloseIcon />
           </IconButton>
         </div>

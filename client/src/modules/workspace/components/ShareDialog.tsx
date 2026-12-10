@@ -9,6 +9,8 @@ import { Select } from '@/shared/components/ui/Select'
 import { TrashIcon } from '@/shared/components/ui/icons'
 import { useClickOutside } from '@/shared/hooks/useClickOutside'
 import { useDebounce } from '@/shared/hooks/useDebounce'
+import { TranslateFn, useLocale } from '@/shared/hooks/useLocale'
+import { tr } from '@/shared/lib/i18n'
 import {
   useInviteMember,
   useRemoveMember,
@@ -39,15 +41,12 @@ interface PendingInviteTarget {
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 
-const ROLE_LABELS: Record<AssignableWorkspaceRole, string> = {
-  member: 'Can edit',
-  viewer: 'Can view',
+function roleLabel(role: AssignableWorkspaceRole, t: TranslateFn): string {
+  return role === 'viewer' ? t('Chỉ xem', 'Can view') : t('chỉnh sửa', 'Can edit')
 }
 
-const ROLE_OPTIONS = (Object.keys(ROLE_LABELS) as AssignableWorkspaceRole[]).map((value) => ({ value, label: ROLE_LABELS[value] }))
-
 function messageOf(error: unknown) {
-  return error instanceof Error ? error.message : 'Something went wrong. Please try again.'
+  return error instanceof Error ? error.message : tr('Đã xảy ra lỗi. Vui lòng thử lại.', 'Something went wrong. Please try again.')
 }
 
 function PersonRow({
@@ -59,6 +58,7 @@ function PersonRow({
   roleControl?: ReactNode
   action?: ReactNode
 }) {
+  const { t } = useLocale()
   const label = member.display_name || member.email
   return (
     <li className="sh-row">
@@ -67,29 +67,35 @@ function PersonRow({
         <b>{label}</b>
         {member.display_name && <small>{member.email}</small>}
       </div>
-      {roleControl ?? <Badge tone="team">Owner</Badge>}
+      {roleControl ?? <Badge tone="team">{t('Chủ sở hữu', 'Owner')}</Badge>}
       {action}
     </li>
   )
 }
 
 function InvitationRow({ invitation, action }: { invitation: WorkspaceInvitation; action: ReactNode }) {
+  const { t } = useLocale()
   const expired = invitation.status === 'expired'
   return (
     <li className="sh-row">
       <Avatar name={invitation.email} size={30} />
       <div className="sh-who">
         <b>{invitation.email}</b>
-        <small>{expired ? 'Invitation expired' : `Expires ${formatRelative(invitation.expires_at)}`}</small>
+        <small>{expired ? t('Lời mời đã hết hạn', 'Invitation expired') : t(`Hết hạn ${formatRelative(invitation.expires_at)}`, `Expires ${formatRelative(invitation.expires_at)}`)}</small>
       </div>
-      <Badge tone="personal">{ROLE_LABELS[invitation.role] ?? 'Can edit'}</Badge>
-      <Badge tone={expired ? 'error' : 'pending'}>{expired ? 'Expired' : 'Pending'}</Badge>
+      <Badge tone="personal">{roleLabel(invitation.role ?? 'member', t)}</Badge>
+      <Badge tone={expired ? 'error' : 'pending'}>{expired ? t('Hết hạn', 'Expired') : t('Đang chờ', 'Pending')}</Badge>
       {action}
     </li>
   )
 }
 
 export function ShareDialog({ workspace, onClose }: ShareDialogProps) {
+  const { t } = useLocale()
+  const roleOptions: { value: AssignableWorkspaceRole; label: string }[] = [
+    { value: 'member', label: roleLabel('member', t) },
+    { value: 'viewer', label: roleLabel('viewer', t) },
+  ]
   const { data, isLoading, isError, error, refetch } = useWorkspaceMembers(workspace.id)
   const invite = useInviteMember(workspace.id)
   const updateRole = useUpdateMemberRole(workspace.id)
@@ -130,7 +136,7 @@ export function ShareDialog({ workspace, onClose }: ShareDialogProps) {
     const value = email.trim()
     if (!value || invite.isPending) return
     if (!EMAIL_PATTERN.test(value)) {
-      setFormError('Enter a valid email address.')
+      setFormError(t('Vui lòng nhập địa chỉ email hợp lệ.', 'Enter a valid email address.'))
       return
     }
     const normalized = value.toLowerCase()
@@ -205,11 +211,11 @@ export function ShareDialog({ workspace, onClose }: ShareDialogProps) {
   }
 
   return (
-    <Modal title={`Share "${workspace.name}"`} onClose={onClose} className="sh-modal">
+    <Modal title={t(`Chia sẻ "${workspace.name}"`, `Share "${workspace.name}"`)} onClose={onClose} className="sh-modal">
       <form onSubmit={handlePrepareInvite}>
         <div className="field">
           <label className="field-label" htmlFor="share-email">
-            Invite by email
+            {t('Mời qua email', 'Invite by email')}
           </label>
           <div className="sh-invite">
             <div ref={inputWrapRef} className="sh-input-wrap">
@@ -232,7 +238,7 @@ export function ShareDialog({ workspace, onClose }: ShareDialogProps) {
                 maxLength={254}
               />
               {showSuggestions && (
-                <ul className="sh-suggest" role="listbox" aria-label="Suggested users">
+                <ul className="sh-suggest" role="listbox" aria-label={t('Người dùng gợi ý', 'Suggested users')}>
                   {suggestions.map((user, index) => {
                     const label = user.display_name || user.email
                     return (
@@ -257,26 +263,29 @@ export function ShareDialog({ workspace, onClose }: ShareDialogProps) {
             </div>
             <div className="sh-role">
               <Select
-                ariaLabel="Permission level"
+                ariaLabel={t('Mức quyền truy cập', 'Permission level')}
                 value={role}
-                options={ROLE_OPTIONS}
+                options={roleOptions}
                 onChange={(value) => setRole(value as AssignableWorkspaceRole)}
               />
             </div>
             {!confirmTarget && (
               <Button type="submit" size="sm" disabled={!email.trim() || invite.isPending}>
-                Invite
+                {t('Mời', 'Invite')}
               </Button>
             )}
           </div>
           <span className="hint">
-            Editors can modify pipelines, datasets, and runs. Viewers have read-only access. Only you can rename, delete, or share.
+            {t(
+              'Người chỉnh sửa có thể sửa pipeline, dataset và chạy luồng. Người chỉ xem chỉ có quyền đọc. Chỉ bạn mới được đổi tên, xóa hoặc chia sẻ.',
+              'Editors can modify pipelines, datasets, and runs. Viewers have read-only access. Only you can rename, delete, or share.',
+            )}
           </span>
         </div>
 
         {confirmTarget && (
           <div className="sh-confirm">
-            <div className="sh-confirm-head">Confirm invitation</div>
+            <div className="sh-confirm-head">{t('Xác nhận lời mời', 'Confirm invitation')}</div>
             <div className="sh-confirm-user">
               <Avatar
                 name={confirmTarget.user?.display_name || confirmTarget.email}
@@ -287,11 +296,11 @@ export function ShareDialog({ workspace, onClose }: ShareDialogProps) {
                 <b>{confirmTarget.user?.display_name || confirmTarget.email}</b>
                 <small>
                   {confirmTarget.user
-                    ? `${confirmTarget.user.email} · Existing account (immediate access)`
-                    : 'No account yet · Will get access on sign-in'}
+                    ? t(`${confirmTarget.user.email} · Tài khoản đã có (cấp quyền ngay)`, `${confirmTarget.user.email} · Existing account (immediate access)`)
+                    : t('Chưa có tài khoản · Sẽ nhận quyền ngay khi đăng nhập', 'No account yet · Will get access on sign-in')}
                 </small>
               </div>
-              <Badge tone="team">{ROLE_LABELS[role]}</Badge>
+              <Badge tone="team">{roleLabel(role, t)}</Badge>
             </div>
             <div className="sh-confirm-actions">
               <Button
@@ -301,10 +310,10 @@ export function ShareDialog({ workspace, onClose }: ShareDialogProps) {
                 disabled={invite.isPending}
                 onClick={() => setConfirmTarget(null)}
               >
-                Cancel
+                {t('Hủy', 'Cancel')}
               </Button>
               <Button type="button" size="sm" loading={invite.isPending} onClick={handleConfirmInvite}>
-                Confirm &amp; Invite
+                {t('Xác nhận & Mời', 'Confirm & Invite')}
               </Button>
             </div>
           </div>
@@ -315,16 +324,22 @@ export function ShareDialog({ workspace, onClose }: ShareDialogProps) {
           <div className="sh-note">
             <p>
               {result.value.member
-                ? `${result.email} now has "${ROLE_LABELS[result.role]}" access to this workspace.`
-                : `Invitation created for ${result.email} (${ROLE_LABELS[result.role]}). They get access when they sign in with this email.`}
+                ? t(
+                    `${result.email} đã được cấp quyền "${roleLabel(result.role, t)}" vào Workspace này.`,
+                    `${result.email} now has "${roleLabel(result.role, t)}" access to this workspace.`,
+                  )
+                : t(
+                    `Đã tạo lời mời cho ${result.email} (${roleLabel(result.role, t)}). Người này sẽ có quyền truy cập khi đăng nhập bằng email này.`,
+                    `Invitation created for ${result.email} (${roleLabel(result.role, t)}). They get access when they sign in with this email.`,
+                  )}
             </p>
             {!result.value.email_sent && (
               <p className="sh-warn">
-                The email could not be sent.{' '}
+                {t('Không thể gửi email tự động.', 'The email could not be sent.')}{' '}
                 <button type="button" className="sh-link" onClick={() => copyLink(result.value.invite_url)}>
-                  {copied ? 'Link copied' : 'Copy the link'}
+                  {copied ? t('Đã sao chép liên kết', 'Link copied') : t('Sao chép liên kết', 'Copy the link')}
                 </button>{' '}
-                and send it yourself.
+                {t('và gửi trực tiếp cho họ.', 'and send it yourself.')}
               </p>
             )}
           </div>
@@ -332,13 +347,13 @@ export function ShareDialog({ workspace, onClose }: ShareDialogProps) {
       </form>
 
       <div className="sh-section">
-        <h3>People with access</h3>
+        <h3>{t('Những người có quyền truy cập', 'People with access')}</h3>
         {isLoading && <div className="skeleton" style={{ height: 96 }} />}
         {isError && (
           <p className="err m-0">
             {messageOf(error)}{' '}
             <button type="button" className="sh-link" onClick={() => refetch()}>
-              Try again
+              {t('Thử lại', 'Try again')}
             </button>
           </p>
         )}
@@ -356,10 +371,10 @@ export function ShareDialog({ workspace, onClose }: ShareDialogProps) {
                     <div className="sh-role sh-role-inline">
                       <Select
                         className="sel-sm"
-                        ariaLabel={`Permission for ${member.display_name || member.email}`}
+                        ariaLabel={t(`Quyền truy cập của ${member.display_name || member.email}`, `Permission for ${member.display_name || member.email}`)}
                         value={memberRole}
                         disabled={updating}
-                        options={ROLE_OPTIONS}
+                        options={roleOptions}
                         onChange={(value) => handleRoleChange(member.user_id, value as AssignableWorkspaceRole)}
                       />
                     </div>
@@ -369,7 +384,7 @@ export function ShareDialog({ workspace, onClose }: ShareDialogProps) {
                       size="sm"
                       flat
                       tone="danger"
-                      tip="Remove access"
+                      tip={t('Gỡ quyền truy cập', 'Remove access')}
                       disabled={remove.isPending && remove.variables === member.user_id}
                       onClick={() => handleRemove(member.user_id)}
                     >
@@ -388,7 +403,7 @@ export function ShareDialog({ workspace, onClose }: ShareDialogProps) {
                     size="sm"
                     flat
                     tone="danger"
-                    tip="Revoke invitation"
+                    tip={t('Thu hồi lời mời', 'Revoke invitation')}
                     disabled={revoke.isPending && revoke.variables === invitation.id}
                     onClick={() => handleRevoke(invitation.id)}
                   >
@@ -404,7 +419,7 @@ export function ShareDialog({ workspace, onClose }: ShareDialogProps) {
 
       <div className="modal-actions">
         <Button type="button" variant="outline" size="sm" onClick={onClose}>
-          Done
+          {t('Xong', 'Done')}
         </Button>
       </div>
     </Modal>

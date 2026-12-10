@@ -28,6 +28,7 @@ import { CategoryIcon, categoryOf } from '../nodes/category'
 import { GraphConnection, GraphNode, GraphSpec } from '../types'
 import { useHotkeys } from '@/shared/hooks/useHotkeys'
 import { useIsMobile } from '@/shared/hooks/useIsMobile'
+import { useLocale } from '@/shared/hooks/useLocale'
 import { bind } from '../shortcuts'
 import { LayoutIcon } from '@/shared/components/ui/icons'
 import { autoLayout } from '../lib/autoLayout'
@@ -186,6 +187,7 @@ export function Canvas({
   readOnly = false,
 }: CanvasProps) {
   const isMobile = useIsMobile()
+  const { t } = useLocale()
   const panKeyPressed = useKeyPress('Space')
   const locksRef = useRef(locks)
   locksRef.current = locks
@@ -788,9 +790,9 @@ export function Canvas({
         <Controls showInteractive={false} />
         {!readOnly && (
           <Panel position="top-right">
-            <Button variant="outline" size="sm" disabled={nodes.length < 2} onClick={autoArrange} title="Arrange nodes left to right">
+            <Button variant="outline" size="sm" disabled={nodes.length < 2} onClick={autoArrange} title={t('Sắp xếp tự động các node từ trái sang phải', 'Arrange nodes left to right')}>
               <LayoutIcon className="w-4 h-4" />
-              Auto layout
+              {t('Tự căn chỉnh', 'Auto layout')}
             </Button>
           </Panel>
         )}
@@ -816,12 +818,16 @@ export function Canvas({
                 <CategoryIcon category="IO" className="w-5 h-5" />
               </span>
             </div>
-            <h3>{readOnly ? 'This pipeline is empty' : 'Start your pipeline'}</h3>
-            <p>{readOnly ? 'Nodes added by the workspace members will appear here.' : 'Drag a node from the library onto the canvas and connect it to build your first flow.'}</p>
+            <h3>{readOnly ? t('Pipeline này đang trống', 'This pipeline is empty') : t('Bắt đầu thiết kế pipeline', 'Start your pipeline')}</h3>
+            <p>
+              {readOnly
+                ? t('Các node do thành viên trong Workspace thêm vào sẽ hiển thị tại đây.', 'Nodes added by the workspace members will appear here.')
+                : t('Kéo một node từ thư viện bên trái lên canvas và nối chúng lại để tạo luồng xử lý đầu tiên.', 'Drag a node from the library onto the canvas and connect it to build your first flow.')}
+            </p>
             {!readOnly && (
               <span className="empty-hint">
                 <kbd>/</kbd>
-                search nodes
+                {t('tìm kiếm node', 'search nodes')}
               </span>
             )}
           </div>
@@ -835,7 +841,7 @@ export function Canvas({
           onClose={closeMenu}
           items={[
             {
-              label: 'Rename node',
+              label: t('Đổi tên node', 'Rename node'),
               onClick: () =>
                 setNodes((current) =>
                   current.map((node) =>
@@ -843,7 +849,7 @@ export function Canvas({
                   ),
                 ),
             },
-            { label: 'Delete node', destructive: true, onClick: () => deleteNode(contextMenu.id) },
+            { label: t('Xóa node', 'Delete node'), destructive: true, onClick: () => deleteNode(contextMenu.id) },
           ]}
         />
       )}
@@ -853,7 +859,7 @@ export function Canvas({
           x={contextMenu.x}
           y={contextMenu.y}
           onClose={closeMenu}
-          items={[{ label: 'Delete connection', destructive: true, onClick: () => deleteEdge(contextMenu.id) }]}
+          items={[{ label: t('Xóa kết nối', 'Delete connection'), destructive: true, onClick: () => deleteEdge(contextMenu.id) }]}
         />
       )}
     </div>

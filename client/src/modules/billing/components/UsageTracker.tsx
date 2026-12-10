@@ -1,5 +1,6 @@
 import { Link, useParams } from 'react-router-dom'
 import { ArrowRightIcon } from '@/shared/components/ui/icons'
+import { useLocale } from '@/shared/hooks/useLocale'
 import { cn } from '@/shared/lib/cn'
 import { useWorkspacePlan } from '../hooks-workspace-plan'
 import { formatBytes } from '../lib/format'
@@ -11,6 +12,7 @@ function percentOf(used: number, max: number) {
 }
 
 export function UsageTracker() {
+  const { t } = useLocale()
   const { id: activeId } = useParams<{ id: string }>()
   const { subscription: sub, isShared: sharedWorkspace } = useWorkspacePlan(activeId)
 
@@ -19,7 +21,10 @@ export function UsageTracker() {
   const wsPct = percentOf(sub.workspace_count, sub.max_workspaces)
   const stPct = percentOf(sub.storage_used_bytes, sub.max_total_storage_bytes)
   const near = wsPct >= NEAR_LIMIT || stPct >= NEAR_LIMIT
-  const summary = `${sharedWorkspace ? "Owner's " : ''}${sub.tier} plan: ${sub.workspace_count}/${sub.max_workspaces} workspaces, ${formatBytes(sub.storage_used_bytes)} of ${formatBytes(sub.max_total_storage_bytes)} storage`
+  const summary = t(
+    `Gói ${sub.tier}${sharedWorkspace ? ' của chủ Workspace' : ''}: ${sub.workspace_count}/${sub.max_workspaces} Workspace, đã dùng ${formatBytes(sub.storage_used_bytes)}/${formatBytes(sub.max_total_storage_bytes)} lưu trữ`,
+    `${sharedWorkspace ? "Owner's " : ''}${sub.tier} plan: ${sub.workspace_count}/${sub.max_workspaces} workspaces, ${formatBytes(sub.storage_used_bytes)} of ${formatBytes(sub.max_total_storage_bytes)} storage`,
+  )
 
   const content = (
     <>
@@ -45,14 +50,20 @@ export function UsageTracker() {
 
   if (sharedWorkspace) {
     return (
-      <span className={cn('usage-chip tip-host', near && 'warn')} data-tip="Workspace owner's plan" data-side="bottom" aria-label={summary}>
+      <span className={cn('usage-chip tip-host', near && 'warn')} data-tip={t('Gói của chủ Workspace', "Workspace owner's plan")} data-side="bottom" aria-label={summary}>
         {content}
       </span>
     )
   }
 
   return (
-    <Link to="/billing" className={cn('usage-chip tip-host', near && 'warn')} data-tip={near ? 'Near your limit — view plans' : 'Usage & plan'} data-side="bottom" aria-label={summary}>
+    <Link
+      to="/billing"
+      className={cn('usage-chip tip-host', near && 'warn')}
+      data-tip={near ? t('Sắp hết hạn mức — xem các gói', 'Near your limit — view plans') : t('Hạn mức & gói', 'Usage & plan')}
+      data-side="bottom"
+      aria-label={summary}
+    >
       {content}
       <ArrowRightIcon className="uc-go" />
     </Link>

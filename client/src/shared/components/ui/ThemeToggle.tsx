@@ -1,14 +1,16 @@
 import { ReactNode } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { ThemePreference } from '@/shared/lib/theme'
+import { useLocale } from '@/shared/hooks/useLocale'
 import { useTheme } from '@/shared/hooks/useTheme'
 
 const ICON_PROPS = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
-const OPTIONS: { value: ThemePreference; label: string; icon: ReactNode }[] = [
+const OPTIONS: { value: ThemePreference; label: string; viLabel: string; icon: ReactNode }[] = [
   {
     value: 'light',
     label: 'Light',
+    viLabel: 'Sáng',
     icon: (
       <svg {...ICON_PROPS}>
         <circle cx="12" cy="12" r="4" />
@@ -19,6 +21,7 @@ const OPTIONS: { value: ThemePreference; label: string; icon: ReactNode }[] = [
   {
     value: 'dark',
     label: 'Dark',
+    viLabel: 'Tối',
     icon: (
       <svg {...ICON_PROPS}>
         <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
@@ -28,6 +31,7 @@ const OPTIONS: { value: ThemePreference; label: string; icon: ReactNode }[] = [
   {
     value: 'system',
     label: 'System',
+    viLabel: 'Hệ thống',
     icon: (
       <svg {...ICON_PROPS}>
         <rect x="3" y="4" width="18" height="12" rx="2" />
@@ -44,14 +48,18 @@ interface ThemeToggleProps {
 
 export function ThemeToggle({ compact = false, className }: ThemeToggleProps) {
   const { preference, setPreference } = useTheme()
+  const { isVi, t } = useLocale()
 
   if (compact) {
     const index = OPTIONS.findIndex((option) => option.value === preference)
     const current = OPTIONS[index] ?? OPTIONS[0]
     const next = OPTIONS[(index + 1) % OPTIONS.length]
+    const currentName = isVi ? current.viLabel : current.label
+    const nextName = isVi ? next.viLabel : next.label
+    const aria = t(`Giao diện: ${currentName}. Chuyển sang ${nextName}`, `Theme: ${currentName}. Switch to ${nextName}`)
     return (
       <div className={cn('segmented theme-seg', className)}>
-        <button type="button" className="on" aria-label={`Theme: ${current.label}. Switch to ${next.label}`} onClick={() => setPreference(next.value)}>
+        <button type="button" className="on" aria-label={aria} title={aria} onClick={() => setPreference(next.value)}>
           {current.icon}
         </button>
       </div>
@@ -59,21 +67,24 @@ export function ThemeToggle({ compact = false, className }: ThemeToggleProps) {
   }
 
   return (
-    <div className={cn('segmented theme-seg', className)} role="radiogroup" aria-label="Theme">
-      {OPTIONS.map(({ value, label, icon }) => (
-        <button
-          key={value}
-          type="button"
-          role="radio"
-          aria-checked={preference === value}
-          aria-label={label}
-          title={label}
-          className={cn(preference === value && 'on')}
-          onClick={() => setPreference(value)}
-        >
-          {icon}
-        </button>
-      ))}
+    <div className={cn('segmented theme-seg', className)} role="radiogroup" aria-label={t('Giao diện', 'Theme')}>
+      {OPTIONS.map(({ value, label, viLabel, icon }) => {
+        const text = isVi ? viLabel : label
+        return (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={preference === value}
+            aria-label={text}
+            title={text}
+            className={cn(preference === value && 'on')}
+            onClick={() => setPreference(value)}
+          >
+            {icon}
+          </button>
+        )
+      })}
     </div>
   )
 }

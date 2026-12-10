@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useLocale } from '@/shared/hooks/useLocale'
 import { GraphNode } from '../types'
 import { NodeIcon } from '../nodes/icons'
 import { nodeLabel } from '../nodes/lib/nodeMeta'
@@ -11,6 +12,7 @@ interface InspectorTitleProps {
 }
 
 export function InspectorTitle({ node, category, readOnly, onRename }: InspectorTitleProps) {
+  const { t } = useLocale()
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(node.name)
   const kind = nodeLabel(node.type)
@@ -46,7 +48,7 @@ export function InspectorTitle({ node, category, readOnly, onRename }: Inspector
         ) : (
           <strong
             className="fi-name"
-            title={readOnly ? node.name : `${node.name} — double-click to rename`}
+            title={readOnly ? node.name : t(`${node.name} — nhấp đúp để đổi tên`, `${node.name} — double-click to rename`)}
             onDoubleClick={() => {
               if (readOnly) return
               setDraft(node.name)

@@ -105,3 +105,4 @@
 
 .theme-seg button { display: grid; place-items: center; width: 30px; height: 24px; padding: 0; }
 .theme-seg svg { width: 15px; height: 15px; }
+.lang-seg button { display: grid; place-items: center; min-width: 30px; height: 24px; padding: 0 7px; font-family: var(--font-mono); font-size: 11px; font-weight: 700; letter-spacing: 0.03em; }

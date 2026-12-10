@@ -1,4 +1,5 @@
 import { AlertIcon, ArrowRightIcon } from '@/shared/components/ui/icons'
+import { useLocale } from '@/shared/hooks/useLocale'
 import { NodeProgressState, computeNodeProgress, stackOrder } from '../lib/progress'
 import { RunStreamEvent } from '../types'
 
@@ -15,13 +16,14 @@ function kindOf(name: string) {
 }
 
 function NodeProgressBar({ nodeId, progress, stopped }: { nodeId: string; progress: NodeProgressState; stopped: boolean }) {
+  const { t, dateLocale } = useLocale()
   const completed = progress.status === 'completed'
   const percent = completed
     ? 100
     : progress.processed != null && progress.total
       ? Math.min(100, Math.round((progress.processed / progress.total) * 100))
       : null
-  const rows = progress.processed != null ? `${progress.processed.toLocaleString()} rows` : null
+  const rows = progress.processed != null ? t(`${progress.processed.toLocaleString(dateLocale)} dòng`, `${progress.processed.toLocaleString(dateLocale)} rows`) : null
 
   return (
     <div className="tl-prog">
@@ -43,6 +45,7 @@ function NodeProgressBar({ nodeId, progress, stopped }: { nodeId: string; progre
 }
 
 export function RunEventTimeline({ events, finished = false }: RunEventTimelineProps) {
+  const { t } = useLocale()
   const failedEvent = events.find((event) => event.event === 'failed')
   const completedEvent = events.find((event) => event.event === 'completed')
   const leaves = (completedEvent?.data?.leaves as Array<{ node_id: string; columns: string[]; history: string[] }>) ?? []
@@ -58,7 +61,14 @@ export function RunEventTimeline({ events, finished = false }: RunEventTimelineP
           <AlertIcon />
           {failedEvent.node_id ? (
             <span>
-              Node <code>{failedEvent.node_id as string}</code> ({failedEvent.node_type as string}) failed: {failedEvent.error as string}
+              {t(
+                <>
+                  Node <code>{failedEvent.node_id as string}</code> ({failedEvent.node_type as string}) gặp lỗi: {failedEvent.error as string}
+                </>,
+                <>
+                  Node <code>{failedEvent.node_id as string}</code> ({failedEvent.node_type as string}) failed: {failedEvent.error as string}
+                </>,
+              )}
             </span>
           ) : (
             <span>{failedEvent.error as string}</span>
@@ -71,7 +81,7 @@ export function RunEventTimeline({ events, finished = false }: RunEventTimelineP
           <div className="tl-col">
             {trackedNodes.length > 0 && (
               <div className="tl-sec">
-                <span className="kicker">{finished ? 'Nodes' : 'In progress'}</span>
+                <span className="kicker">{finished ? 'Nodes' : t('Đang thực thi', 'In progress')}</span>
                 {trackedNodes.map(([nodeId, progress]) => (
                   <NodeProgressBar key={nodeId} nodeId={nodeId} progress={progress} stopped={finished} />
                 ))}
@@ -80,12 +90,12 @@ export function RunEventTimeline({ events, finished = false }: RunEventTimelineP
 
             {leaves.length > 0 && (
               <div className="tl-sec">
-                <span className="kicker">Output</span>
+                <span className="kicker">{t('Đầu ra', 'Output')}</span>
                 {leaves.map((leaf) => (
                   <div key={leaf.node_id} className="tl-leaf">
                     <b>{leaf.node_id}</b>
                     <div className="row">
-                      <span>Columns</span>
+                      <span>{t('Các cột', 'Columns')}</span>
                       <div className="tl-chips">
                         {leaf.columns.map((column) => (
                           <em key={column}>{column}</em>
@@ -93,7 +103,7 @@ export function RunEventTimeline({ events, finished = false }: RunEventTimelineP
                       </div>
                     </div>
                     <div className="row">
-                      <span>History</span>
+                      <span>{t('Lộ trình', 'History')}</span>
                       <div className="tl-chips">
                         {leaf.history.map((step, index) => (
                           <span key={`${step}-${index}`} className="tl-chips">
@@ -111,9 +121,9 @@ export function RunEventTimeline({ events, finished = false }: RunEventTimelineP
         )}
 
         <div className="tl-sec">
-          <span className="kicker">Events</span>
+          <span className="kicker">{t('Sự kiện', 'Events')}</span>
           {visibleEvents.length === 0 ? (
-            <span className="tl-none">No events yet.</span>
+            <span className="tl-none">{t('Chưa có sự kiện nào.', 'No events yet.')}</span>
           ) : (
             <ul className="tl">
               {visibleEvents.map((event, index) => (

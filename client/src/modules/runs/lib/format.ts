@@ -1,3 +1,5 @@
+import { tr } from '@/shared/lib/i18n'
+
 export function formatRelativeTime(dateString: string): string {
   const date = new Date(dateString)
   if (isNaN(date.getTime())) return ''
@@ -5,22 +7,23 @@ export function formatRelativeTime(dateString: string): string {
   const now = Date.now()
   const diffInSeconds = Math.max(0, Math.floor((now - date.getTime()) / 1000))
 
-  if (diffInSeconds < 5) return 'just now'
-  if (diffInSeconds < 60) return `${diffInSeconds}s ago`
+  if (diffInSeconds < 5) return tr('vừa xong', 'just now')
+  if (diffInSeconds < 60) return tr(`${diffInSeconds} giây trước`, `${diffInSeconds}s ago`)
 
   const diffInMinutes = Math.floor(diffInSeconds / 60)
-  if (diffInMinutes < 60) return `${diffInMinutes}m ago`
+  if (diffInMinutes < 60) return tr(`${diffInMinutes} phút trước`, `${diffInMinutes}m ago`)
 
   const diffInHours = Math.floor(diffInMinutes / 60)
-  if (diffInHours < 24) return `${diffInHours}h ago`
+  if (diffInHours < 24) return tr(`${diffInHours} giờ trước`, `${diffInHours}h ago`)
 
   const diffInDays = Math.floor(diffInHours / 24)
-  if (diffInDays < 30) return `${diffInDays}d ago`
+  if (diffInDays < 30) return tr(`${diffInDays} ngày trước`, `${diffInDays}d ago`)
 
   const diffInMonths = Math.floor(diffInDays / 30)
-  if (diffInMonths < 12) return `${diffInMonths}mo ago`
+  if (diffInMonths < 12) return tr(`${diffInMonths} tháng trước`, `${diffInMonths}mo ago`)
 
-  return `${Math.floor(diffInMonths / 12)}y ago`
+  const years = Math.floor(diffInMonths / 12)
+  return tr(`${years} năm trước`, `${years}y ago`)
 }
 
 export function formatDuration(run: {
@@ -66,10 +69,10 @@ export function formatKind(kind: string): string {
     case 'pipeline':
       return 'Pipeline'
     case 'import':
-      return 'Import'
+      return tr('Nhập dữ liệu', 'Import')
     case 'export':
-      return 'Export'
+      return tr('Xuất dữ liệu', 'Export')
     default:
-      return kind ? kind.charAt(0).toUpperCase() + kind.slice(1) : 'Unknown'
+      return kind ? kind.charAt(0).toUpperCase() + kind.slice(1) : tr('Không rõ', 'Unknown')
   }
 }

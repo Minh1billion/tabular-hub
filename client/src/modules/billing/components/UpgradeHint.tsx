@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { BoltIcon } from '@/shared/components/ui/icons'
+import { useLocale } from '@/shared/hooks/useLocale'
 import { cn } from '@/shared/lib/cn'
 import { usePlans } from '../hooks'
 import { LimitReason, describeLimit, effectiveTier, isSubscriptionActive, limitValue, nextPlan } from '../lib/plans'
@@ -14,6 +15,7 @@ interface UpgradeHintProps {
 }
 
 export function UpgradeHint({ reason, subscription, ownerPlan = false, onNavigate, className }: UpgradeHintProps) {
+  const { t } = useLocale()
   const { data: plans } = usePlans()
   if (!plans) return null
 
@@ -30,14 +32,23 @@ export function UpgradeHint({ reason, subscription, ownerPlan = false, onNavigat
 
   if (ownerPlan) {
     message = paymentIssue
-      ? `The workspace owner's subscription is ${status}, so Free limits apply.`
-      : `Ask the workspace owner to upgrade to ${target.label} for ${benefit}.`
+      ? t(
+          `Gói thuê bao của chủ Workspace đang ở trạng thái ${status}, nên hạn mức gói Free được áp dụng.`,
+          `The workspace owner's subscription is ${status}, so Free limits apply.`,
+        )
+      : t(
+          `Hãy nhờ chủ Workspace nâng cấp lên gói ${target.label} để có ${benefit}.`,
+          `Ask the workspace owner to upgrade to ${target.label} for ${benefit}.`,
+        )
   } else if (paymentIssue) {
-    message = `Your ${subscription.tier} subscription is ${status}, so Free limits apply. Update your billing to restore your plan.`
-    linkLabel = 'Manage billing'
+    message = t(
+      `Gói ${subscription.tier} của bạn đang ở trạng thái ${status}, nên hạn mức gói Free được áp dụng. Hãy cập nhật thanh toán để khôi phục gói.`,
+      `Your ${subscription.tier} subscription is ${status}, so Free limits apply. Update your billing to restore your plan.`,
+    )
+    linkLabel = t('Quản lý thanh toán', 'Manage billing')
   } else {
-    message = `Upgrade to ${target.label} for ${benefit}.`
-    linkLabel = 'View plans'
+    message = t(`Nâng cấp lên gói ${target.label} để nhận ${benefit}.`, `Upgrade to ${target.label} for ${benefit}.`)
+    linkLabel = t('Xem các gói', 'View plans')
   }
 
   return (
