@@ -1,7 +1,10 @@
 import { Link } from 'react-router-dom'
 import { Button } from '@/shared/components/ui/Button'
+import { useSeo } from '@/shared/hooks/useSeo'
 
 export function NotFoundPage() {
+  useSeo({ title: 'Page not found | Tabular Hub', noindex: true })
+
   return (
     <div className="h-full flex flex-col items-center justify-center gap-3 px-6 text-center bg-surface">
       <div className="rise panel card" style={{ padding: '32px 40px', maxWidth: 420 }}>

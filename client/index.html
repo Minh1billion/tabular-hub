@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" prefix="og: https://ogp.me/ns#">
 <head>
   <!-- Google Tag Manager -->
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TZNCRSD4"></script>
@@ -25,13 +25,66 @@
       } catch (e) {}
     })();
   </script>
-  <title>Tabular Hub</title>
+  <title>Tabular Hub: Visual Data Workflows for CSV, Parquet &amp; JSON</title>
+  <meta name="description" content="Build data workflows by drag and drop. Filter, join, clean and aggregate CSV, Parquet, Arrow and JSON data on a visual canvas, no code required." />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="__SITE_URL__/" />
+  <meta name="application-name" content="Tabular Hub" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Tabular Hub" />
+  <meta property="og:title" content="Tabular Hub: Visual Data Workflows" />
+  <meta property="og:description" content="Script less, drag more. Build, run and share tabular data workflows on a visual canvas." />
+  <meta property="og:url" content="__SITE_URL__/" />
+  <meta property="og:image" content="__SITE_URL__/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Tabular Hub: Script Less, Drag More" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Tabular Hub: Visual Data Workflows" />
+  <meta name="twitter:description" content="Script less, drag more. Build, run and share tabular data workflows on a visual canvas." />
+  <meta name="twitter:image" content="__SITE_URL__/og-image.png" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "__SITE_URL__/#website",
+        "url": "__SITE_URL__/",
+        "name": "Tabular Hub",
+        "inLanguage": "en"
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "__SITE_URL__/#app",
+        "name": "Tabular Hub",
+        "url": "__SITE_URL__/",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Any (web browser)",
+        "description": "A web app for filtering, joining, cleaning and reshaping tabular data with a visual drag and drop canvas. Built on the open-source Tabular Manner engine.",
+        "image": "__SITE_URL__/og-image.png",
+        "license": "https://opensource.org/licenses/MIT",
+        "sameAs": [
+          "https://github.com/Minh1billion/tabular-hub",
+          "https://github.com/Minh1billion/tabular-manner"
+        ]
+      }
+    ]
+  }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 </head>
 <body>
   <div id="root"></div>
+  <noscript>
+    <h1>Tabular Hub: Script Less, Drag More</h1>
+    <p>Tabular Hub is a web app for building data processing flows by drag and drop. Filter, join, clean and aggregate CSV, Parquet, Arrow and JSON data on a visual canvas. Please enable JavaScript to use the app.</p>
+    <p><a href="https://github.com/Minh1billion/tabular-hub">Source code</a> &middot; <a href="https://minh1billion.github.io/tabular-manner/">Documentation</a></p>
+  </noscript>
   <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>
