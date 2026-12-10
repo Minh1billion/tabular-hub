@@ -146,7 +146,7 @@ export function RunHistoryPanel({ workspaceId, readOnly = false, initialRunId = 
         {runId ? (
           <RunDetail workspaceId={workspaceId} runId={runId} readOnly={readOnly} onBack={() => setRunId(null)} />
         ) : (
-          <div className="rh-placeholder">{t('Chọn một lượt chạy để xem chi tiết tiến độ và sự kiện.', 'Select a run to see its progress and events.')}</div>
+          <div className="rh-placeholder">{t('Chọn một lượt chạy để xem chi tiết tiến độ.', 'Select a run to see its progress.')}</div>
         )}
       </section>
     </div>

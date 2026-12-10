@@ -317,16 +317,9 @@ body.pal-dragging, body.pal-dragging * { cursor: grabbing !important; user-selec
 .nx-badge.sel { background: var(--sel); }
 .nx-badge svg { width: 11px; height: 11px; stroke-width: 3.2; }
 .nx.selected .nx-badge.err, .nx.selected .nx-badge.warn { top: auto; bottom: -8px; }
-.nx-bar { position: absolute; left: 50%; bottom: calc(100% + 8px); z-index: 3; display: flex; gap: 2px; padding: 3px; background: var(--white); border: 1px solid var(--line-2); border-radius: 10px; opacity: 0; pointer-events: none; transform: translate(-50%, 4px); transition: opacity 0.15s, transform 0.15s var(--ease-out); }
-.nx-bar::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 10px; }
-.nx:hover .nx-bar, .nx.selected .nx-bar { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
-.nx-bar button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; color: var(--slate); background: transparent; border: 0; border-radius: 7px; cursor: pointer; transition: background-color 0.15s, color 0.15s; }
-.nx-bar button svg { width: 15px; height: 15px; }
-.nx-bar button:hover { color: var(--ink); background: var(--brand-tint); }
-.nx-bar button.danger:hover { color: var(--warn); background: var(--warn-tint); }
 
 .canvas-hints { margin-bottom: 14px; pointer-events: none; }
-.ch { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; max-width: min(680px, 92vw); padding: 4px; font-size: 11.5px; color: var(--slate); background: color-mix(in srgb, var(--white) 84%, transparent); border: var(--edge-soft); border-radius: 999px; backdrop-filter: blur(6px); }
+.ch { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; max-width: min(780px, 94vw); padding: 4px; font-size: 11.5px; color: var(--slate); background: color-mix(in srgb, var(--white) 84%, transparent); border: var(--edge-soft); border-radius: 999px; backdrop-filter: blur(6px); }
 .ch-item { display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px; white-space: nowrap; border-radius: 999px; opacity: 0.8; transition: opacity 0.2s, color 0.2s, background-color 0.2s; }
 .ch-item + .ch-item { position: relative; margin-left: 5px; }
 .ch-item + .ch-item::before { content: ''; position: absolute; left: -3px; top: 6px; bottom: 6px; width: 1px; background: var(--line-2); }

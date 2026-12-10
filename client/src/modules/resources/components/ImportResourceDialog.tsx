@@ -306,15 +306,6 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
     }
   }
 
-  async function handleFormatChange(nextFormat: string) {
-    if (isBusy) return
-    resetRunStateIfNeeded()
-    setFormat(nextFormat)
-    if (file) {
-      setFileError(await validateDatasetFile(file, nextFormat))
-    }
-  }
-
   function handleRequestClose() {
     if (isUploading) {
       setConfirmingClose(true)
@@ -366,12 +357,13 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
         </Field>
 
         <div className="dlg-row">
-          <Field label={t('Định dạng', 'Format')}>
+          <Field label={t('Định dạng', 'Format')} hint={t('Tự động nhận diện từ file.', 'Auto-detected from the file.')}>
             <Segmented
               value={format}
               options={FORMAT_OPTIONS}
-              onChange={handleFormatChange}
-              className={cn(isBusy && 'pointer-events-none opacity-60')}
+              onChange={() => {}}
+              disabled
+              className={cn('pointer-events-none', !file && 'opacity-60')}
             />
           </Field>
           <div className="field">

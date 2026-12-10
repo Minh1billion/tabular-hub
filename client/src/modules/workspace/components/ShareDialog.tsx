@@ -42,7 +42,7 @@ interface PendingInviteTarget {
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 
 function roleLabel(role: AssignableWorkspaceRole, t: TranslateFn): string {
-  return role === 'viewer' ? t('Chỉ xem', 'Can view') : t('chỉnh sửa', 'Can edit')
+  return role === 'viewer' ? t('Chỉ xem', 'Can view') : t('Chỉnh sửa', 'Can edit')
 }
 
 function messageOf(error: unknown) {
