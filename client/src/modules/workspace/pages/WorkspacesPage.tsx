@@ -87,6 +87,10 @@ export function WorkspacesPage() {
 
   function openCardMenu(event: MouseEvent<HTMLButtonElement>, workspace: WorkspaceListItem) {
     event.stopPropagation()
+    if (menu?.workspace.id === workspace.id) {
+      setMenu(null)
+      return
+    }
     const rect = event.currentTarget.getBoundingClientRect()
     const menuWidth = 180
     const x = Math.max(12, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 12))
@@ -273,6 +277,8 @@ export function WorkspacesPage() {
                           size="sm"
                           flat
                           aria-label={`Actions for ${workspace.name}`}
+                          aria-expanded={menu?.workspace.id === workspace.id}
+                          data-card-menu-trigger=""
                           onClick={(e) => openCardMenu(e, workspace)}
                         >
                           <MoreIcon className="w-4 h-4" />
@@ -315,6 +321,7 @@ export function WorkspacesPage() {
           x={menu.x}
           y={menu.y}
           onClose={() => setMenu(null)}
+          ignoreOutside={(target) => target instanceof Element && Boolean(target.closest('[data-card-menu-trigger]'))}
           items={[
             { label: 'Open in editor', onClick: () => openWorkspace(menu.workspace.id) },
             ...(menu.workspace.role === 'owner'
