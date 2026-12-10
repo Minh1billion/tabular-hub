@@ -1,3 +1,4 @@
+import { tr } from '@/shared/lib/i18n'
 import { NodeSchema, SchemaColumn } from '../../types'
 
 export type ValueKind = 'number' | 'boolean' | 'text'
@@ -60,8 +61,8 @@ export function numberError(text: string, typeName: string, minimum: number | un
   const trimmed = text.trim()
   if (trimmed === '') return null
   const pattern = typeName === 'int' ? /^-?\d+$/ : /^-?\d+(\.\d+)?$/
-  if (!pattern.test(trimmed)) return typeName === 'int' ? 'Must be an integer' : 'Must be a number'
-  if (minimum !== undefined && Number(trimmed) < minimum) return `Must be at least ${minimum}`
+  if (!pattern.test(trimmed)) return typeName === 'int' ? tr('Phải là số nguyên', 'Must be an integer') : tr('Phải là một số', 'Must be a number')
+  if (minimum !== undefined && Number(trimmed) < minimum) return tr(`Phải lớn hơn hoặc bằng ${minimum}`, `Must be at least ${minimum}`)
   return null
 }
 
@@ -72,6 +73,6 @@ export function parseNumber(text: string, typeName: string): number | undefined 
 }
 
 export function emptyColumnsText(schema: NodeSchema | undefined, dtype: string | undefined): string {
-  if (!hasSchema(schema)) return 'Connect an upstream node first'
-  return dtype ? `No ${dtype} columns in the input` : 'No columns in the input'
+  if (!hasSchema(schema)) return tr('Hãy kết nối node phía trước trước', 'Connect an upstream node first')
+  return dtype ? tr(`Không có cột kiểu ${dtype} ở đầu vào`, `No ${dtype} columns in the input`) : tr('Không có cột nào ở đầu vào', 'No columns in the input')
 }

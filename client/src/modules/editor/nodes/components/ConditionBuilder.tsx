@@ -5,6 +5,7 @@ import { Input } from '@/shared/components/ui/Input'
 import { Segmented } from '@/shared/components/ui/Segmented'
 import { IconButton } from '@/shared/components/ui/IconButton'
 import { CloseIcon } from '@/shared/components/ui/icons'
+import { useLocale } from '@/shared/hooks/useLocale'
 import { valueKind } from '../lib/params'
 import {
   COMPARE_LABELS,
@@ -20,14 +21,6 @@ import {
 import { DtypeBadge } from './DtypeBadge'
 
 const EMPTY: Condition = { column: '', op: '>=', value: '' }
-const JOIN_OPTIONS: { value: Join; label: string }[] = [
-  { value: 'and', label: 'All' },
-  { value: 'or', label: 'Any' },
-]
-const BOOLEAN_OPTIONS: { value: 'true' | 'false'; label: string }[] = [
-  { value: 'true', label: 'True' },
-  { value: 'false', label: 'False' },
-]
 
 interface ConditionBuilderProps {
   value: string
@@ -36,6 +29,15 @@ interface ConditionBuilderProps {
 }
 
 export function ConditionBuilder({ value, onChange, columns }: ConditionBuilderProps) {
+  const { t } = useLocale()
+  const joinOptions: { value: Join; label: string }[] = [
+    { value: 'and', label: t('Tất cả', 'All') },
+    { value: 'or', label: t('Bất kỳ', 'Any') },
+  ]
+  const booleanOptions: { value: 'true' | 'false'; label: string }[] = [
+    { value: 'true', label: 'True' },
+    { value: 'false', label: 'False' },
+  ]
   const initial = useMemo(() => parseFilter(value, columns), [])
   const [join, setJoin] = useState<Join>(initial?.join ?? 'and')
   const [rows, setRows] = useState<Condition[]>(initial && initial.rows.length > 0 ? initial.rows : [EMPTY])
@@ -87,8 +89,8 @@ export function ConditionBuilder({ value, onChange, columns }: ConditionBuilderP
     <div className="cb">
       {rows.length > 1 && (
         <div className="cb-join">
-          <span>Keep rows that match</span>
-          <Segmented value={join} options={JOIN_OPTIONS} onChange={(next) => commit(next, rows)} />
+          <span>{t('Giữ các dòng thỏa', 'Keep rows that match')}</span>
+          <Segmented value={join} options={joinOptions} onChange={(next) => commit(next, rows)} />
         </div>
       )}
 
@@ -98,7 +100,7 @@ export function ConditionBuilder({ value, onChange, columns }: ConditionBuilderP
           const kind = column ? valueKind(column.group) : 'text'
           return (
             <div key={index} className="cb-row">
-              <Select value={row.column} options={options} onChange={(name) => pickColumn(index, name)} placeholder="Choose a column" />
+              <Select value={row.column} options={options} onChange={(name) => pickColumn(index, name)} placeholder={t('Chọn một cột', 'Choose a column')} />
               <div className="cb-line">
                 <div className="cb-op">
                   <Select
@@ -111,7 +113,7 @@ export function ConditionBuilder({ value, onChange, columns }: ConditionBuilderP
                   {kind === 'boolean' ? (
                     <Segmented
                       value={(row.value === 'false' ? 'false' : 'true') as 'true' | 'false'}
-                      options={BOOLEAN_OPTIONS}
+                      options={booleanOptions}
                       onChange={(next) => patch(index, { value: next })}
                     />
                   ) : (
@@ -119,13 +121,13 @@ export function ConditionBuilder({ value, onChange, columns }: ConditionBuilderP
                       value={row.value}
                       disabled={!column}
                       inputMode={kind === 'number' ? 'decimal' : undefined}
-                      placeholder={kind === 'number' ? 'Number' : 'Text'}
+                      placeholder={kind === 'number' ? t('Số', 'Number') : t('Văn bản', 'Text')}
                       aria-invalid={kind === 'number' && row.value.trim() !== '' && !NUMBER_PATTERN.test(row.value.trim())}
                       onChange={(event) => patch(index, { value: event.target.value })}
                     />
                   )}
                 </div>
-                <IconButton size="sm" flat tip="Remove condition" onClick={() => remove(index)}>
+                <IconButton size="sm" flat tip={t('Xóa điều kiện', 'Remove condition')} onClick={() => remove(index)}>
                   <CloseIcon />
                 </IconButton>
               </div>
@@ -135,10 +137,10 @@ export function ConditionBuilder({ value, onChange, columns }: ConditionBuilderP
       </div>
 
       <button type="button" className="cols-link kv-add" onClick={() => commit(join, [...rows, EMPTY])}>
-        + Add condition
+        + {t('Thêm điều kiện', 'Add condition')}
       </button>
 
-      {invalidNumber ? <p className="expr-note warn">Enter a valid number, for example 4.5.</p> : summary && <p className="expr-note">{summary}</p>}
+      {invalidNumber ? <p className="expr-note warn">{t('Vui lòng nhập số hợp lệ, ví dụ 4.5.', 'Enter a valid number, for example 4.5.')}</p> : summary && <p className="expr-note">{summary}</p>}
     </div>
   )
 }

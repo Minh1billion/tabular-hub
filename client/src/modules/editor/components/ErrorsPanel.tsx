@@ -1,6 +1,8 @@
 import { KeyboardEvent, MouseEvent } from 'react'
 import { Button } from '@/shared/components/ui/Button'
 import { AlertIcon, CheckIcon, PlayIcon } from '@/shared/components/ui/icons'
+import { useLocale } from '@/shared/hooks/useLocale'
+import { getLocale } from '@/shared/lib/i18n'
 import { cn } from '@/shared/lib/cn'
 import { ErrorText } from '../lib/errors'
 import { ErrorGroups, NodeIssue } from '../lib/errorGroups'
@@ -21,11 +23,13 @@ interface ErrorsPanelProps {
   onHoverNode: (nodeId: string | null) => void
 }
 
-function plural(count: number, word: string) {
+function plural(count: number, word: string, viWord: string) {
+  if (getLocale() === 'vi') return `${count} ${viWord}`
   return `${count} ${word}${count === 1 ? '' : 's'}`
 }
 
 function Lines({ messages }: { messages: ErrorText[] }) {
+  const { t } = useLocale()
   return (
     <div className="err-lines">
       {messages.map((message, index) => (
@@ -33,7 +37,7 @@ function Lines({ messages }: { messages: ErrorText[] }) {
           <p>{message.summary}</p>
           {message.details && (
             <details className="err-details" onClick={(event) => event.stopPropagation()}>
-              <summary>Details</summary>
+              <summary>{t('Chi tiết', 'Details')}</summary>
               <pre>{message.details}</pre>
             </details>
           )}
@@ -44,6 +48,7 @@ function Lines({ messages }: { messages: ErrorText[] }) {
 }
 
 function NodeCard({ issue, categoryFor, onFocusNode, onHoverNode }: { issue: NodeIssue } & Pick<ErrorsPanelProps, 'categoryFor' | 'onFocusNode' | 'onHoverNode'>) {
+  const { t } = useLocale()
   const { node } = issue
   const kind = nodeLabel(node.type)
   const go = () => onFocusNode(node.id)
@@ -66,7 +71,10 @@ function NodeCard({ issue, categoryFor, onFocusNode, onHoverNode }: { issue: Nod
       className="err-card"
       role="button"
       tabIndex={0}
-      aria-label={`${node.name}: ${plural(issue.messages.length, 'problem')}. Open settings`}
+      aria-label={t(
+        `${node.name}: ${plural(issue.messages.length, 'problem', 'vấn đề')}. Mở thiết lập`,
+        `${node.name}: ${plural(issue.messages.length, 'problem', 'vấn đề')}. Open settings`,
+      )}
       onClick={onCardClick}
       onKeyDown={onCardKey}
       onMouseEnter={() => onHoverNode(node.id)}
@@ -85,6 +93,7 @@ function NodeCard({ issue, categoryFor, onFocusNode, onHoverNode }: { issue: Nod
 }
 
 export function ErrorsPanel({ status, valid, hasNodes, groups, categoryFor, onRetry, onFocusNode, onHoverNode }: ErrorsPanelProps) {
+  const { t } = useLocale()
   const hasProblems = Boolean(groups && groups.problemCount > 0)
 
   if (status === 'failed') {
@@ -92,34 +101,34 @@ export function ErrorsPanel({ status, valid, hasNodes, groups, categoryFor, onRe
       <DockState
         tone="warn"
         icon={<AlertIcon />}
-        title="Check failed"
+        title={t('Kiểm tra thất bại', 'Check failed')}
         action={
           <Button type="button" variant="outline" size="sm" onClick={onRetry}>
-            Try again
+            {t('Thử lại', 'Try again')}
           </Button>
         }
       >
-        We couldn’t check the pipeline just now.
+        {t('Không thể kiểm tra pipeline ngay lúc này.', 'We couldn’t check the pipeline just now.')}
       </DockState>
     )
   }
 
   if (!hasProblems) {
-    if (status === 'checking') return <DockState icon={<span className="spinner sm" />} title="Checking pipeline…" />
+    if (status === 'checking') return <DockState icon={<span className="spinner sm" />} title={t('Đang kiểm tra pipeline…', 'Checking pipeline…')} />
     if (valid) {
       return (
-        <DockState tone="ok" icon={<CheckIcon />} title="All clear">
-          Your pipeline has no problems.
+        <DockState tone="ok" icon={<CheckIcon />} title={t('Không có lỗi', 'All clear')}>
+          {t('Pipeline của bạn đã hợp lệ và sẵn sàng chạy.', 'Your pipeline has no problems.')}
         </DockState>
       )
     }
     return hasNodes ? (
-      <DockState icon={<PlayIcon />} title="Not checked yet">
-        Problems will show up here as you build.
+      <DockState icon={<PlayIcon />} title={t('Chưa kiểm tra', 'Not checked yet')}>
+        {t('Các lỗi cấu hình sẽ hiển thị tại đây trong quá trình bạn thiết kế.', 'Problems will show up here as you build.')}
       </DockState>
     ) : (
-      <DockState icon={<PlayIcon />} title="Nothing to check yet">
-        Add a step to the canvas and problems will show up here.
+      <DockState icon={<PlayIcon />} title={t('Chưa có node để kiểm tra', 'Nothing to check yet')}>
+        {t('Hãy kéo một node lên canvas, mọi lỗi cấu hình sẽ hiển thị tại đây.', 'Add a step to the canvas and problems will show up here.')}
       </DockState>
     )
   }
@@ -131,11 +140,11 @@ export function ErrorsPanel({ status, valid, hasNodes, groups, categoryFor, onRe
     <div className="errs">
       <div className="errs-bar" aria-live="polite">
         <strong>
-          {plural(problemCount, 'problem')}
-          {steps > 0 && ` in ${plural(steps, 'step')}`}
+          {plural(problemCount, 'problem', 'vấn đề')}
+          {steps > 0 && t(` tại ${plural(steps, 'step', 'bước')}`, ` in ${plural(steps, 'step', 'bước')}`)}
         </strong>
-        {cascaded.length > 0 && <span>{plural(cascaded.length, 'more step')} affected</span>}
-        {status === 'checking' && <em>Re-checking…</em>}
+        {cascaded.length > 0 && <span>{t(`${plural(cascaded.length, 'more step', 'bước tiếp theo')} bị ảnh hưởng`, `${plural(cascaded.length, 'more step', 'bước')} affected`)}</span>}
+        {status === 'checking' && <em>{t('Đang kiểm tra lại…', 'Re-checking…')}</em>}
       </div>
 
       {pipeline.length > 0 && (
@@ -154,7 +163,10 @@ export function ErrorsPanel({ status, valid, hasNodes, groups, categoryFor, onRe
       {cascaded.length > 0 && (
         <details className={cn('err-cascade')}>
           <summary>
-            {plural(cascaded.length, 'step')} can’t be checked until the problems above are fixed
+            {t(
+              `Chưa thể kiểm tra ${plural(cascaded.length, 'step', 'bước')} cho đến khi sửa xong các vấn đề ở trên`,
+              `${plural(cascaded.length, 'step', 'bước')} can’t be checked until the problems above are fixed`,
+            )}
           </summary>
           <ul>
             {cascaded.map((issue) => (
@@ -166,7 +178,7 @@ export function ErrorsPanel({ status, valid, hasNodes, groups, categoryFor, onRe
                   onMouseLeave={() => onHoverNode(null)}
                 >
                   <b>{issue.node.name}</b>
-                  <span>after {issue.causes.map((cause) => cause.name).join(', ')}</span>
+                  <span>{t(`sau ${issue.causes.map((cause) => cause.name).join(', ')}`, `after ${issue.causes.map((cause) => cause.name).join(', ')}`)}</span>
                 </button>
               </li>
             ))}

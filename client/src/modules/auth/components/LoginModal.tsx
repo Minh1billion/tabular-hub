@@ -1,5 +1,6 @@
 import { PropsWithChildren, createContext, useCallback, useContext, useMemo, useState } from 'react'
 import { Modal } from '@/shared/components/ui/Modal'
+import { useLocale } from '@/shared/hooks/useLocale'
 import { OAuthButton } from './OAuthButton'
 
 interface LoginModalApi {
@@ -30,9 +31,10 @@ export function LoginModalProvider({ children }: PropsWithChildren) {
 }
 
 function LoginModal({ onClose }: { onClose: () => void }) {
+  const { t } = useLocale()
   return (
-    <Modal title="Sign in to Tabular Hub" onClose={onClose} className="login-modal">
-      <p className="login-lead">Sign in with an existing account to open your workspace.</p>
+    <Modal title={t('Đăng nhập vào Tabular Hub', 'Sign in to Tabular Hub')} onClose={onClose} className="login-modal">
+      <p className="login-lead">{t('Đăng nhập bằng tài khoản sẵn có để mở Workspace của bạn.', 'Sign in with an existing account to open your workspace.')}</p>
 
       <div className="oauth-stack">
         <OAuthButton provider="google" />
@@ -40,7 +42,14 @@ function LoginModal({ onClose }: { onClose: () => void }) {
       </div>
 
       <p className="login-terms">
-        By continuing, you agree to the <a href="#">terms</a> and <a href="#">privacy policy</a>.
+        {t(
+          <>
+            Khi tiếp tục, bạn đồng ý với <a href="#">điều khoản dịch vụ</a> và <a href="#">chính sách bảo mật</a>.
+          </>,
+          <>
+            By continuing, you agree to the <a href="#">terms</a> and <a href="#">privacy policy</a>.
+          </>,
+        )}
       </p>
     </Modal>
   )

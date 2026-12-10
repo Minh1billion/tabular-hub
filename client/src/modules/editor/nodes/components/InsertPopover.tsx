@@ -1,6 +1,7 @@
 import { RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { SearchIcon } from '@/shared/components/ui/icons'
+import { useLocale } from '@/shared/hooks/useLocale'
 import { SchemaColumn } from '../../types'
 import { DtypeBadge } from './DtypeBadge'
 
@@ -21,6 +22,7 @@ interface InsertPopoverProps {
 }
 
 export function InsertPopover({ anchorRef, toggleRef, columns, operators, prefix, layoutKey, onColumn, onOperator, onClose }: InsertPopoverProps) {
+  const { t } = useLocale()
   const ref = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
   const [position, setPosition] = useState<{ left: number; width: number; top?: number; bottom?: number; maxHeight: number } | null>(null)
@@ -71,7 +73,7 @@ export function InsertPopover({ anchorRef, toggleRef, columns, operators, prefix
         onClose()
       }}
     >
-      <div className="expr-pop-ops" aria-label="Operators">
+      <div className="expr-pop-ops" aria-label={t('Toán tử', 'Operators')}>
         {operators.map((operator) => (
           <button key={operator} type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => onOperator(operator)}>
             {operator}
@@ -81,10 +83,10 @@ export function InsertPopover({ anchorRef, toggleRef, columns, operators, prefix
       {prefix === null && columns.length > 6 && (
         <div className="sel-search">
           <SearchIcon />
-          <input value={query} placeholder="Search columns" onChange={(event) => setQuery(event.target.value)} />
+          <input value={query} placeholder={t('Tìm kiếm cột', 'Search columns')} onChange={(event) => setQuery(event.target.value)} />
         </div>
       )}
-      <div className="sel-list" aria-label="Columns">
+      <div className="sel-list" aria-label={t('Các cột', 'Columns')}>
         {shown.map((column, index) => (
           <button
             key={column.name}
@@ -100,7 +102,7 @@ export function InsertPopover({ anchorRef, toggleRef, columns, operators, prefix
             </span>
           </button>
         ))}
-        {shown.length === 0 && <div className="sel-empty">No matching column</div>}
+        {shown.length === 0 && <div className="sel-empty">{t('Không có cột phù hợp', 'No matching column')}</div>}
       </div>
     </div>,
     document.body,

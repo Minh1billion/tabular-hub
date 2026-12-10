@@ -1,7 +1,8 @@
-import { KeyboardEvent, useEffect, useRef, useState } from 'react'
+import { KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeftIcon, ArrowRightIcon } from '@/shared/components/ui/icons'
 import { NodeIcon } from '@/modules/editor/nodes/icons'
 import { nodeLabel } from '@/modules/editor/nodes/lib/nodeMeta'
+import { TranslateFn, useLocale } from '@/shared/hooks/useLocale'
 import { cn } from '@/shared/lib/cn'
 
 type Category = 'IO' | 'Transform' | 'Merge'
@@ -39,88 +40,90 @@ const ARROW_GAP = 5
 const AUTOPLAY_MS = 6500
 const ARROW_ID = 'pv-arrow'
 
-const EXAMPLES: Example[] = [
-  {
-    id: 'clean',
-    file: 'basic_clean_pipeline.json',
-    title: 'Clean and export',
-    description: 'Load a dataset, tidy it up step by step and save the result.',
-    nodes: [
-      { id: 'a', type: 'fetch_internal', category: 'IO', label: 'sample_products', x: 0, y: 95 },
-      { id: 'b', type: 'select', category: 'Transform', x: 170, y: 150 },
-      { id: 'c', type: 'filter', category: 'Transform', label: 'Valid rows', x: 340, y: 95 },
-      { id: 'd', type: 'push_internal', category: 'IO', label: 'clean_products', x: 510, y: 150 },
-    ],
-    edges: [
-      { from: 'a', to: 'b' },
-      { from: 'b', to: 'c' },
-      { from: 'c', to: 'd' },
-    ],
-  },
-  {
-    id: 'join',
-    file: 'join_orders_customers.json',
-    title: 'Join two tables',
-    description: 'Combine two datasets on matching columns, then summarize the result.',
-    nodes: [
-      { id: 'a', type: 'fetch_internal', category: 'IO', label: 'orders', x: 0, y: 40 },
-      { id: 'b', type: 'fetch_internal', category: 'IO', label: 'customers', x: 0, y: 190 },
-      { id: 'c', type: 'join', category: 'Merge', x: 170, y: 115, ports: 2 },
-      { id: 'd', type: 'group_by', category: 'Transform', x: 340, y: 115 },
-      { id: 'e', type: 'push_internal', category: 'IO', label: 'sales_by_region', x: 510, y: 115 },
-    ],
-    edges: [
-      { from: 'a', to: 'c', port: 0 },
-      { from: 'b', to: 'c', port: 1 },
-      { from: 'c', to: 'd' },
-      { from: 'd', to: 'e' },
-    ],
-  },
-  {
-    id: 'fan-out',
-    file: 'fan_out_pipeline.json',
-    title: 'Branch into many outputs',
-    description: 'Send one dataset down several paths and save each result on its own.',
-    nodes: [
-      { id: 'a', type: 'fetch_internal', category: 'IO', label: 'sample_products', x: 85, y: 115 },
-      { id: 'b', type: 'filter', category: 'Transform', label: 'Top rated', x: 255, y: 10 },
-      { id: 'c', type: 'filter', category: 'Transform', label: 'Low stock', x: 255, y: 115 },
-      { id: 'd', type: 'group_by', category: 'Transform', label: 'Category totals', x: 255, y: 220 },
-      { id: 'e', type: 'push_internal', category: 'IO', label: 'top_rated', x: 425, y: 10 },
-      { id: 'f', type: 'push_internal', category: 'IO', label: 'low_stock', x: 425, y: 115 },
-      { id: 'g', type: 'push_internal', category: 'IO', label: 'by_category', x: 425, y: 220 },
-    ],
-    edges: [
-      { from: 'a', to: 'b' },
-      { from: 'a', to: 'c' },
-      { from: 'a', to: 'd' },
-      { from: 'b', to: 'e' },
-      { from: 'c', to: 'f' },
-      { from: 'd', to: 'g' },
-    ],
-  },
-  {
-    id: 'stack',
-    file: 'stack_monthly_sales.json',
-    title: 'Stack many sources',
-    description: 'Merge any number of tables into one and remove the duplicate rows.',
-    nodes: [
-      { id: 'a', type: 'fetch_internal', category: 'IO', label: 'jan_sales', x: 0, y: 10 },
-      { id: 'b', type: 'fetch_internal', category: 'IO', label: 'feb_sales', x: 0, y: 115 },
-      { id: 'c', type: 'fetch_internal', category: 'IO', label: 'mar_sales', x: 0, y: 220 },
-      { id: 'd', type: 'union', category: 'Merge', x: 170, y: 115 },
-      { id: 'e', type: 'drop_duplicates', category: 'Transform', x: 340, y: 115 },
-      { id: 'f', type: 'push_internal', category: 'IO', label: 'all_sales', x: 510, y: 115 },
-    ],
-    edges: [
-      { from: 'a', to: 'd' },
-      { from: 'b', to: 'd' },
-      { from: 'c', to: 'd' },
-      { from: 'd', to: 'e' },
-      { from: 'e', to: 'f' },
-    ],
-  },
-]
+function buildExamples(t: TranslateFn): Example[] {
+  return [
+    {
+      id: 'clean',
+      file: 'basic_clean_pipeline.json',
+      title: t('Làm sạch và xuất dữ liệu', 'Clean and export'),
+      description: t('Tải dataset vào, làm sạch từng bước và lưu lại kết quả.', 'Load a dataset, tidy it up step by step and save the result.'),
+      nodes: [
+        { id: 'a', type: 'fetch_internal', category: 'IO', label: 'sample_products', x: 0, y: 95 },
+        { id: 'b', type: 'select', category: 'Transform', x: 170, y: 150 },
+        { id: 'c', type: 'filter', category: 'Transform', label: t('Dòng hợp lệ', 'Valid rows'), x: 340, y: 95 },
+        { id: 'd', type: 'push_internal', category: 'IO', label: 'clean_products', x: 510, y: 150 },
+      ],
+      edges: [
+        { from: 'a', to: 'b' },
+        { from: 'b', to: 'c' },
+        { from: 'c', to: 'd' },
+      ],
+    },
+    {
+      id: 'join',
+      file: 'join_orders_customers.json',
+      title: t('Kết nối hai bảng (Join)', 'Join two tables'),
+      description: t('Ghép hai dataset theo cột khóa chung, sau đó tổng hợp kết quả.', 'Combine two datasets on matching columns, then summarize the result.'),
+      nodes: [
+        { id: 'a', type: 'fetch_internal', category: 'IO', label: 'orders', x: 0, y: 40 },
+        { id: 'b', type: 'fetch_internal', category: 'IO', label: 'customers', x: 0, y: 190 },
+        { id: 'c', type: 'join', category: 'Merge', x: 170, y: 115, ports: 2 },
+        { id: 'd', type: 'group_by', category: 'Transform', x: 340, y: 115 },
+        { id: 'e', type: 'push_internal', category: 'IO', label: 'sales_by_region', x: 510, y: 115 },
+      ],
+      edges: [
+        { from: 'a', to: 'c', port: 0 },
+        { from: 'b', to: 'c', port: 1 },
+        { from: 'c', to: 'd' },
+        { from: 'd', to: 'e' },
+      ],
+    },
+    {
+      id: 'fan-out',
+      file: 'fan_out_pipeline.json',
+      title: t('Rẽ nhánh nhiều đầu ra', 'Branch into many outputs'),
+      description: t('Đưa một dataset đi qua nhiều nhánh xử lý song song và lưu riêng từng kết quả.', 'Send one dataset down several paths and save each result on its own.'),
+      nodes: [
+        { id: 'a', type: 'fetch_internal', category: 'IO', label: 'sample_products', x: 85, y: 115 },
+        { id: 'b', type: 'filter', category: 'Transform', label: t('Đánh giá cao', 'Top rated'), x: 255, y: 10 },
+        { id: 'c', type: 'filter', category: 'Transform', label: t('Sắp hết hàng', 'Low stock'), x: 255, y: 115 },
+        { id: 'd', type: 'group_by', category: 'Transform', label: t('Tổng theo danh mục', 'Category totals'), x: 255, y: 220 },
+        { id: 'e', type: 'push_internal', category: 'IO', label: 'top_rated', x: 425, y: 10 },
+        { id: 'f', type: 'push_internal', category: 'IO', label: 'low_stock', x: 425, y: 115 },
+        { id: 'g', type: 'push_internal', category: 'IO', label: 'by_category', x: 425, y: 220 },
+      ],
+      edges: [
+        { from: 'a', to: 'b' },
+        { from: 'a', to: 'c' },
+        { from: 'a', to: 'd' },
+        { from: 'b', to: 'e' },
+        { from: 'c', to: 'f' },
+        { from: 'd', to: 'g' },
+      ],
+    },
+    {
+      id: 'stack',
+      file: 'stack_monthly_sales.json',
+      title: t('Gộp nhiều nguồn dữ liệu', 'Stack many sources'),
+      description: t('Nối nhiều bảng dữ liệu cùng cấu trúc thành một và loại bỏ các dòng trùng lặp.', 'Merge any number of tables into one and remove the duplicate rows.'),
+      nodes: [
+        { id: 'a', type: 'fetch_internal', category: 'IO', label: 'jan_sales', x: 0, y: 10 },
+        { id: 'b', type: 'fetch_internal', category: 'IO', label: 'feb_sales', x: 0, y: 115 },
+        { id: 'c', type: 'fetch_internal', category: 'IO', label: 'mar_sales', x: 0, y: 220 },
+        { id: 'd', type: 'union', category: 'Merge', x: 170, y: 115 },
+        { id: 'e', type: 'drop_duplicates', category: 'Transform', x: 340, y: 115 },
+        { id: 'f', type: 'push_internal', category: 'IO', label: 'all_sales', x: 510, y: 115 },
+      ],
+      edges: [
+        { from: 'a', to: 'd' },
+        { from: 'b', to: 'd' },
+        { from: 'c', to: 'd' },
+        { from: 'd', to: 'e' },
+        { from: 'e', to: 'f' },
+      ],
+    },
+  ]
+}
 
 function tileLeft(node: PreviewNode) {
   return node.x + (NODE_W - TILE) / 2
@@ -208,15 +211,17 @@ function Stage({ example, animated }: { example: Example; animated: boolean }) {
 }
 
 export function PipelineCarousel() {
+  const { t } = useLocale()
+  const examples = useMemo(() => buildExamples(t), [t])
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(false)
   const [scale, setScale] = useState(1)
   const hostRef = useRef<HTMLDivElement>(null)
   const reduced = usePrefersReducedMotion()
-  const example = EXAMPLES[index]
+  const example = examples[index]
 
   function go(next: number) {
-    setIndex((next + EXAMPLES.length) % EXAMPLES.length)
+    setIndex((next + examples.length) % examples.length)
   }
 
   useEffect(() => {
@@ -231,9 +236,9 @@ export function PipelineCarousel() {
 
   useEffect(() => {
     if (paused || reduced) return
-    const timer = window.setTimeout(() => setIndex((current) => (current + 1) % EXAMPLES.length), AUTOPLAY_MS)
+    const timer = window.setTimeout(() => setIndex((current) => (current + 1) % examples.length), AUTOPLAY_MS)
     return () => window.clearTimeout(timer)
-  }, [index, paused, reduced])
+  }, [index, paused, reduced, examples.length])
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'ArrowLeft') go(index - 1)
@@ -245,7 +250,7 @@ export function PipelineCarousel() {
       className="hm-win"
       role="group"
       aria-roledescription="carousel"
-      aria-label="Example pipelines"
+      aria-label={t('Các pipeline mẫu', 'Example pipelines')}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -273,15 +278,15 @@ export function PipelineCarousel() {
           <span>{example.description}</span>
         </div>
         <div className="pv-controls">
-          <button type="button" className="pv-btn" aria-label="Previous example" onClick={() => go(index - 1)}>
+          <button type="button" className="pv-btn" aria-label={t('Ví dụ trước', 'Previous example')} onClick={() => go(index - 1)}>
             <ArrowLeftIcon />
           </button>
           <div className="pv-dots">
-            {EXAMPLES.map((item, i) => (
+            {examples.map((item, i) => (
               <button key={item.id} type="button" className={cn('pv-dot', i === index && 'on')} aria-label={item.title} aria-current={i === index} onClick={() => go(i)} />
             ))}
           </div>
-          <button type="button" className="pv-btn" aria-label="Next example" onClick={() => go(index + 1)}>
+          <button type="button" className="pv-btn" aria-label={t('Ví dụ tiếp theo', 'Next example')} onClick={() => go(index + 1)}>
             <ArrowRightIcon />
           </button>
         </div>

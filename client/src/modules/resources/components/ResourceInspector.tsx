@@ -1,6 +1,7 @@
 import { PointerEvent as ReactPointerEvent, useRef, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { useIsMobile } from '@/shared/hooks/useIsMobile'
+import { useLocale } from '@/shared/hooks/useLocale'
 import { Button } from '@/shared/components/ui/Button'
 import { IconButton } from '@/shared/components/ui/IconButton'
 import { ChevronIcon, CloseIcon, TableIcon } from '@/shared/components/ui/icons'
@@ -22,6 +23,7 @@ interface ResourceInspectorProps {
 
 export function ResourceInspector({ workspaceId, resourceKey, onClose }: ResourceInspectorProps) {
   const isMobile = useIsMobile()
+  const { t } = useLocale()
   const [offset, setOffset] = useState(0)
   const [pageInput, setPageInput] = useState('1')
   const [collapsed, setCollapsed] = useState(false)
@@ -121,15 +123,15 @@ export function ResourceInspector({ workspaceId, resourceKey, onClose }: Resourc
           <h2>{resourceKey}</h2>
           {preview && (
             <span className="ri-meta">
-              {preview.returned_rows} / {preview.row_count} rows
+              {t(`${preview.returned_rows} / ${preview.row_count} dòng`, `${preview.returned_rows} / ${preview.row_count} rows`)}
             </span>
           )}
         </div>
         <div className="ri-tools">
-          <IconButton size="sm" flat className="fold" tip={collapsed ? 'Expand' : 'Collapse'} onClick={() => setCollapsed((current) => !current)}>
+          <IconButton size="sm" flat className="fold" tip={collapsed ? t('Mở rộng', 'Expand') : t('Thu gọn', 'Collapse')} onClick={() => setCollapsed((current) => !current)}>
             <ChevronIcon />
           </IconButton>
-          <IconButton size="sm" flat tip="Close" data-tour="ri-close" onClick={onClose}>
+          <IconButton size="sm" flat tip={t('Đóng', 'Close')} data-tour="ri-close" onClick={onClose}>
             <CloseIcon />
           </IconButton>
         </div>
@@ -147,16 +149,16 @@ export function ResourceInspector({ workspaceId, resourceKey, onClose }: Resourc
 
           {!isLoading && preview && preview.rows.length > 0 && <DataTable rows={preview.rows} offset={offset} />}
 
-          {!isLoading && preview && preview.rows.length === 0 && <p className="ri-state">This dataset has no rows.</p>}
+          {!isLoading && preview && preview.rows.length === 0 && <p className="ri-state">{t('Dataset này chưa có dòng dữ liệu nào.', 'This dataset has no rows.')}</p>}
         </div>
 
         {preview && preview.row_count > PAGE_SIZE && (
           <div className="ri-foot">
             <Button type="button" variant="outline" size="sm" onClick={() => goToPage(currentPage - 1)} disabled={offset === 0}>
-              Previous
+              {t('Trước', 'Previous')}
             </Button>
             <span className="page-jump">
-              Page
+              {t('Trang', 'Page')}
               <input
                 type="number"
                 min={1}
@@ -169,10 +171,10 @@ export function ResourceInspector({ workspaceId, resourceKey, onClose }: Resourc
                   if (event.key === 'Enter') goToPage(Number(pageInput) || currentPage)
                 }}
               />
-              of {totalPages}
+              {t(`/ ${totalPages}`, `of ${totalPages}`)}
             </span>
             <Button type="button" variant="outline" size="sm" onClick={() => goToPage(currentPage + 1)} disabled={offset + PAGE_SIZE >= preview.row_count}>
-              Next
+              {t('Tiếp', 'Next')}
             </Button>
           </div>
         )}

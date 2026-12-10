@@ -9,6 +9,7 @@ import { CheckIcon, SyncIcon } from '@/shared/components/ui/icons'
 import { NodeIcon, PencilIcon, TrashIcon } from '../nodes/icons'
 import { NodeTip, countMissingParams, useHoverRect } from './NodeTip'
 import { isMobileViewport } from '@/shared/hooks/useIsMobile'
+import { useLocale } from '@/shared/hooks/useLocale'
 import { nodeLabel } from '../nodes/lib/nodeMeta'
 
 export const NODE_DELETE_EVENT = 'canvas-node-delete'
@@ -32,6 +33,7 @@ export interface PipelineNodeData {
 }
 
 export function PipelineNode({ id, data, selected, dragging }: NodeProps) {
+  const { t } = useLocale()
   const nodeData = data as PipelineNodeData
   const { label, nodeType, category = 'Transform', params, descriptor, hasError, errorMessages, highlighted, armed, lockedBy, onRename, renameSignal, readOnly, runStatus } = nodeData
   const locked = Boolean(lockedBy) || Boolean(readOnly)
@@ -115,7 +117,7 @@ export function PipelineNode({ id, data, selected, dragging }: NodeProps) {
         )}
 
         {lockedBy && (
-          <div className="nx-lock" title={`Being edited by ${lockedBy.name}`}>
+          <div className="nx-lock" title={t(`Đang được chỉnh sửa bởi ${lockedBy.name}`, `Being edited by ${lockedBy.name}`)}>
             <Avatar name={lockedBy.name} imageUrl={lockedBy.avatarUrl} size={16} />
             <span>{lockedBy.name}</span>
           </div>
@@ -123,10 +125,10 @@ export function PipelineNode({ id, data, selected, dragging }: NodeProps) {
 
         {!isEditing && !locked && (
           <div className="nx-bar nodrag nopan" onPointerDown={(event) => event.stopPropagation()}>
-            <button type="button" aria-label="Rename node" onClick={startEditing}>
+            <button type="button" aria-label={t('Đổi tên node', 'Rename node')} onClick={startEditing}>
               <PencilIcon />
             </button>
-            <button type="button" className="danger" aria-label="Delete node" onClick={requestDelete}>
+            <button type="button" className="danger" aria-label={t('Xóa node', 'Delete node')} onClick={requestDelete}>
               <TrashIcon />
             </button>
           </div>

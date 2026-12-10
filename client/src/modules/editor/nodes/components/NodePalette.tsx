@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { NodeDescriptor, NodeLibrary } from '@/modules/editor/types'
 import { useUnregisterNode } from '@/modules/editor/nodes/hooks'
 import { isMobileViewport, useIsMobile } from '@/shared/hooks/useIsMobile'
+import { useLocale } from '@/shared/hooks/useLocale'
 import { NodeTip, useHoverRect } from '@/modules/editor/components/NodeTip'
 import { Input } from '@/shared/components/ui/Input'
 import { IconButton } from '@/shared/components/ui/IconButton'
@@ -12,7 +13,7 @@ import { CATEGORY_ORDER, CategoryIcon, NodeCategory, categoryOf } from '../categ
 import { RegisterNodeDialog } from './RegisterNodeDialog'
 import { usePaletteDrag } from '../lib/usePaletteDrag'
 import { NodeIcon } from '../icons'
-import { TRANSFORM_GROUPS, nodeGroup, nodeHint, nodeLabel } from '../lib/nodeMeta'
+import { TRANSFORM_GROUPS, categoryLabel, nodeGroup, nodeHint, nodeLabel, nodeSearchText, transformGroupLabel } from '../lib/nodeMeta'
 
 function groupByCategory(descriptors: NodeDescriptor[]) {
   const groups = new Map<NodeCategory, NodeDescriptor[]>()
@@ -31,6 +32,7 @@ interface NodeItemProps {
 }
 
 function NodeItem({ descriptor, category, readOnly = false, onDelete }: NodeItemProps) {
+  const { t } = useLocale()
   const { rect, show, hide } = useHoverRect()
   const label = category === 'Custom' ? descriptor.type : nodeLabel(descriptor.type)
   const hint = category === 'Custom' ? '' : nodeHint(descriptor.type)
@@ -54,7 +56,7 @@ function NodeItem({ descriptor, category, readOnly = false, onDelete }: NodeItem
         {hint && <small>{hint}</small>}
       </div>
       {onDelete && (
-        <IconButton size="sm" flat tone="danger" className="x" tip="Delete" aria-label={`Delete custom node ${descriptor.type}`} onClick={onDelete}>
+        <IconButton size="sm" flat tone="danger" className="x" tip={t('Xóa', 'Delete')} aria-label={t(`Xóa node tùy chỉnh ${descriptor.type}`, `Delete custom node ${descriptor.type}`)} onClick={onDelete}>
           <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round">
             <path d="M6 6 18 18M6 18 18 6" />
           </svg>
@@ -69,8 +71,8 @@ function NodeItem({ descriptor, category, readOnly = false, onDelete }: NodeItem
 function matchesQuery(descriptor: NodeDescriptor, category: NodeCategory, query: string) {
   if (descriptor.listed === false) return false
   if (query === '') return true
-  const label = category === 'Custom' ? descriptor.type : nodeLabel(descriptor.type)
-  return descriptor.type.includes(query) || label.toLowerCase().includes(query) || nodeHint(descriptor.type).toLowerCase().includes(query)
+  if (category === 'Custom') return descriptor.type.toLowerCase().includes(query)
+  return nodeSearchText(descriptor.type).includes(query)
 }
 
 function sortedByLabel(descriptors: NodeDescriptor[]) {
@@ -101,7 +103,7 @@ function Group({ category, count, open, onToggle, action, children }: GroupProps
           <span className="cat-tile">
             <CategoryIcon category={category} />
           </span>
-          <span>{category}</span>
+          <span>{categoryLabel(category)}</span>
           <em>{count}</em>
         </button>
         {action}
@@ -119,6 +121,7 @@ interface NodePaletteProps {
 
 export function NodePalette({ workspaceId, nodeLibrary, readOnly = false }: NodePaletteProps) {
   const isMobile = useIsMobile()
+  const { t } = useLocale()
   const [isRegistering, setIsRegistering] = useState(false)
   const [search, setSearch] = useState('')
   const [closed, setClosed] = useState<Set<string>>(new Set())
@@ -177,10 +180,10 @@ export function NodePalette({ workspaceId, nodeLibrary, readOnly = false }: Node
             setSearch('')
             e.currentTarget.blur()
           }}
-          placeholder="Search nodes"
+          placeholder={t('Tìm kiếm node', 'Search nodes')}
         />
         {search ? (
-          <button type="button" className="pal-clear" aria-label="Clear search" onClick={() => setSearch('')}>
+          <button type="button" className="pal-clear" aria-label={t('Xóa tìm kiếm', 'Clear search')} onClick={() => setSearch('')}>
             ×
           </button>
         ) : (
@@ -188,7 +191,7 @@ export function NodePalette({ workspaceId, nodeLibrary, readOnly = false }: Node
         )}
       </div>
 
-      {isMobile && !readOnly && <p className="pal-hint">Tap a node to add it to the canvas.</p>}
+      {isMobile && !readOnly && <p className="pal-hint">{t('Chạm vào một node để thêm lên canvas.', 'Tap a node to add it to the canvas.')}</p>}
 
       <div className="ed-side-scroll">
         {grouped.map(([label, list]) => (
@@ -197,7 +200,7 @@ export function NodePalette({ workspaceId, nodeLibrary, readOnly = false }: Node
               ? transformSections(list).map(([section, items]) =>
                   items.length > 0 ? (
                     <div key={section} className="pal-section">
-                      <div className="pal-sub">{section}</div>
+                      <div className="pal-sub">{transformGroupLabel(section)}</div>
                       {items.map((descriptor) => (
                         <NodeItem key={descriptor.type} descriptor={descriptor} category={label} readOnly={readOnly} />
                       ))}
@@ -218,7 +221,7 @@ export function NodePalette({ workspaceId, nodeLibrary, readOnly = false }: Node
             onToggle={() => toggle('Custom')}
             action={
               !readOnly ? (
-                <IconButton size="sm" tip="New custom node" tipSide="left" onClick={() => setIsRegistering(true)}>
+                <IconButton size="sm" tip={t('Tạo node tùy chỉnh mới', 'New custom node')} tipSide="left" onClick={() => setIsRegistering(true)}>
                   <PlusIcon className="w-3.5 h-3.5" />
                 </IconButton>
               ) : undefined
@@ -233,20 +236,23 @@ export function NodePalette({ workspaceId, nodeLibrary, readOnly = false }: Node
                 onDelete={readOnly ? undefined : () => setDeletingNodeName(descriptor.type)}
               />
             ))}
-            {custom.length === 0 && <p className="hint m-0">No custom nodes yet.</p>}
+            {custom.length === 0 && <p className="hint m-0">{t('Chưa có node tùy chỉnh nào.', 'No custom nodes yet.')}</p>}
           </Group>
         )}
 
-        {empty && <p className="hint m-0">No nodes match “{search}”.</p>}
+        {empty && <p className="hint m-0">{t(`Không tìm thấy node khớp “${search}”.`, `No nodes match “${search}”.`)}</p>}
       </div>
 
       {isRegistering && <RegisterNodeDialog workspaceId={workspaceId} onClose={() => setIsRegistering(false)} />}
 
       {deletingNodeName && (
         <ConfirmDialog
-          title={`Delete custom node "${deletingNodeName}"?`}
-          description={`The custom node "${deletingNodeName}" will be permanently removed from this workspace. Any pipeline nodes using it will no longer function.`}
-          confirmLabel="Delete node"
+          title={t(`Xóa node tùy chỉnh "${deletingNodeName}"?`, `Delete custom node "${deletingNodeName}"?`)}
+          description={t(
+            `Node tùy chỉnh "${deletingNodeName}" sẽ bị xóa vĩnh viễn khỏi Workspace này. Các node trong pipeline đang dùng nó sẽ không còn hoạt động.`,
+            `The custom node "${deletingNodeName}" will be permanently removed from this workspace. Any pipeline nodes using it will no longer function.`,
+          )}
+          confirmLabel={t('Xóa node', 'Delete node')}
           onConfirm={confirmDelete}
           onCancel={() => setDeletingNodeName(null)}
           isLoading={unregisterNode.isPending}

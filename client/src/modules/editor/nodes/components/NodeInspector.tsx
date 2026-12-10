@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Input } from '@/shared/components/ui/Input'
 import { Toggle } from '@/shared/components/ui/Toggle'
 import { ChevronIcon } from '@/shared/components/ui/icons'
+import { useLocale } from '@/shared/hooks/useLocale'
+import { tr } from '@/shared/lib/i18n'
 import { cn } from '@/shared/lib/cn'
 import { NodeDescriptor } from '@/modules/editor/types'
 import { GraphNode, NodeSchema, ParamMeta } from '../../types'
@@ -74,18 +76,18 @@ function textToFieldValue(text: string, typeName: string): unknown {
 function validateText(text: string, typeName: string): string | null {
   if (typeName === 'int') {
     if (text.trim() === '') return null
-    return /^-?\d+$/.test(text.trim()) ? null : 'Enter a whole number'
+    return /^-?\d+$/.test(text.trim()) ? null : tr('Vui lòng nhập số nguyên', 'Enter a whole number')
   }
   if (typeName === 'float') {
     if (text.trim() === '') return null
-    return /^-?\d+(\.\d+)?$/.test(text.trim()) ? null : 'Enter a number'
+    return /^-?\d+(\.\d+)?$/.test(text.trim()) ? null : tr('Vui lòng nhập một số', 'Enter a number')
   }
   const item = listItemType(typeName)
   if (item === 'float') {
-    return splitItems(text).every((entry) => /^-?\d+(\.\d+)?$/.test(entry)) ? null : 'Enter numbers separated by commas'
+    return splitItems(text).every((entry) => /^-?\d+(\.\d+)?$/.test(entry)) ? null : tr('Nhập các số phân cách bằng dấu phẩy', 'Enter numbers separated by commas')
   }
   if (item === 'int') {
-    return splitItems(text).every((entry) => /^-?\d+$/.test(entry)) ? null : 'Enter whole numbers separated by commas'
+    return splitItems(text).every((entry) => /^-?\d+$/.test(entry)) ? null : tr('Nhập các số nguyên phân cách bằng dấu phẩy', 'Enter whole numbers separated by commas')
   }
   if (typeName === 'dict' || typeName === 'object') {
     if (text.trim() === '') return null
@@ -93,7 +95,7 @@ function validateText(text: string, typeName: string): string | null {
       JSON.parse(text)
       return null
     } catch {
-      return 'Enter a valid value'
+      return tr('Nhập giá trị hợp lệ', 'Enter a valid value')
     }
   }
   return null
@@ -145,6 +147,7 @@ export function NodeInspector({
   readOnly = false,
   onChange,
 }: NodeInspectorProps) {
+  const { t } = useLocale()
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [errors, setErrors] = useState<Record<string, string>>({})
 
@@ -198,7 +201,7 @@ export function NodeInspector({
             value={node.params[name]}
             onChange={(value) => setParam(name, value)}
             ctx={paramContext}
-            placeholder={required ? undefined : 'Default'}
+            placeholder={required ? undefined : t('Mặc định', 'Default')}
           />
         </FieldShell>
       )
@@ -222,7 +225,7 @@ export function NodeInspector({
       return (
         <div key={name} className="field">
           <span className="field-label">{title}</span>
-          <Toggle on={checked} onChange={(value) => setParam(name, value)} label={checked ? 'On' : 'Off'} />
+          <Toggle on={checked} onChange={(value) => setParam(name, value)} label={checked ? t('Bật', 'On') : t('Tắt', 'Off')} />
           {info?.help && <p className="hint insp-help m-0">{info.help}</p>}
         </div>
       )
@@ -235,7 +238,7 @@ export function NodeInspector({
         <Input
           value={text}
           onChange={(e) => handleFieldInput(name, typeName, e.target.value)}
-          placeholder={placeholderFor(node.type, name, typeName) || (required ? undefined : 'Default')}
+          placeholder={placeholderFor(node.type, name, typeName) || (required ? undefined : t('Mặc định', 'Default'))}
         />
         {errors[name] && <span className="err">{errors[name]}</span>}
       </FieldShell>
@@ -251,14 +254,23 @@ export function NodeInspector({
       )}
 
       <div className="insp-scroll thin-scrollbar">
-        {missingSchema && <p className="insp-note">Column suggestions appear once the previous step is connected and fully set up.</p>}
+        {missingSchema && (
+          <p className="insp-note">
+            {t('Gợi ý danh sách cột sẽ xuất hiện sau khi bước phía trước được kết nối và thiết lập đầy đủ.', 'Column suggestions appear once the previous step is connected and fully set up.')}
+          </p>
+        )}
         {!missingSchema && schemaApproximate && (
-          <p className="insp-note">The previous step isn’t fully set up yet, so these columns come from an earlier step. Columns it adds may be missing.</p>
+          <p className="insp-note">
+            {t(
+              'Bước phía trước chưa thiết lập xong nên danh sách cột đang lấy tạm từ bước trước đó nữa. Các cột mới sinh ra có thể chưa hiển thị.',
+              'The previous step isn’t fully set up yet, so these columns come from an earlier step. Columns it adds may be missing.',
+            )}
+          </p>
         )}
         {!descriptor ? (
-          <p className="dock-empty">This node type is not available.</p>
+          <p className="dock-empty">{t('Loại node này hiện không khả dụng.', 'This node type is not available.')}</p>
         ) : mainFields.length === 0 && moreFields.length === 0 ? (
-          <p className="dock-empty">Nothing to set up for this node.</p>
+          <p className="dock-empty">{t('Node này không cần thiết lập tham số nào.', 'Nothing to set up for this node.')}</p>
         ) : (
           <fieldset disabled={readOnly} className="insp-grid border-0 m-0 min-w-0">
             {mainFields.map(renderField)}
@@ -266,8 +278,8 @@ export function NodeInspector({
               <div className="insp-more">
                 <button type="button" className="insp-more-toggle" aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>
                   <ChevronIcon className={cn('chev', moreOpen && 'open')} />
-                  <span>More options</span>
-                  {moreInUse > 0 && <em>{moreInUse} set</em>}
+                  <span>{t('Tùy chọn nâng cao', 'More options')}</span>
+                  {moreInUse > 0 && <em>{t(`đã đặt ${moreInUse}`, `${moreInUse} set`)}</em>}
                 </button>
                 {moreOpen && <div className="insp-more-body">{moreFields.map(renderField)}</div>}
               </div>
