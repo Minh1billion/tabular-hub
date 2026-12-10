@@ -38,6 +38,14 @@ def anon_rss_bytes(pid: int) -> int | None:
     except (OSError, ValueError, IndexError):
         return None
 
+MEMORY_HARD_FACTOR = 1.25
+
+def memory_breach(used: int | None, limit: int, strikes: int, required: int) -> tuple[bool, int]:
+    if used is None or used <= limit:
+        return False, 0
+    strikes += 1
+    return used > limit * MEMORY_HARD_FACTOR or strikes >= max(required, 1), strikes
+
 def memory_limit_message(limit_bytes: int) -> str:
     if not settings.BILLING_ENABLED:
         return (
@@ -123,6 +131,7 @@ def run_in_subprocess(
     cancel_deadline: float | None = None
     last_check = started
     last_memory_check = started
+    memory_strikes = 0
     wait = min(poll_interval, settings.RUN_MEMORY_POLL_SECONDS) if memory_limit_bytes else poll_interval
     terminal_seen = False
 
@@ -132,7 +141,8 @@ def run_in_subprocess(
             if memory_limit_bytes and now - last_memory_check >= wait:
                 last_memory_check = now
                 used = anon_rss_bytes(proc.pid)
-                if used is not None and used > memory_limit_bytes:
+                exceeded, memory_strikes = memory_breach(used, memory_limit_bytes, memory_strikes, settings.RUN_MEMORY_BREACH_POLLS)
+                if exceeded:
                     logger.warning("run %s used %s of memory (limit %s), killing it", run_id, format_bytes(used), format_bytes(memory_limit_bytes))
                     _stop_process(proc, term_grace)
                     yield _event("failed", error=memory_limit_message(memory_limit_bytes), error_type="MemoryLimitExceeded")
