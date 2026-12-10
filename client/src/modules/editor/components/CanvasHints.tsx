@@ -1,17 +1,18 @@
 import { Panel } from '@xyflow/react'
 import { cn } from '@/shared/lib/cn'
 import { useLocale } from '@/shared/hooks/useLocale'
-import { CheckIcon, CloseIcon, HandIcon, PanelIcon } from '@/shared/components/ui/icons'
+import { CheckIcon, CloseIcon, HandIcon, PanelIcon, TrashIcon } from '@/shared/components/ui/icons'
 
 interface CanvasHintsProps {
   panning: boolean
   armed: boolean
   inspectorOpen: boolean
   selectedCount: number
+  readOnly?: boolean
   onClear: () => void
 }
 
-export function CanvasHints({ panning, armed, inspectorOpen, selectedCount, onClear }: CanvasHintsProps) {
+export function CanvasHints({ panning, armed, inspectorOpen, selectedCount, readOnly = false, onClear }: CanvasHintsProps) {
   const { t } = useLocale()
   const multiple = selectedCount > 1
   return (
@@ -38,6 +39,13 @@ export function CanvasHints({ panning, armed, inspectorOpen, selectedCount, onCl
           <span className={cn('ch-item', armed && 'on')}>
             <PanelIcon />
             <span>{t('Nhấp lần nữa để mở bảng thiết lập', 'Click again to open inspector')}</span>
+          </span>
+        )}
+        {selectedCount > 0 && !readOnly && (
+          <span className="ch-item">
+            <TrashIcon />
+            <kbd>Del</kbd>
+            <span>{t('để xóa', 'to delete')}</span>
           </span>
         )}
         {selectedCount > 0 && (

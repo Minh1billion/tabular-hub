@@ -1,18 +1,12 @@
 import { AlertIcon, ArrowRightIcon } from '@/shared/components/ui/icons'
 import { useLocale } from '@/shared/hooks/useLocale'
+import { cn } from '@/shared/lib/cn'
 import { NodeProgressState, computeNodeProgress, stackOrder } from '../lib/progress'
 import { RunStreamEvent } from '../types'
 
 interface RunEventTimelineProps {
   events: RunStreamEvent[]
   finished?: boolean
-}
-
-function kindOf(name: string) {
-  if (name === 'failed' || name === 'cancelled' || name === 'node_failed') return 'bad'
-  if (name === 'completed' || name === 'node_completed') return 'ok'
-  if (name.endsWith('started') || name === 'queued' || name === 'running') return 'run'
-  return 'n'
 }
 
 function NodeProgressBar({ nodeId, progress, stopped }: { nodeId: string; progress: NodeProgressState; stopped: boolean }) {
@@ -24,6 +18,15 @@ function NodeProgressBar({ nodeId, progress, stopped }: { nodeId: string; progre
       ? Math.min(100, Math.round((progress.processed / progress.total) * 100))
       : null
   const rows = progress.processed != null ? t(`${progress.processed.toLocaleString(dateLocale)} dòng`, `${progress.processed.toLocaleString(dateLocale)} rows`) : null
+
+  if (stopped && completed) {
+    return (
+      <div className="tl-row">
+        <span>{nodeId}</span>
+        <span>{rows}</span>
+      </div>
+    )
+  }
 
   return (
     <div className="tl-prog">
@@ -51,7 +54,6 @@ export function RunEventTimeline({ events, finished = false }: RunEventTimelineP
   const leaves = (completedEvent?.data?.leaves as Array<{ node_id: string; columns: string[]; history: string[] }>) ?? []
 
   const trackedNodes = stackOrder(computeNodeProgress(events, finished))
-  const visibleEvents = events.filter((event) => event.event !== 'node_progress').reverse()
   const hasResults = trackedNodes.length > 0 || leaves.length > 0
 
   return (
@@ -76,66 +78,45 @@ export function RunEventTimeline({ events, finished = false }: RunEventTimelineP
         </div>
       )}
 
-      <div className={hasResults ? 'tl-cols' : undefined}>
-        {hasResults && (
-          <div className="tl-col">
-            {trackedNodes.length > 0 && (
-              <div className="tl-sec">
-                <span className="kicker">{finished ? 'Nodes' : t('Đang thực thi', 'In progress')}</span>
-                {trackedNodes.map(([nodeId, progress]) => (
-                  <NodeProgressBar key={nodeId} nodeId={nodeId} progress={progress} stopped={finished} />
-                ))}
+      {hasResults && (
+        <div className="tl-cols">
+          {trackedNodes.length > 0 && (
+            <div className="tl-col">
+              <span className="kicker">{finished ? 'Nodes' : t('Đang thực thi', 'In progress')}</span>
+              <div className="tl-scroll thin-scrollbar">
+                <div className={cn('tl-nodes', finished && 'done')}>
+                  {trackedNodes.map(([nodeId, progress]) => (
+                    <NodeProgressBar key={nodeId} nodeId={nodeId} progress={progress} stopped={finished} />
+                  ))}
+                </div>
               </div>
-            )}
+            </div>
+          )}
 
-            {leaves.length > 0 && (
-              <div className="tl-sec">
-                <span className="kicker">{t('Đầu ra', 'Output')}</span>
-                {leaves.map((leaf) => (
-                  <div key={leaf.node_id} className="tl-leaf">
-                    <b>{leaf.node_id}</b>
-                    <div className="row">
-                      <span>{t('Các cột', 'Columns')}</span>
+          {leaves.length > 0 && (
+            <div className="tl-col">
+              <span className="kicker">{t(`Đường đi · đã thực thi ${leaves.length}`, `Paths · ${leaves.length} executed`)}</span>
+              <div className="tl-scroll thin-scrollbar">
+                {leaves.map((leaf) => {
+                  const steps = leaf.history[leaf.history.length - 1] === leaf.node_id ? leaf.history : [...leaf.history, leaf.node_id]
+                  return (
+                    <div key={leaf.node_id} className="tl-leaf">
                       <div className="tl-chips">
-                        {leaf.columns.map((column) => (
-                          <em key={column}>{column}</em>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="row">
-                      <span>{t('Lộ trình', 'History')}</span>
-                      <div className="tl-chips">
-                        {leaf.history.map((step, index) => (
-                          <span key={`${step}-${index}`} className="tl-chips">
-                            {index > 0 && <ArrowRightIcon />}
-                            <span className="hop">{step}</span>
+                        {steps.map((step, index) => (
+                          <span key={`${step}-${index}`} className="tl-hop">
+                            <span className={index === steps.length - 1 ? 'hop end' : 'hop'}>{step}</span>
+                            {index < steps.length - 1 && <ArrowRightIcon />}
                           </span>
                         ))}
                       </div>
                     </div>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
-            )}
-          </div>
-        )}
-
-        <div className="tl-sec">
-          <span className="kicker">{t('Sự kiện', 'Events')}</span>
-          {visibleEvents.length === 0 ? (
-            <span className="tl-none">{t('Chưa có sự kiện nào.', 'No events yet.')}</span>
-          ) : (
-            <ul className="tl">
-              {visibleEvents.map((event, index) => (
-                <li key={visibleEvents.length - index} data-k={kindOf(event.event)}>
-                  <b>{event.event}</b>
-                  {typeof event.node_id === 'string' && <span className="node">{event.node_id}</span>}
-                </li>
-              ))}
-            </ul>
+            </div>
           )}
         </div>
-      </div>
+      )}
     </div>
   )
 }

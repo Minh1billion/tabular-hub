@@ -30,11 +30,11 @@ import { useHotkeys } from '@/shared/hooks/useHotkeys'
 import { useIsMobile } from '@/shared/hooks/useIsMobile'
 import { useLocale } from '@/shared/hooks/useLocale'
 import { bind } from '../shortcuts'
-import { LayoutIcon } from '@/shared/components/ui/icons'
+import { LayoutIcon, PencilIcon, TrashIcon, UnlinkIcon } from '@/shared/components/ui/icons'
 import { autoLayout } from '../lib/autoLayout'
 import { nodeLabel } from '../nodes/lib/nodeMeta'
 import { NodeRunStatus } from '@/modules/runs/lib/progress'
-import { NODE_DELETE_EVENT, PipelineNode, PipelineNodeData } from './PipelineNode'
+import { PipelineNode, PipelineNodeData } from './PipelineNode'
 import { CanvasHints } from './CanvasHints'
 
 const HISTORY_LIMIT = 100
@@ -671,12 +671,6 @@ export function Canvas({
     [setEdges, pushHistory],
   )
 
-  useEffect(() => {
-    const onDelete = (event: Event) => deleteNode((event as CustomEvent<string>).detail)
-    window.addEventListener(NODE_DELETE_EVENT, onDelete)
-    return () => window.removeEventListener(NODE_DELETE_EVENT, onDelete)
-  }, [deleteNode])
-
   const armedRef = useRef<string | null>(null)
   const [armed, setArmed] = useState(false)
   const hintTimerRef = useRef<number>()
@@ -797,7 +791,7 @@ export function Canvas({
           </Panel>
         )}
         {nodes.length > 0 && (
-          <CanvasHints panning={panKeyPressed} armed={armed} inspectorOpen={inspectorOpen} selectedCount={selectedCount} onClear={clearSelection} />
+          <CanvasHints panning={panKeyPressed} armed={armed} inspectorOpen={inspectorOpen} selectedCount={selectedCount} readOnly={readOnly} onClear={clearSelection} />
         )}
         <MiniMap pannable zoomable nodeStrokeWidth={2} nodeStrokeColor="var(--ink)" />
       </ReactFlow>
@@ -842,6 +836,7 @@ export function Canvas({
           items={[
             {
               label: t('Đổi tên node', 'Rename node'),
+              icon: <PencilIcon />,
               onClick: () =>
                 setNodes((current) =>
                   current.map((node) =>
@@ -849,7 +844,7 @@ export function Canvas({
                   ),
                 ),
             },
-            { label: t('Xóa node', 'Delete node'), destructive: true, onClick: () => deleteNode(contextMenu.id) },
+            { label: t('Xóa node', 'Delete node'), icon: <TrashIcon />, destructive: true, onClick: () => deleteNode(contextMenu.id) },
           ]}
         />
       )}
@@ -859,7 +854,7 @@ export function Canvas({
           x={contextMenu.x}
           y={contextMenu.y}
           onClose={closeMenu}
-          items={[{ label: t('Xóa kết nối', 'Delete connection'), destructive: true, onClick: () => deleteEdge(contextMenu.id) }]}
+          items={[{ label: t('Xóa kết nối', 'Delete connection'), icon: <UnlinkIcon />, destructive: true, onClick: () => deleteEdge(contextMenu.id) }]}
         />
       )}
     </div>

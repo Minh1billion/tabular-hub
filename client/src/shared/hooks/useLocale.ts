@@ -4,7 +4,7 @@ import { Locale, dateLocale, getLocale, setLocale, subscribeLocale } from '@/sha
 export type TranslateFn = <T>(vi: T, en: T) => T
 
 export function useLocale() {
-  const locale = useSyncExternalStore(subscribeLocale, getLocale, () => 'vi' as Locale)
+  const locale = useSyncExternalStore(subscribeLocale, getLocale, () => 'en' as Locale)
   const t: TranslateFn = useCallback(<T,>(vi: T, en: T): T => (locale === 'vi' ? vi : en), [locale])
   return {
     locale,

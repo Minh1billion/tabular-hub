@@ -7,9 +7,9 @@ const listeners = new Set<() => void>()
 function readLocale(): Locale {
   try {
     const stored = localStorage.getItem(STORAGE_KEY)
-    return stored === 'vi' || stored === 'en' ? stored : 'vi'
+    return stored === 'vi' || stored === 'en' ? stored : 'en'
   } catch {
-    return 'vi'
+    return 'en'
   }
 }
 
