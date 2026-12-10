@@ -210,16 +210,16 @@ def change_plan(db: Session, user, tier: str) -> SubscriptionRead:
         raise AppError(f"Already on {sub.tier}, which is equal to or higher than {tier}. Use the billing portal to downgrade")
 
     try:
-        current = stripe.Subscription.retrieve(sub.stripe_subscription_id)
+        current = _as_dict(stripe.Subscription.retrieve(sub.stripe_subscription_id))
         if current["status"] in ENDED_STATUSES:
             raise AppError("Your subscription has ended. Start a new one with checkout")
-        updated = stripe.Subscription.modify(
+        updated = _as_dict(stripe.Subscription.modify(
             sub.stripe_subscription_id,
             items=[{"id": current["items"]["data"][0]["id"], "price": limits["stripe_price_id"]}],
             proration_behavior="create_prorations",
             payment_behavior="error_if_incomplete",
             cancel_at_period_end=False,
-        )
+        ))
     except stripe.StripeError as exc:
         raise AppError(f"Could not change plan: {exc.user_message or exc}")
 
@@ -237,6 +237,9 @@ def create_portal_session(db: Session, user) -> str:
         return_url=f"{settings.FRONTEND_URL}/billing",
     )
     return session.url
+
+def _as_dict(obj):
+    return obj.to_dict() if hasattr(obj, "to_dict") else obj
 
 def _period_end(stripe_sub) -> datetime | None:
     ts = stripe_sub.get("current_period_end")
@@ -277,7 +280,7 @@ def _find_local_subscription(db: Session, stripe_sub, user_id: uuid.UUID | None)
     return candidate if candidate.stripe_subscription_id is None else None
 
 def _sync_subscription(db: Session, stripe_sub_id: str, user_id: uuid.UUID | None = None) -> None:
-    stripe_sub = stripe.Subscription.retrieve(stripe_sub_id)
+    stripe_sub = _as_dict(stripe.Subscription.retrieve(stripe_sub_id))
     sub = _find_local_subscription(db, stripe_sub, user_id)
     if sub is None:
         return
@@ -332,7 +335,7 @@ def handle_webhook_event(db: Session, payload: bytes, sig_header: str) -> None:
         return
 
     try:
-        _dispatch_event(db, event["type"], event["data"]["object"])
+        _dispatch_event(db, event["type"], _as_dict(event["data"]["object"]))
         db.commit()
     except Exception:
         db.rollback()
