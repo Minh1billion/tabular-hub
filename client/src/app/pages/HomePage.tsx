@@ -14,6 +14,7 @@ import { UserMenu } from '@/app/layouts/components/UserMenu'
 import { TechIcon } from './tech-icons'
 import { PipelineCarousel } from './PipelineCarousel'
 import { useReveal } from '@/shared/hooks/useReveal'
+import { useIsMobile } from '@/shared/hooks/useIsMobile'
 import { cn } from '@/shared/lib/cn'
 
 const ENGINE_REPO_URL = 'https://github.com/Minh1billion/tabular-manner'
@@ -118,6 +119,7 @@ function EntryAction({ size, label }: { size: 'md' | 'lg'; label: string }) {
 export function HomePage() {
   const navigate = useNavigate()
   const location = useLocation()
+  const isMobile = useIsMobile()
   const { data: user, isLoading } = useCurrentUser({ silent: true })
   const { open } = useLoginModal()
 
@@ -158,14 +160,10 @@ export function HomePage() {
               GitHub
             </a>
           </nav>
-          {user ? (
-            <UserMenu />
-          ) : (
-            <div className="hm-nav-end">
-              <ThemeToggle />
-              <EntryAction size="md" label="Sign in" />
-            </div>
-          )}
+          <div className="hm-nav-end">
+            <ThemeToggle compact={isMobile} />
+            {user ? <UserMenu /> : <EntryAction size="md" label="Sign in" />}
+          </div>
         </div>
       </header>
 
