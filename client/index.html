@@ -10,7 +10,11 @@
   </script>
   <!-- End Google Tag Manager -->
   <meta charset="UTF-8" />
-  <link rel="icon" type="image/svg+xml" href="/src/assets/logo.svg" />
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
   <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" content="#ffffff" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -57,22 +61,47 @@
     "@context": "https://schema.org",
     "@graph": [
       {
+        "@type": "Organization",
+        "@id": "__SITE_URL__/#organization",
+        "name": "Tabular Hub",
+        "url": "__SITE_URL__/",
+        "logo": {
+          "@type": "ImageObject",
+          "@id": "__SITE_URL__/#logo",
+          "url": "__SITE_URL__/icon-512.png",
+          "contentUrl": "__SITE_URL__/icon-512.png",
+          "width": 512,
+          "height": 512
+        },
+        "image": { "@id": "__SITE_URL__/#logo" },
+        "sameAs": [
+          "https://github.com/Minh1billion/tabular-hub",
+          "https://github.com/Minh1billion/tabular-manner"
+        ]
+      },
+      {
         "@type": "WebSite",
         "@id": "__SITE_URL__/#website",
         "url": "__SITE_URL__/",
         "name": "Tabular Hub",
-        "inLanguage": "en"
+        "alternateName": ["TabularHub", "tabular.site"],
+        "inLanguage": "en",
+        "publisher": { "@id": "__SITE_URL__/#organization" }
       },
       {
         "@type": "SoftwareApplication",
         "@id": "__SITE_URL__/#app",
         "name": "Tabular Hub",
+        "alternateName": "TabularHub",
         "url": "__SITE_URL__/",
         "applicationCategory": "BusinessApplication",
         "operatingSystem": "Any (web browser)",
-        "description": "A web app for filtering, joining, cleaning and reshaping tabular data with a visual drag and drop canvas. Built on the open-source Tabular Manner engine.",
+        "description": "A web app for filtering, joining, cleaning and reshaping tabular data (CSV, Parquet, Arrow, JSON) with a visual drag and drop canvas. Built on the open-source Tabular Manner engine.",
         "image": "__SITE_URL__/og-image.png",
         "license": "https://opensource.org/licenses/MIT",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "publisher": { "@id": "__SITE_URL__/#organization" },
         "sameAs": [
           "https://github.com/Minh1billion/tabular-hub",
           "https://github.com/Minh1billion/tabular-manner"
@@ -91,7 +120,7 @@
   <noscript>
     <h1>Tabular Hub: Script Less, Drag More</h1>
     <p>Tabular Hub is a web app for building data processing flows by drag and drop. Filter, join, clean and aggregate CSV, Parquet, Arrow and JSON data on a visual canvas. Please enable JavaScript to use the app.</p>
-    <p><a href="https://github.com/Minh1billion/tabular-hub">Source code</a> &middot; <a href="https://minh1billion.github.io/tabular-manner/">Documentation</a></p>
+    <p><a href="https://github.com/Minh1billion/tabular-hub">Source code</a> &middot; <a href="https://minh1billion.github.io/tabular-manner/">Documentation</a> &middot; <a href="/faq/">FAQ</a></p>
   </noscript>
   <script type="module" src="/src/main.tsx"></script>
 </body>

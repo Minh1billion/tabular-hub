@@ -3,8 +3,28 @@ import react from '@vitejs/plugin-react'
 import path from 'path'
 
 // Public pages worth indexing. Everything behind login (/app, /billing) is excluded.
-const PUBLIC_PATHS = ['/']
+const PUBLIC_PATHS = ['/', '/faq/']
 const PRIVATE_PATHS = ['/app', '/billing']
+
+function llmsTxt(siteUrl: string): string {
+  return `# Tabular Hub
+
+> Tabular Hub is a web app for building data workflows by drag and drop. Place steps on a canvas, connect them, and run them on CSV, Parquet, Arrow or JSON files: filter, derive, join, aggregate, sort and more, with no code. Runs happen in the background with live progress and a full run history. It is open source (MIT) and built on the Tabular Manner engine, which compiles a workflow into a Polars query. The official site is ${siteUrl.replace(/^https?:\/\//, '')}.
+
+Tabular Hub works on files you upload. It is a visual workflow builder, not a database client.
+
+## Pages
+
+- [Home](${siteUrl}/): overview of the visual canvas and what it can do
+- [FAQ](${siteUrl}/faq/): file formats, free plan, self-hosting, collaboration, how runs work
+
+## Resources
+
+- [Documentation](https://minh1billion.github.io/tabular-manner/): guides for the engine and workflow steps
+- [Tabular Hub on GitHub](https://github.com/Minh1billion/tabular-hub): source code, self-hosting guide, issues
+- [Tabular Manner on GitHub](https://github.com/Minh1billion/tabular-manner): the open-source engine
+`
+}
 
 /**
  * SEO is opt-in. With VITE_SITE_URL set (the hosted service sets it to
@@ -40,6 +60,7 @@ function seo(siteUrl: string): Plugin {
         fileName: 'sitemap.xml',
         source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`,
       })
+      this.emitFile({ type: 'asset', fileName: 'llms.txt', source: llmsTxt(siteUrl) })
       this.emitFile({
         type: 'asset',
         fileName: 'robots.txt',
@@ -58,6 +79,14 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: {
         '@': path.resolve(__dirname, './src'),
+      },
+    },
+    build: {
+      rollupOptions: {
+        input: {
+          main: path.resolve(__dirname, 'index.html'),
+          faq: path.resolve(__dirname, 'faq/index.html'),
+        },
       },
     },
     server: {
