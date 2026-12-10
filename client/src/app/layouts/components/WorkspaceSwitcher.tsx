@@ -4,11 +4,13 @@ import { Avatar } from '@/shared/components/ui/Avatar'
 import { ConfirmDialog } from '@/shared/components/ui/ConfirmDialog'
 import { ChevronIcon, GridIcon, PencilIcon, PlusIcon, TrashIcon } from '@/shared/components/ui/icons'
 import { useClickOutside } from '@/shared/hooks/useClickOutside'
+import { useLocale } from '@/shared/hooks/useLocale'
 import { useDeleteWorkspace, useWorkspaces } from '@/modules/workspace/hooks'
 import { sortWorkspaces, touchWorkspace } from '@/modules/workspace/lib/activity'
 import { WorkspaceDialog } from '@/modules/workspace/components/WorkspaceDialog'
 
 export function WorkspaceSwitcher() {
+  const { t } = useLocale()
   const { data: workspaces = [] } = useWorkspaces()
   const navigate = useNavigate()
   const { id: activeId } = useParams<{ id: string }>()
@@ -33,7 +35,7 @@ export function WorkspaceSwitcher() {
         setConfirmDelete(false)
         navigate('/app', { replace: true })
       },
-      onError: (e) => setDeleteError(e instanceof Error ? e.message : 'Something went wrong. Please try again.'),
+      onError: (e) => setDeleteError(e instanceof Error ? e.message : t('Đã xảy ra lỗi. Vui lòng thử lại.', 'Something went wrong. Please try again.')),
     })
   }
 
@@ -42,7 +44,7 @@ export function WorkspaceSwitcher() {
       <div ref={ref} className="ws-menu">
         <button type="button" className="ws-trigger" aria-expanded={open} aria-haspopup="listbox" onClick={() => setOpen((o) => !o)}>
           <Avatar name={ownerName} imageUrl={active?.owner?.avatar_url} size={22} />
-          <span className="name">{active?.name ?? 'Select workspace'}</span>
+          <span className="name">{active?.name ?? t('Chọn Workspace', 'Select workspace')}</span>
           <ChevronIcon />
         </button>
 
@@ -64,8 +66,15 @@ export function WorkspaceSwitcher() {
                 >
                   <span className="truncate">{w.name}</span>
                   {w.role !== 'owner' && (
-                    <span className="ws-tag" title={w.owner ? `Shared by ${w.owner.display_name || w.owner.email}` : 'Shared with you'}>
-                      {w.role === 'viewer' ? 'View only' : 'Shared'}
+                    <span
+                      className="ws-tag"
+                      title={
+                        w.owner
+                          ? t(`Được chia sẻ bởi ${w.owner.display_name || w.owner.email}`, `Shared by ${w.owner.display_name || w.owner.email}`)
+                          : t('Được chia sẻ với bạn', 'Shared with you')
+                      }
+                    >
+                      {w.role === 'viewer' ? t('Chỉ xem', 'View only') : t('Được chia sẻ', 'Shared')}
                     </span>
                   )}
                 </button>
@@ -80,7 +89,7 @@ export function WorkspaceSwitcher() {
                 }}
               >
                 <GridIcon />
-                All workspaces
+                {t('Tất cả Workspaces', 'All workspaces')}
               </button>
               <button
                 type="button"
@@ -90,7 +99,7 @@ export function WorkspaceSwitcher() {
                 }}
               >
                 <PlusIcon />
-                New workspace
+                {t('Tạo Workspace mới', 'New workspace')}
               </button>
               {active?.role === 'owner' && (
                 <>
@@ -102,7 +111,7 @@ export function WorkspaceSwitcher() {
                     }}
                   >
                     <PencilIcon />
-                    Rename current
+                    {t('Đổi tên Workspace này', 'Rename current')}
                   </button>
                   <button
                     type="button"
@@ -114,7 +123,7 @@ export function WorkspaceSwitcher() {
                     }}
                   >
                     <TrashIcon />
-                    Delete current
+                    {t('Xóa Workspace này', 'Delete current')}
                   </button>
                 </>
               )}
@@ -127,9 +136,12 @@ export function WorkspaceSwitcher() {
       {dialog === 'rename' && active && <WorkspaceDialog mode="rename" workspace={active} onClose={() => setDialog(null)} />}
       {confirmDelete && active && (
         <ConfirmDialog
-          title={`Delete "${active.name}"?`}
-          description={`This will permanently delete "${active.name}" along with its pipelines, datasets, and run history. This action cannot be undone.`}
-          confirmLabel="Delete workspace"
+          title={t(`Xóa "${active.name}"?`, `Delete "${active.name}"?`)}
+          description={t(
+            `Thao tác này sẽ xóa vĩnh viễn "${active.name}" cùng toàn bộ pipeline, dataset và lịch sử chạy. Không thể hoàn tác.`,
+            `This will permanently delete "${active.name}" along with its pipelines, datasets, and run history. This action cannot be undone.`,
+          )}
+          confirmLabel={t('Xóa Workspace', 'Delete workspace')}
           isLoading={deleteWorkspace.isPending}
           error={deleteError}
           onConfirm={handleDelete}

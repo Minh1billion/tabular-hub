@@ -1,6 +1,7 @@
 import { KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { SchemaColumn } from '../../types'
 import { Segmented } from '@/shared/components/ui/Segmented'
+import { useLocale } from '@/shared/hooks/useLocale'
 import { inputColumns } from '../lib/params'
 import { fromDisplay, lintDisplay, parseArithmetic, parseFilter, toDisplay } from '../lib/expression'
 import { ArithmeticBuilder } from './ArithmeticBuilder'
@@ -10,10 +11,6 @@ import { InsertPopover } from './InsertPopover'
 import { ParamContext } from './ParamControls'
 
 const OPERATORS = ['+', '-', '*', '/', '>=', '<=', '>', '<', '==', '!=', 'and', 'or']
-const MODE_OPTIONS: { value: Mode; label: string }[] = [
-  { value: 'builder', label: 'Builder' },
-  { value: 'advanced', label: 'Advanced' },
-]
 
 type Mode = 'builder' | 'advanced'
 
@@ -48,6 +45,7 @@ interface AdvancedEditorProps {
 }
 
 function AdvancedEditor({ text, onChange, columns, nodeType }: AdvancedEditorProps) {
+  const { t } = useLocale()
   const display = toDisplay(text)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const [caret, setCaret] = useState(display.length)
@@ -64,7 +62,7 @@ function AdvancedEditor({ text, onChange, columns, nodeType }: AdvancedEditorPro
   const [dismissed, setDismissed] = useState(false)
   const typing = focused && !dismissed && token !== null
   const open = columns.length > 0 && (manual || typing)
-  const hint = warning ?? (typing && shown.length > 0 ? 'Tab to complete' : null)
+  const hint = warning ?? (typing && shown.length > 0 ? t('Nhấn Tab để điền nhanh', 'Tab to complete') : null)
 
   useEffect(() => {
     if (prefix === null) setDismissed(false)
@@ -135,7 +133,7 @@ function AdvancedEditor({ text, onChange, columns, nodeType }: AdvancedEditorPro
         <textarea
           ref={inputRef}
           className="expr-layer expr-input"
-          aria-label="Expression"
+          aria-label={t('Biểu thức', 'Expression')}
           spellCheck={false}
           value={display}
           placeholder={example(nodeType, columns)}
@@ -160,7 +158,7 @@ function AdvancedEditor({ text, onChange, columns, nodeType }: AdvancedEditorPro
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => (open ? close() : setManual(true))}
           >
-            + Insert
+            + {t('Chèn', 'Insert')}
           </button>
         )}
         {hint && <p className={`expr-note${warning ? ' warn' : ''}`}>{hint}</p>}
@@ -184,6 +182,11 @@ function AdvancedEditor({ text, onChange, columns, nodeType }: AdvancedEditorPro
 }
 
 export function ExpressionField({ value, onChange, ctx, nodeType }: ExpressionFieldProps) {
+  const { t } = useLocale()
+  const modeOptions: { value: Mode; label: string }[] = [
+    { value: 'builder', label: t('Trực quan', 'Builder') },
+    { value: 'advanced', label: t('Nâng cao', 'Advanced') },
+  ]
   const text = typeof value === 'string' ? value : ''
   const columns = inputColumns(ctx.schema, undefined, ctx.inPorts)
   const supported = nodeType === 'filter' || nodeType === 'derive'
@@ -220,9 +223,9 @@ export function ExpressionField({ value, onChange, ctx, nodeType }: ExpressionFi
       {canSwitch && (
         <div className="expr-mode">
           {buildable ? (
-            <Segmented value={showBuilder ? 'builder' : 'advanced'} options={MODE_OPTIONS} onChange={pick} />
+            <Segmented value={showBuilder ? 'builder' : 'advanced'} options={modeOptions} onChange={pick} />
           ) : (
-            <span className="expr-tag">Advanced</span>
+            <span className="expr-tag">{t('Nâng cao', 'Advanced')}</span>
           )}
         </div>
       )}

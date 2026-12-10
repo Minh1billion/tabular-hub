@@ -4,6 +4,7 @@ import { IconButton } from '@/shared/components/ui/IconButton'
 import { Input } from '@/shared/components/ui/Input'
 import { Select } from '@/shared/components/ui/Select'
 import { CloseIcon, TableIcon } from '@/shared/components/ui/icons'
+import { useLocale } from '@/shared/hooks/useLocale'
 import { cn } from '@/shared/lib/cn'
 import { useResources } from '@/modules/resources/hooks'
 import { NodeSchema, ParamMeta } from '../../types'
@@ -73,13 +74,14 @@ function snapshot(value: unknown) {
 }
 
 function ListTextInput({ value, onChange }: { value: unknown; onChange: (value: unknown) => void }) {
+  const { t } = useLocale()
   const [draft, setDraft] = useState<string | null>(null)
   const text = draft ?? asStringList(value).join(', ')
 
   return (
     <Input
       value={text}
-      placeholder="Column names, separated by commas"
+      placeholder={t('Tên các cột, phân cách bằng dấu phẩy', 'Column names, separated by commas')}
       onChange={(e) => {
         setDraft(e.target.value)
         onChange(
@@ -94,10 +96,11 @@ function ListTextInput({ value, onChange }: { value: unknown; onChange: (value: 
 }
 
 function ColumnSelect({ meta, value, onChange, ctx, placeholder, exclude }: SubProps<'column'>) {
+  const { t } = useLocale()
   const current = typeof value === 'string' ? value : ''
 
   if (!hasSchema(ctx.schema) && !ctx.loading) {
-    return <Input value={current} placeholder="Column name" onChange={(e) => onChange(e.target.value)} />
+    return <Input value={current} placeholder={t('Tên cột', 'Column name')} onChange={(e) => onChange(e.target.value)} />
   }
 
   const options = inputColumns(ctx.schema, meta.scope, ctx.inPorts)
@@ -109,7 +112,7 @@ function ColumnSelect({ meta, value, onChange, ctx, placeholder, exclude }: SubP
       value={current}
       options={options}
       onChange={onChange}
-      placeholder={placeholder ?? 'Select a column'}
+      placeholder={placeholder ?? t('Chọn một cột', 'Select a column')}
       emptyText={emptyColumnsText(ctx.schema, meta.dtype)}
       loading={ctx.loading}
     />
@@ -117,6 +120,7 @@ function ColumnSelect({ meta, value, onChange, ctx, placeholder, exclude }: SubP
 }
 
 function ColumnChips({ meta, value, onChange, ctx }: SubProps<'columns'>) {
+  const { t } = useLocale()
   const selected = asStringList(value)
 
   if (!hasSchema(ctx.schema) && !ctx.loading) {
@@ -136,7 +140,7 @@ function ColumnChips({ meta, value, onChange, ctx }: SubProps<'columns'>) {
           {selected.map((name) => (
             <span key={name} className={cn('chip', !known.has(name) && !ctx.loading && 'gone')}>
               <span className="chip-text">{name}</span>
-              <button type="button" aria-label={`Remove ${name}`} onClick={() => onChange(selected.filter((item) => item !== name))}>
+              <button type="button" aria-label={t(`Gỡ ${name}`, `Remove ${name}`)} onClick={() => onChange(selected.filter((item) => item !== name))}>
                 <CloseIcon />
               </button>
             </span>
@@ -147,8 +151,8 @@ function ColumnChips({ meta, value, onChange, ctx }: SubProps<'columns'>) {
         value=""
         options={options}
         onChange={(name) => onChange([...selected, name])}
-        placeholder={selected.length > 0 ? 'Add another column' : 'Select a column'}
-        emptyText={selected.length > 0 ? 'No more columns' : emptyColumnsText(ctx.schema, meta.dtype)}
+        placeholder={selected.length > 0 ? t('Thêm cột khác', 'Add another column') : t('Chọn một cột', 'Select a column')}
+        emptyText={selected.length > 0 ? t('Không còn cột nào', 'No more columns') : emptyColumnsText(ctx.schema, meta.dtype)}
         loading={ctx.loading}
       />
     </div>
@@ -156,6 +160,7 @@ function ColumnChips({ meta, value, onChange, ctx }: SubProps<'columns'>) {
 }
 
 function ColumnPicker({ meta, value, onChange, ctx, field }: SubProps<'columns'>) {
+  const { t } = useLocale()
   const [query, setQuery] = useState('')
   const selected = asStringList(value)
 
@@ -184,26 +189,26 @@ function ColumnPicker({ meta, value, onChange, ctx, field }: SubProps<'columns'>
   return (
     <div className="cols">
       {columns.length > 8 && (
-        <Input value={query} placeholder="Filter columns" onChange={(e) => setQuery(e.target.value)} />
+        <Input value={query} placeholder={t('Lọc theo tên cột', 'Filter columns')} onChange={(e) => setQuery(e.target.value)} />
       )}
       <div className="cols-bar">
-        <span>{selected.length} selected</span>
+        <span>{t(`Đã chọn ${selected.length}`, `${selected.length} selected`)}</span>
         <button type="button" className="cols-link" onClick={selectAll}>
-          All
+          {t('Tất cả', 'All')}
         </button>
         <button type="button" className="cols-link" onClick={() => onChange([])}>
-          None
+          {t('Bỏ hết', 'None')}
         </button>
       </div>
       <div className="cols-list thin-scrollbar">
-        {ctx.loading && columns.length === 0 && <div className="cols-empty">Loading…</div>}
+        {ctx.loading && columns.length === 0 && <div className="cols-empty">{t('Đang tải…', 'Loading…')}</div>}
         {!ctx.loading && columns.length === 0 && gone.length === 0 && (
           <div className="cols-empty">{emptyColumnsText(ctx.schema, undefined)}</div>
         )}
         {gone.map((name) => (
           <div key={`gone:${name}`} className="cols-item gone">
             <Checkbox label={name} checked onChange={() => toggle(name)} />
-            <span className="cols-type">missing</span>
+            <span className="cols-type">{t('thiếu', 'missing')}</span>
           </div>
         ))}
         {shown.map((column) => {
@@ -217,7 +222,7 @@ function ColumnPicker({ meta, value, onChange, ctx, field }: SubProps<'columns'>
                 onChange={() => toggle(column.name)}
               />
               <span className="cols-meta">
-                {!allowed && <span className="cols-type">{meta.dtype} only</span>}
+                {!allowed && <span className="cols-type">{t(`chỉ ${meta.dtype}`, `${meta.dtype} only`)}</span>}
                 <DtypeBadge column={column} />
               </span>
             </div>
@@ -229,6 +234,7 @@ function ColumnPicker({ meta, value, onChange, ctx, field }: SubProps<'columns'>
 }
 
 function EnumSelect({ meta, value, onChange, ctx, field, placeholder }: SubProps<'enum'>) {
+  const { t } = useLocale()
   return (
     <Select
       value={typeof value === 'string' ? value : ''}
@@ -237,7 +243,7 @@ function EnumSelect({ meta, value, onChange, ctx, field, placeholder }: SubProps
         label: enumLabel(ctx.nodeType, field, option),
       }))}
       onChange={onChange}
-      placeholder={placeholder ?? 'Select…'}
+      placeholder={placeholder ?? t('Chọn…', 'Select…')}
     />
   )
 }
@@ -253,6 +259,7 @@ function NumberField({
   value: unknown
   onChange: (value: unknown) => void
 }) {
+  const { t } = useLocale()
   const [draft, setDraft] = useState<string | null>(null)
   const text = draft ?? (typeof value === 'number' ? String(value) : '')
   const error = numberError(text, typeName, minimum)
@@ -262,7 +269,7 @@ function NumberField({
       <Input
         inputMode="decimal"
         value={text}
-        placeholder="Number"
+        placeholder={t('Nhập số', 'Number')}
         onChange={(e) => {
           const next = e.target.value
           setDraft(next)
@@ -280,6 +287,7 @@ function TextField({ value, onChange, placeholder }: { value: unknown; onChange:
 }
 
 function TypedValue({ meta, value, onChange, ctx, placeholder }: SubProps<'value'>) {
+  const { t } = useLocale()
   const name = firstColumn(ctx.params[meta.like])
   const column = inputColumns(ctx.schema, undefined, ctx.inPorts).find((item) => item.name === name)
   const kind = valueKind(column?.group)
@@ -289,11 +297,11 @@ function TypedValue({ meta, value, onChange, ctx, placeholder }: SubProps<'value
       <Select
         value={value === true ? 'true' : value === false ? 'false' : ''}
         options={[
-          { value: 'true', label: 'True' },
-          { value: 'false', label: 'False' },
+          { value: 'true', label: t('Đúng (True)', 'True') },
+          { value: 'false', label: t('Sai (False)', 'False') },
         ]}
         onChange={(next) => onChange(next === 'true')}
-        placeholder="Select…"
+        placeholder={t('Chọn…', 'Select…')}
       />
     )
   }
@@ -302,10 +310,11 @@ function TypedValue({ meta, value, onChange, ctx, placeholder }: SubProps<'value
     return <NumberField typeName="float" value={value} onChange={onChange} />
   }
 
-  return <TextField value={value} onChange={onChange} placeholder={placeholder ?? 'Value'} />
+  return <TextField value={value} onChange={onChange} placeholder={placeholder ?? t('Giá trị', 'Value')} />
 }
 
 function ResourceSelect({ value, onChange, ctx }: SubProps<'resource'>) {
+  const { t } = useLocale()
   const { data, isLoading } = useResources(ctx.workspaceId)
 
   return (
@@ -313,14 +322,15 @@ function ResourceSelect({ value, onChange, ctx }: SubProps<'resource'>) {
       value={typeof value === 'string' ? value : ''}
       options={(data?.keys ?? []).map((key) => ({ value: key, label: key, icon: <TableIcon /> }))}
       onChange={onChange}
-      placeholder="Select a dataset"
-      emptyText="No datasets yet — import one from the Resources tab"
+      placeholder={t('Chọn một dataset', 'Select a dataset')}
+      emptyText={t('Chưa có dataset nào — hãy nhập từ mục Tài nguyên', 'No datasets yet — import one from the Resources tab')}
       loading={isLoading}
     />
   )
 }
 
 function MapEditor({ meta, value, onChange, ctx, field }: SubProps<'map'>) {
+  const { t } = useLocale()
   const [rows, setRows] = useState<MapRow[]>(() => rowsFrom(value))
   const emitted = useRef(snapshot(value))
   const listRef = useRef<HTMLDivElement>(null)
@@ -374,14 +384,14 @@ function MapEditor({ meta, value, onChange, ctx, field }: SubProps<'map'>) {
               exclude={new Set([...reserved, ...rows.filter((item) => item.id !== row.id).map((item) => item.key)])}
             />
             <MetaControl meta={meta.value} typeName="str" field={field} value={row.value} onChange={(next) => setEntry(row, next)} ctx={ctx} />
-            <IconButton size="sm" flat tip="Remove" onClick={() => commit(rows.filter((item) => item.id !== row.id))}>
+            <IconButton size="sm" flat tip={t('Xóa', 'Remove')} onClick={() => commit(rows.filter((item) => item.id !== row.id))}>
               <CloseIcon />
             </IconButton>
           </div>
         ))}
       </div>
       <button type="button" className="cols-link kv-add" onClick={() => setRows([...rows, blankRow()])}>
-        + {info?.add ?? 'Add row'}
+        + {info?.add ?? t('Thêm dòng', 'Add row')}
       </button>
     </div>
   )

@@ -4,11 +4,13 @@ import { Avatar } from '@/shared/components/ui/Avatar'
 import { ConfirmDialog } from '@/shared/components/ui/ConfirmDialog'
 import { CardIcon, LogoutIcon } from '@/shared/components/ui/icons'
 import { useClickOutside } from '@/shared/hooks/useClickOutside'
+import { useLocale } from '@/shared/hooks/useLocale'
 import { useCurrentUser, useLogout } from '@/modules/auth/hooks'
 import { useFeatures } from '@/modules/features/hooks'
 
 export function UserMenu() {
   const navigate = useNavigate()
+  const { t } = useLocale()
   const { auth_enabled, billing_enabled } = useFeatures()
   const { data: user } = useCurrentUser()
   const logout = useLogout()
@@ -28,25 +30,25 @@ export function UserMenu() {
         setConfirm(false)
         navigate('/', { replace: true })
       },
-      onError: (e) => setError(e instanceof Error ? e.message : 'Failed to log out'),
+      onError: (e) => setError(e instanceof Error ? e.message : t('Đăng xuất thất bại', 'Failed to log out')),
     })
   }
 
   return (
     <div ref={ref} className="user-menu">
-      <button type="button" className="user-trigger" aria-label="Account" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="user-trigger" aria-label={t('Tài khoản', 'Account')} aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen((o) => !o)}>
         <Avatar name={displayName} imageUrl={user?.avatar_url} size={32} />
       </button>
       {open && (
         <div className="user-list" role="menu">
           <div className="user-info">
-            <strong>{user?.display_name ?? 'Account'}</strong>
+            <strong>{user?.display_name ?? t('Tài khoản', 'Account')}</strong>
             <small>{user?.email}</small>
           </div>
           {billing_enabled && (
             <Link to="/billing" role="menuitem" onClick={() => setOpen(false)}>
               <CardIcon className="w-4 h-4" />
-              Plan &amp; Billing
+              {t('Gói & Thanh toán', 'Plan & Billing')}
             </Link>
           )}
           {auth_enabled && (
@@ -60,7 +62,7 @@ export function UserMenu() {
               }}
             >
               <LogoutIcon className="w-4 h-4" />
-              Log out
+              {t('Đăng xuất', 'Log out')}
             </button>
           )}
         </div>
@@ -68,9 +70,9 @@ export function UserMenu() {
 
       {confirm && (
         <ConfirmDialog
-          title="Log out"
-          description="Are you sure you want to log out of your account?"
-          confirmLabel="Log out"
+          title={t('Đăng xuất', 'Log out')}
+          description={t('Bạn có chắc chắn muốn đăng xuất khỏi tài khoản không?', 'Are you sure you want to log out of your account?')}
+          confirmLabel={t('Đăng xuất', 'Log out')}
           confirmVariant="primary"
           isLoading={logout.isPending}
           error={error}

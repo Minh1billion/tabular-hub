@@ -7,6 +7,8 @@ import { Field } from '@/shared/components/ui/Field'
 import { Checkbox } from '@/shared/components/ui/Checkbox'
 import { FileDrop } from '@/shared/components/ui/FileDrop'
 import { Segmented } from '@/shared/components/ui/Segmented'
+import { useLocale } from '@/shared/hooks/useLocale'
+import { tr } from '@/shared/lib/i18n'
 import { cn } from '@/shared/lib/cn'
 import { UpgradeHint } from '@/modules/billing/components/UpgradeHint'
 import { useWorkspacePlan } from '@/modules/billing/hooks-workspace-plan'
@@ -54,11 +56,17 @@ function toDatasetKey(stem: string) {
 
 async function validateDatasetFile(file: File, targetFormat: string, ext?: string): Promise<string | null> {
   if (ext && !EXTENSION_TO_FORMAT[ext]) {
-    return `Unsupported file format (.${ext}). Please upload a CSV, Parquet, Arrow, or JSON file.`
+    return tr(
+      `Định dạng file không được hỗ trợ (.${ext}). Vui lòng tải lên file CSV, Parquet, Arrow hoặc JSON.`,
+      `Unsupported file format (.${ext}). Please upload a CSV, Parquet, Arrow, or JSON file.`,
+    )
   }
 
   if (file.size === 0) {
-    return `File "${file.name}" is empty (0 B). Please select a file that contains data.`
+    return tr(
+      `File "${file.name}" đang rỗng (0 B). Vui lòng chọn một file có chứa dữ liệu.`,
+      `File "${file.name}" is empty (0 B). Please select a file that contains data.`,
+    )
   }
 
   try {
@@ -66,24 +74,39 @@ async function validateDatasetFile(file: File, targetFormat: string, ext?: strin
     const bytes = new Uint8Array(buffer)
 
     if (bytes.length === 0 || bytes.every((b) => b === 0)) {
-      return `Unable to import "${file.name}": the file appears to be corrupted or contains no readable ${targetFormat.toUpperCase()} data.`
+      return tr(
+        `Không thể nhập "${file.name}": file có vẻ bị hỏng hoặc không chứa dữ liệu ${targetFormat.toUpperCase()} đọc được.`,
+        `Unable to import "${file.name}": the file appears to be corrupted or contains no readable ${targetFormat.toUpperCase()} data.`,
+      )
     }
 
     if (targetFormat === 'csv') {
       if (bytes.some((b) => b === 0)) {
-        return `Unable to import "${file.name}": the file contains binary data and is not a valid text CSV file.`
+        return tr(
+          `Không thể nhập "${file.name}": file chứa dữ liệu nhị phân, không phải file CSV văn bản hợp lệ.`,
+          `Unable to import "${file.name}": the file contains binary data and is not a valid text CSV file.`,
+        )
       }
       const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
       if (!text.trim()) {
-        return `File "${file.name}" contains only whitespace and has no CSV rows or columns.`
+        return tr(
+          `File "${file.name}" chỉ chứa khoảng trắng, không có dòng hay cột CSV nào.`,
+          `File "${file.name}" contains only whitespace and has no CSV rows or columns.`,
+        )
       }
     } else if (targetFormat === 'json') {
       if (bytes.some((b) => b === 0)) {
-        return `Unable to import "${file.name}": the file contains binary data and is not a valid JSON file.`
+        return tr(
+          `Không thể nhập "${file.name}": file chứa dữ liệu nhị phân, không phải file JSON hợp lệ.`,
+          `Unable to import "${file.name}": the file contains binary data and is not a valid JSON file.`,
+        )
       }
       const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes).trimStart()
       if (!text || (text[0] !== '{' && text[0] !== '[')) {
-        return `Unable to import "${file.name}": content must be a valid JSON array/object or JSON Lines (.jsonl).`
+        return tr(
+          `Không thể nhập "${file.name}": nội dung phải là mảng/đối tượng JSON hợp lệ hoặc JSON Lines (.jsonl).`,
+          `Unable to import "${file.name}": content must be a valid JSON array/object or JSON Lines (.jsonl).`,
+        )
       }
     } else if (targetFormat === 'parquet') {
       const isPar1 =
@@ -93,7 +116,10 @@ async function validateDatasetFile(file: File, targetFormat: string, ext?: strin
         bytes[2] === 0x52 &&
         bytes[3] === 0x31
       if (!isPar1) {
-        return `Unable to import "${file.name}": file header does not match Apache Parquet format.`
+        return tr(
+          `Không thể nhập "${file.name}": phần đầu file không khớp định dạng Apache Parquet.`,
+          `Unable to import "${file.name}": file header does not match Apache Parquet format.`,
+        )
       }
     } else if (targetFormat === 'arrow') {
       const isArrowFile =
@@ -111,11 +137,17 @@ async function validateDatasetFile(file: File, targetFormat: string, ext?: strin
         bytes[2] === 0xff &&
         bytes[3] === 0xff
       if (!isArrowFile && !isArrowStream) {
-        return `Unable to import "${file.name}": file header does not match Apache Arrow/Feather format.`
+        return tr(
+          `Không thể nhập "${file.name}": phần đầu file không khớp định dạng Apache Arrow/Feather.`,
+          `Unable to import "${file.name}": file header does not match Apache Arrow/Feather format.`,
+        )
       }
     }
   } catch {
-    return `Unable to read "${file.name}": the file is corrupted or its encoding is not valid ${targetFormat.toUpperCase()}.`
+    return tr(
+      `Không thể đọc "${file.name}": file bị lỗi hoặc bảng mã không hợp lệ với ${targetFormat.toUpperCase()}.`,
+      `Unable to read "${file.name}": the file is corrupted or its encoding is not valid ${targetFormat.toUpperCase()}.`,
+    )
   }
 
   return null
@@ -128,6 +160,7 @@ interface ImportResourceDialogProps {
 }
 
 export function ImportResourceDialog({ workspaceId, onClose, onImported }: ImportResourceDialogProps) {
+  const { t } = useLocale()
   const [key, setKey] = useState('')
   const [format, setFormat] = useState<string>('csv')
   const [overwrite, setOverwrite] = useState(false)
@@ -199,13 +232,19 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
     if (maxResourceSize != null && candidate.size > maxResourceSize) {
       return {
         reason: 'file-size',
-        message: `File "${candidate.name}" (${formatBytes(candidate.size)}) exceeds your plan limit of ${formatBytes(maxResourceSize)} per dataset.`,
+        message: t(
+          `File "${candidate.name}" (${formatBytes(candidate.size)}) vượt giới hạn ${formatBytes(maxResourceSize)} mỗi dataset của gói hiện tại.`,
+          `File "${candidate.name}" (${formatBytes(candidate.size)}) exceeds your plan limit of ${formatBytes(maxResourceSize)} per dataset.`,
+        ),
       }
     }
     if (maxTotalStorage != null && storageUsed != null && storageUsed + candidate.size > maxTotalStorage) {
       return {
         reason: 'storage',
-        message: `File "${candidate.name}" (${formatBytes(candidate.size)}) exceeds remaining storage quota (${formatBytes(Math.max(0, maxTotalStorage - storageUsed))} available of ${formatBytes(maxTotalStorage)}).`,
+        message: t(
+          `File "${candidate.name}" (${formatBytes(candidate.size)}) vượt phần dung lượng lưu trữ còn trống (còn ${formatBytes(Math.max(0, maxTotalStorage - storageUsed))} trên tổng ${formatBytes(maxTotalStorage)}).`,
+          `File "${candidate.name}" (${formatBytes(candidate.size)}) exceeds remaining storage quota (${formatBytes(Math.max(0, maxTotalStorage - storageUsed))} available of ${formatBytes(maxTotalStorage)}).`,
+        ),
       }
     }
     return null
@@ -303,9 +342,9 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
   }
 
   return (
-    <Modal title="Import dataset" onClose={handleRequestClose}>
+    <Modal title={t('Nhập dataset', 'Import dataset')} onClose={handleRequestClose}>
       <form onSubmit={handleSubmit}>
-        <Field label="File" hint={maxResourceSize != null ? `Max ${formatBytes(maxResourceSize)} per dataset.` : undefined}>
+        <Field label="File" hint={maxResourceSize != null ? t(`Tối đa ${formatBytes(maxResourceSize)} mỗi dataset.`, `Max ${formatBytes(maxResourceSize)} per dataset.`) : undefined}>
           <FileDrop key={dropKey} file={file} onChange={applySelectedFile} accept={ACCEPT} disabled={isBusy} />
           {fileError && <p className="err m-0">{fileError}</p>}
           {fileError && fileLimitReason && subscription && (
@@ -313,7 +352,7 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
           )}
         </Field>
 
-        <Field label="Key" hint="Pipelines reference the dataset by this name.">
+        <Field label={t('Tên định danh (Key)', 'Key')} hint={t('Các pipeline trong Workspace sẽ tham chiếu dataset qua tên này.', 'Pipelines reference the dataset by this name.')}>
           <Input
             value={key}
             disabled={isBusy}
@@ -322,12 +361,12 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
               keyEditedRef.current = event.target.value.trim() !== ''
               setKey(event.target.value)
             }}
-            placeholder="e.g. raw_orders"
+            placeholder={t('VD: raw_orders', 'e.g. raw_orders')}
           />
         </Field>
 
         <div className="dlg-row">
-          <Field label="Format">
+          <Field label={t('Định dạng', 'Format')}>
             <Segmented
               value={format}
               options={FORMAT_OPTIONS}
@@ -337,7 +376,7 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
           </Field>
           <div className="field">
             <Checkbox
-              label="Overwrite if exists"
+              label={t('Ghi đè nếu đã tồn tại', 'Overwrite if exists')}
               checked={overwrite}
               disabled={isBusy}
               onChange={(event) => {
@@ -351,16 +390,23 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
         {!isBusy && !completed && isDuplicateKey && (
           <div className="dlg-status fail">
             <span>
-              {overwrite ? (
-                <>
-                  Dataset <b className="font-mono">{trimmedKey}</b> already exists and will be permanently overwritten.
-                </>
-              ) : (
-                <>
-                  Dataset <b className="font-mono">{trimmedKey}</b> already exists. Enable <b>Overwrite</b> to replace it or
-                  choose a different key.
-                </>
-              )}
+              {overwrite
+                ? t(
+                    <>
+                      Dataset <b className="font-mono">{trimmedKey}</b> đã tồn tại và sẽ bị ghi đè vĩnh viễn.
+                    </>,
+                    <>
+                      Dataset <b className="font-mono">{trimmedKey}</b> already exists and will be permanently overwritten.
+                    </>,
+                  )
+                : t(
+                    <>
+                      Dataset <b className="font-mono">{trimmedKey}</b> đã tồn tại. Hãy bật <b>Ghi đè</b> để thay thế hoặc chọn tên định danh khác.
+                    </>,
+                    <>
+                      Dataset <b className="font-mono">{trimmedKey}</b> already exists. Enable <b>Overwrite</b> to replace it or choose a different key.
+                    </>,
+                  )}
             </span>
           </div>
         )}
@@ -370,7 +416,7 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
             <div className="bar live">
               <i style={{ width: `${importResource.progress}%` }} />
             </div>
-            <small>Uploading {importResource.progress}%</small>
+            <small>{t(`Đang tải lên ${importResource.progress}%`, `Uploading ${importResource.progress}%`)}</small>
           </div>
         )}
 
@@ -379,7 +425,7 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
             <div className="bar indet">
               <i />
             </div>
-            <small>Ingesting dataset into workspace…</small>
+            <small>{t('Đang nạp dataset vào Workspace…', 'Ingesting dataset into workspace…')}</small>
           </div>
         )}
 
@@ -398,22 +444,27 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
           <div className={cn('dlg-status', failed && 'fail', completed && 'ok')}>
             <Badge tone={failed ? 'error' : completed ? 'success' : 'pending'}>
               <i className={cn('bdot', isProcessing && 'live')} />
-              {completed ? 'done' : isProcessing ? 'processing' : run.status}
+              {completed ? t('xong', 'done') : isProcessing ? t('đang xử lý', 'processing') : run.status}
             </Badge>
-            {failed && <span className="grow">{errorMessage ?? 'Import failed'}</span>}
-            {completed && <span className="grow">{rowCount} rows imported</span>}
+            {failed && <span className="grow">{errorMessage ?? t('Nhập dữ liệu thất bại', 'Import failed')}</span>}
+            {completed && <span className="grow">{t(`Đã nhập ${rowCount} dòng`, `${rowCount} rows imported`)}</span>}
           </div>
         )}
 
         {confirmingClose && isUploading && (
           <div className="dlg-status fail" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
-            <span>Upload is still in progress ({importResource.progress}%). Closing now will cancel the upload.</span>
+            <span>
+              {t(
+                `Quá trình tải lên vẫn đang chạy (${importResource.progress}%). Đóng lúc này sẽ hủy tải lên.`,
+                `Upload is still in progress (${importResource.progress}%). Closing now will cancel the upload.`,
+              )}
+            </span>
             <div className="flex items-center justify-end gap-2">
               <Button type="button" variant="outline" size="sm" onClick={() => setConfirmingClose(false)}>
-                Keep uploading
+                {t('Tiếp tục tải lên', 'Keep uploading')}
               </Button>
               <Button type="button" variant="solid-danger" size="sm" onClick={handleConfirmAbortAndClose}>
-                Cancel upload &amp; close
+                {t('Hủy tải lên & đóng', 'Cancel upload & close')}
               </Button>
             </div>
           </div>
@@ -421,7 +472,7 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
 
         <div className="modal-actions">
           <Button type="button" variant="outline" size="sm" onClick={handleRequestClose}>
-            {completed ? 'Close' : 'Cancel'}
+            {completed ? t('Đóng', 'Close') : t('Hủy', 'Cancel')}
           </Button>
           {!completed && (
             <Button
@@ -430,7 +481,7 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
               loading={isUploading}
               disabled={isBusy || !file || !trimmedKey || Boolean(fileError) || (isDuplicateKey && !overwrite)}
             >
-              {isUploading ? `Uploading ${importResource.progress}%…` : isProcessing ? 'Processing…' : 'Import'}
+              {isUploading ? t(`Đang tải lên ${importResource.progress}%…`, `Uploading ${importResource.progress}%…`) : isProcessing ? t('Đang xử lý…', 'Processing…') : t('Nhập', 'Import')}
             </Button>
           )}
         </div>

@@ -1,11 +1,12 @@
 import { cn } from '@/shared/lib/cn'
 import { oauthLoginUrl } from '@/shared/lib/api-client'
+import { useLocale } from '@/shared/hooks/useLocale'
 import { OAuthProvider } from '../types'
 import { markLoginIntent } from '../login-intent'
 
-const providerConfig: Record<OAuthProvider, { label: string; className: string }> = {
-  google: { label: 'Continue with Google', className: '' },
-  github: { label: 'Continue with GitHub', className: 'dark' },
+const providerConfig: Record<OAuthProvider, { vi: string; en: string; className: string }> = {
+  google: { vi: 'Tiếp tục với Google', en: 'Continue with Google', className: '' },
+  github: { vi: 'Tiếp tục với GitHub', en: 'Continue with GitHub', className: 'dark' },
 }
 
 function GoogleIcon() {
@@ -49,13 +50,14 @@ interface OAuthButtonProps {
 }
 
 export function OAuthButton({ provider }: OAuthButtonProps) {
-  const { label, className } = providerConfig[provider]
+  const { t } = useLocale()
+  const { vi, en, className } = providerConfig[provider]
   const Icon = icons[provider]
 
   return (
     <a href={oauthLoginUrl(provider)} className={cn('oauth', className)} onClick={markLoginIntent}>
       <Icon />
-      <span>{label}</span>
+      <span>{t(vi, en)}</span>
     </a>
   )
 }

@@ -1,5 +1,6 @@
 import { GraphSpec } from '@/modules/editor/types'
 import { ValidateResponse } from '@/modules/runs/types'
+import { getLocale, tr } from '@/shared/lib/i18n'
 import { TOUR_EXPORT_DONE_EVENT } from './events'
 import { nodeLabel } from '../editor/nodes/lib/nodeMeta'
 
@@ -51,10 +52,14 @@ export type TourLayout = 'checklist' | 'chain'
 export interface TourStep {
   id: string
   title: string
+  viTitle: string
   body: string
+  viBody: string
   rows?: TourRow[]
+  viRows?: TourRow[]
   layout?: TourLayout
   inModal?: { body: string; rows?: TourRow[] }
+  viInModal?: { body: string; rows?: TourRow[] }
   target?: string | string[]
   ensureSidebar?: 'nodes' | 'resources'
   ensureDock?: 'errors' | 'run'
@@ -63,6 +68,7 @@ export interface TourStep {
   assist?: 'click' | 'import' | 'drop-fetch' | 'drop-nodes' | 'connect' | 'fill-node' | 'run'
   bookend?: boolean
   outcome?: string
+  viOutcome?: string
   autoMs?: number
   focusAfter?: string
   nodeType?: PipelineType
@@ -141,19 +147,39 @@ export function chainItems(spec: GraphSpec): ChainItem[] {
   })
 }
 
+export function stepOutcome(step: TourStep): string | undefined {
+  return getLocale() === 'vi' ? (step.viOutcome ?? step.outcome) : step.outcome
+}
+
+export function stepModalView(step: TourStep): { body: string; rows?: TourRow[] } | undefined {
+  return getLocale() === 'vi' ? (step.viInModal ?? step.inModal) : step.inModal
+}
+
 export function stepView(step: TourStep, ctx: TourContext): StepView {
-  const base: StepView = { title: step.title, body: step.body, rows: step.rows, layout: step.layout, targets: targetsOf(step) }
+  const vi = getLocale() === 'vi'
+  const title = vi ? step.viTitle : step.title
+  const body = vi ? step.viBody : step.body
+  const rows = vi ? (step.viRows ?? step.rows) : step.rows
+  const base: StepView = { title, body, rows, layout: step.layout, targets: targetsOf(step) }
   if (step.nodeType) {
     const node = `[data-tour="canvas-node-${step.nodeType}"]`
     if (ctx.selectedNodeType !== step.nodeType) {
-      return { title: step.title, body: `Click the **${nodeLabel(step.nodeType)}** node to open its settings.`, targets: [node] }
+      return {
+        title,
+        body: tr(`Nhấp vào node **${nodeLabel(step.nodeType)}** để mở bảng thiết lập.`, `Click the **${nodeLabel(step.nodeType)}** node to open its settings.`),
+        targets: [node],
+      }
     }
     return { ...base, targets: ['.fi', node], hideHint: true }
   }
   if (step.id === 'watch' && (ctx.runStatus === 'failed' || ctx.runStatus === 'cancelled')) {
+    const statusText = ctx.runStatus === 'failed' ? tr('thất bại', 'failed') : tr('đã hủy', 'cancelled')
     return {
       ...base,
-      body: `The run **${ctx.runStatus}**. Check **Errors** and **History**, fix the pipeline, then press **Run** again.`,
+      body: tr(
+        `Lượt chạy **${statusText}**. Hãy kiểm tra tab **Lỗi** và **Lịch sử**, sửa lại pipeline rồi nhấn **Chạy** lần nữa.`,
+        `The run **${ctx.runStatus}**. Check **Errors** and **History**, fix the pipeline, then press **Run** again.`,
+      ),
     }
   }
   if (step.id === 'fetch') return { ...base, from: `[data-tour="resource-${DATASET_KEY}"]` }
@@ -163,7 +189,7 @@ export function stepView(step: TourStep, ctx: TourContext): StepView {
     const item = `[data-tour="node-${type}"]`
     return {
       ...base,
-      body: `Drag **${nodeLabel(type)}** onto the canvas.`,
+      body: tr(`Kéo node **${nodeLabel(type)}** lên canvas.`, `Drag **${nodeLabel(type)}** onto the canvas.`),
       targets: [item, '.ed-canvas'],
       from: item,
     }
@@ -215,17 +241,26 @@ export const TOUR_STEPS: TourStep[] = [
     id: 'welcome',
     bookend: true,
     title: 'Quick tour',
+    viTitle: 'Hướng dẫn nhanh',
     body: 'About 3 minutes: import a dataset, build a pipeline, run it and export the result.',
+    viBody: 'Chỉ khoảng 3 phút: nhập một dataset, thiết kế pipeline, chạy xử lý và tải kết quả về máy.',
     rows: [
       { label: 'Resource', value: 'A dataset' },
       { label: 'Node', value: 'One operation on data' },
       { label: 'Pipeline', value: 'Nodes connected left to right' },
     ],
+    viRows: [
+      { label: 'Tài nguyên', value: 'Một dataset lưu trong Workspace' },
+      { label: 'Node', value: 'Một bước xử lý dữ liệu' },
+      { label: 'Pipeline', value: 'Các node nối từ trái sang phải' },
+    ],
   },
   {
     id: 'import',
     title: 'Import a dataset',
+    viTitle: 'Nhập một dataset',
     body: 'Click **Import dataset** and choose `sample_products.csv`.',
+    viBody: 'Nhấp **Nhập dataset** và chọn file `sample_products.csv`.',
     inModal: {
       body: 'Choose the file, keep the key, then press **Import**.',
       rows: [
@@ -233,7 +268,15 @@ export const TOUR_STEPS: TourStep[] = [
         { label: 'Key', value: DATASET_KEY },
       ],
     },
+    viInModal: {
+      body: 'Chọn file mẫu, giữ nguyên tên định danh rồi nhấn **Nhập**.',
+      rows: [
+        { label: 'File', value: 'sample_products.csv' },
+        { label: 'Tên định danh', value: DATASET_KEY },
+      ],
+    },
     outcome: 'Saved as a **resource** that any pipeline here can read by name.',
+    viOutcome: 'Đã lưu thành **tài nguyên** để mọi pipeline trong Workspace đọc theo tên.',
     target: '[data-tour="rs-import"]',
     ensureSidebar: 'resources',
     action: 'download-sample',
@@ -244,7 +287,9 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 'preview',
     title: 'Preview it',
+    viTitle: 'Xem trước dữ liệu',
     body: `Click **${DATASET_KEY}** to look at its columns.`,
+    viBody: `Nhấp vào **${DATASET_KEY}** để xem cấu trúc các cột và dữ liệu.`,
     target: `[data-tour="resource-${DATASET_KEY}"]`,
     focusAfter: '.ri',
     ensureSidebar: 'resources',
@@ -255,8 +300,11 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 'fetch',
     title: 'Drag it onto the canvas',
+    viTitle: 'Kéo dataset lên canvas',
     body: `Drag **${DATASET_KEY}** from the sidebar onto the canvas.`,
+    viBody: `Kéo **${DATASET_KEY}** từ thanh bên trái thả lên vùng canvas.`,
     outcome: 'It becomes a **Source** node, the source of your pipeline.',
+    viOutcome: 'Dataset đã trở thành node **Nguồn** bắt đầu cho pipeline của bạn.',
     autoMs: 4500,
     target: [`[data-tour="resource-${DATASET_KEY}"]`, '.ed-canvas'],
     ensureSidebar: 'resources',
@@ -269,9 +317,12 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 'nodes',
     title: 'Add the processing nodes',
+    viTitle: 'Thêm các node xử lý',
     body: 'Drag these 5 nodes onto the canvas.',
+    viBody: 'Kéo lần lượt 5 node xử lý sau lên canvas.',
     layout: 'checklist',
     outcome: 'All five nodes are placed. Next, wire them together.',
+    viOutcome: 'Đã đặt đủ 5 node. Tiếp theo, hãy nối chúng lại với nhau.',
     autoMs: 4500,
     target: '.ed-canvas',
     ensureSidebar: 'nodes',
@@ -284,9 +335,12 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 'connect',
     title: 'Connect them in order',
+    viTitle: 'Kết nối theo đúng thứ tự',
     body: 'Drag from a node’s **right dot** to the next node’s **left dot**.',
+    viBody: 'Kéo dây từ **chấm tròn bên phải** của node trước sang **chấm tròn bên trái** của node tiếp theo.',
     layout: 'chain',
     outcome: 'Each node now receives the output of the one before it.',
+    viOutcome: 'Mỗi node giờ đã nhận dữ liệu đầu ra từ bước ngay trước nó.',
     target: '.react-flow',
     closeInspectors: true,
     hideInspector: true,
@@ -297,18 +351,27 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 'errors',
     title: 'Find what is missing',
+    viTitle: 'Kiểm tra các mục còn thiếu',
     body: 'Nodes marked **!** still need settings. The **Errors** tab lists them; click one to jump to its node.',
+    viBody: 'Các node có dấu **!** vẫn cần thiết lập tham số. Tab **Lỗi** liệt kê đầy đủ — nhấp vào một thẻ để nhảy thẳng tới node đó.',
     target: '[data-tour="dock"]',
     ensureDock: 'errors',
   },
   {
     id: 'cfg-filter',
     title: 'Set up Filter',
+    viTitle: 'Thiết lập Lọc dòng',
     body: '',
+    viBody: '',
     rows: [
       { label: 'Column', value: 'rating' },
       { label: 'Operator', value: '≥' },
       { label: 'Value', value: '4.5' },
+    ],
+    viRows: [
+      { label: 'Cột', value: 'rating' },
+      { label: 'Phép so sánh', value: '≥' },
+      { label: 'Giá trị', value: '4.5' },
     ],
     nodeType: 'filter',
     hint: 'click',
@@ -318,12 +381,19 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 'cfg-derive',
     title: 'Set up Formula',
+    viTitle: 'Thiết lập Công thức',
     body: '',
+    viBody: '',
     rows: [
       { label: 'New column name', value: 'inventory_value' },
       { label: 'Formula', value: 'price × stock' },
     ],
+    viRows: [
+      { label: 'Tên cột mới', value: 'inventory_value' },
+      { label: 'Công thức', value: 'price × stock' },
+    ],
     outcome: 'The new column is available to every node after this one.',
+    viOutcome: 'Cột mới tạo sẽ có sẵn cho mọi node đứng sau bước này.',
     nodeType: 'derive',
     hint: 'click',
     assist: 'fill-node',
@@ -332,13 +402,21 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 'cfg-group_by',
     title: 'Set up Group by',
+    viTitle: 'Thiết lập Nhóm dữ liệu',
     body: '',
+    viBody: '',
     rows: [
       { label: 'Group by', value: 'category' },
       { label: 'Sum', value: 'inventory_value' },
       { label: 'Average', value: 'rating' },
     ],
+    viRows: [
+      { label: 'Nhóm theo', value: 'category' },
+      { label: 'Tổng (Sum)', value: 'inventory_value' },
+      { label: 'Trung bình (Mean)', value: 'rating' },
+    ],
     outcome: 'One row per category, with its total inventory value and average rating.',
+    viOutcome: 'Mỗi danh mục sẽ gom thành một dòng kèm tổng giá trị tồn kho và điểm đánh giá trung bình.',
     nodeType: 'group_by',
     hint: 'click',
     assist: 'fill-node',
@@ -347,10 +425,16 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 'cfg-sort',
     title: 'Set up Sort',
+    viTitle: 'Thiết lập Sắp xếp',
     body: '',
+    viBody: '',
     rows: [
       { label: 'Sort by', value: 'inventory_value' },
       { label: 'Largest first', value: 'On' },
+    ],
+    viRows: [
+      { label: 'Sắp xếp theo', value: 'inventory_value' },
+      { label: 'Từ lớn đến nhỏ', value: 'Bật' },
     ],
     nodeType: 'sort',
     hint: 'click',
@@ -360,9 +444,14 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 'cfg-push_internal',
     title: 'Set up Output',
+    viTitle: 'Thiết lập Đầu ra',
     body: '',
+    viBody: '',
     rows: [
       { label: 'Dataset name', value: RESULT_KEY },
+    ],
+    viRows: [
+      { label: 'Tên Dataset', value: RESULT_KEY },
     ],
     nodeType: 'push_internal',
     hint: 'click',
@@ -372,7 +461,9 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 'run',
     title: 'Run it',
+    viTitle: 'Chạy pipeline',
     body: 'Press **Run** (Ctrl/Cmd + Enter).',
+    viBody: 'Nhấn nút **Chạy** (hoặc tổ hợp Ctrl/Cmd + Enter).',
     target: '[data-tour="run-btn"]',
     hint: 'click',
     assist: 'run',
@@ -381,8 +472,11 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 'watch',
     title: 'Watch it progress',
+    viTitle: 'Theo dõi tiến độ thực thi',
     body: 'Wait for the run to show **completed**.',
+    viBody: 'Đợi cho đến khi trạng thái lượt chạy chuyển sang **hoàn tất**.',
     outcome: `**${RESULT_KEY}** is now in **Resources**.`,
+    viOutcome: `Dataset **${RESULT_KEY}** đã xuất hiện trong mục **Tài nguyên**.`,
     target: ['[data-tour="dock"]', '[data-tour="rail-resources"]'],
     ensureDock: 'run',
     ensureSidebar: 'resources',
@@ -391,8 +485,11 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 'result',
     title: 'Inspect the result',
+    viTitle: 'Kiểm tra kết quả',
     body: `Click **${RESULT_KEY}** to preview it. **Electronics** should come first (about 29,725.87).`,
+    viBody: `Nhấp vào **${RESULT_KEY}** để xem kết quả. Nhóm **Electronics** sẽ đứng đầu (khoảng 29,725.87).`,
     outcome: 'Electronics leads because it has the highest total of price × stock among products rated 4.5 or higher.',
+    viOutcome: 'Electronics dẫn đầu vì có tổng giá trị tồn kho (price × stock) cao nhất trong các sản phẩm đạt đánh giá từ 4.5 trở lên.',
     target: `[data-tour="resource-${RESULT_KEY}"]`,
     focusAfter: '.ri',
     ensureSidebar: 'resources',
@@ -403,8 +500,11 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 'export',
     title: 'Export it',
+    viTitle: 'Xuất kết quả về máy',
     body: 'Click the **export icon**.',
+    viBody: 'Nhấp vào **biểu tượng xuất file** bên cạnh tên dataset.',
     inModal: { body: 'Choose a format, then press **Download**.' },
+    viInModal: { body: 'Chọn định dạng mong muốn rồi nhấn **Tải xuống**.' },
     target: `[data-tour="resource-${RESULT_KEY}"] [data-tour="resource-export"]`,
     ensureSidebar: 'resources',
     hint: 'click',
@@ -415,11 +515,18 @@ export const TOUR_STEPS: TourStep[] = [
     id: 'done',
     bookend: true,
     title: 'You are all set',
+    viTitle: 'Bạn đã sẵn sàng!',
     body: 'Replay this tour any time from the **Tour** button.',
+    viBody: 'Bạn có thể mở lại hướng dẫn này bất cứ lúc nào từ menu **Trợ giúp (?)**.',
     rows: [
       { label: 'History', value: 'Every run and its events' },
       { label: 'Share', value: 'Invite teammates' },
       { label: '?', value: 'Keyboard shortcuts' },
+    ],
+    viRows: [
+      { label: 'Lịch sử', value: 'Xem lại mọi lượt chạy & nhật ký' },
+      { label: 'Chia sẻ', value: 'Mời đồng đội cùng làm việc' },
+      { label: '?', value: 'Bảng phím tắt & tài liệu' },
     ],
   },
 ]

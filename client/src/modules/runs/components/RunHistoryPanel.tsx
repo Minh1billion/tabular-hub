@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@/shared/components/ui/Button'
 import { Select, SelectOption } from '@/shared/components/ui/Select'
+import { useLocale } from '@/shared/hooks/useLocale'
 import { cn } from '@/shared/lib/cn'
 import { useRuns } from '../hooks'
 import { RunBadge } from './RunBadge'
@@ -9,20 +10,6 @@ import { formatDuration, formatKind, formatRelativeTime } from '../lib/format'
 
 const LIMIT = 20
 
-const QUICK_STATUS_FILTERS = [
-  { label: 'All', value: '' },
-  { label: 'Failed', value: 'failed' },
-  { label: 'Running', value: 'running' },
-  { label: 'Done', value: 'completed' },
-] as const
-
-const KIND_OPTIONS: SelectOption[] = [
-  { value: '', label: 'All kinds' },
-  { value: 'pipeline', label: 'Pipeline' },
-  { value: 'import', label: 'Import' },
-  { value: 'export', label: 'Export' },
-]
-
 interface RunHistoryPanelProps {
   workspaceId: string
   readOnly?: boolean
@@ -30,11 +17,26 @@ interface RunHistoryPanelProps {
 }
 
 export function RunHistoryPanel({ workspaceId, readOnly = false, initialRunId = null }: RunHistoryPanelProps) {
+  const { t, dateLocale } = useLocale()
   const [runId, setRunId] = useState<string | null>(initialRunId)
   const [offset, setOffset] = useState(0)
   const [statusFilter, setStatusFilter] = useState('')
   const [kindFilter, setKindFilter] = useState('')
   const [, setTick] = useState(0)
+
+  const quickStatusFilters = [
+    { label: t('Tất cả', 'All'), value: '' },
+    { label: t('Lỗi', 'Failed'), value: 'failed' },
+    { label: t('Đang chạy', 'Running'), value: 'running' },
+    { label: t('Xong', 'Done'), value: 'completed' },
+  ] as const
+
+  const kindOptions: SelectOption[] = [
+    { value: '', label: t('Tất cả loại', 'All kinds') },
+    { value: 'pipeline', label: 'Pipeline' },
+    { value: 'import', label: t('Nhập dữ liệu', 'Import') },
+    { value: 'export', label: t('Xuất dữ liệu', 'Export') },
+  ]
 
   const {
     data: runs = [],
@@ -52,7 +54,7 @@ export function RunHistoryPanel({ workspaceId, readOnly = false, initialRunId = 
   const page = Math.floor(offset / LIMIT) + 1
 
   useEffect(() => {
-    const timer = window.setInterval(() => setTick((t) => t + 1), hasActiveRun ? 1000 : 15000)
+    const timer = window.setInterval(() => setTick((tick) => tick + 1), hasActiveRun ? 1000 : 15000)
     return () => window.clearInterval(timer)
   }, [hasActiveRun])
 
@@ -77,16 +79,16 @@ export function RunHistoryPanel({ workspaceId, readOnly = false, initialRunId = 
       <aside className="rh-side">
         <div className="rh-filters">
           <div className="segmented">
-            {QUICK_STATUS_FILTERS.map((chip) => (
-              <button key={chip.label} type="button" className={cn(statusFilter === chip.value && 'on')} onClick={() => changeStatus(statusFilter === chip.value && chip.value !== '' ? '' : chip.value)}>
+            {quickStatusFilters.map((chip) => (
+              <button key={chip.value || 'all'} type="button" className={cn(statusFilter === chip.value && 'on')} onClick={() => changeStatus(statusFilter === chip.value && chip.value !== '' ? '' : chip.value)}>
                 {chip.label}
               </button>
             ))}
           </div>
           <div className="rh-filter-row">
-            <Select value={kindFilter} options={KIND_OPTIONS} onChange={changeKind} ariaLabel="Filter by kind" />
+            <Select value={kindFilter} options={kindOptions} onChange={changeKind} ariaLabel={t('Lọc theo loại', 'Filter by kind')} />
             <button type="button" className="rh-link" onClick={() => (hasFilters ? clearFilters() : refetch())}>
-              {hasFilters ? 'Clear' : 'Refresh'}
+              {hasFilters ? t('Xóa lọc', 'Clear') : t('Làm mới', 'Refresh')}
             </button>
           </div>
         </div>
@@ -101,15 +103,15 @@ export function RunHistoryPanel({ workspaceId, readOnly = false, initialRunId = 
           <div className="rn-empty">
             {hasFilters ? (
               <>
-                <span>No runs match the filters.</span>
+                <span>{t('Không có lượt chạy nào khớp bộ lọc.', 'No runs match the filters.')}</span>
                 <Button type="button" variant="outline" size="sm" onClick={clearFilters}>
-                  Reset filters
+                  {t('Đặt lại bộ lọc', 'Reset filters')}
                 </Button>
               </>
             ) : offset === 0 ? (
-              <span>No runs yet. Press Run to execute the pipeline.</span>
+              <span>{t('Chưa có lượt chạy nào. Nhấn Chạy để thực thi pipeline.', 'No runs yet. Press Run to execute the pipeline.')}</span>
             ) : (
-              <span>No more runs.</span>
+              <span>{t('Không còn lượt chạy nào.', 'No more runs.')}</span>
             )}
           </div>
         ) : (
@@ -119,7 +121,7 @@ export function RunHistoryPanel({ workspaceId, readOnly = false, initialRunId = 
                 <span className="rn-dot" data-s={run.status} />
                 <div className="info">
                   <b>{run.id.slice(0, 8)}</b>
-                  <small title={new Date(run.created_at).toLocaleString()}>
+                  <small title={new Date(run.created_at).toLocaleString(dateLocale)}>
                     {formatKind(run.kind)} · {formatRelativeTime(run.created_at)} · {formatDuration(run)}
                   </small>
                 </div>
@@ -131,11 +133,11 @@ export function RunHistoryPanel({ workspaceId, readOnly = false, initialRunId = 
 
         <div className="rn-pager">
           <Button type="button" variant="outline" size="sm" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - LIMIT))}>
-            Prev
+            {t('Trước', 'Prev')}
           </Button>
-          <span>Page {page}</span>
+          <span>{t(`Trang ${page}`, `Page ${page}`)}</span>
           <Button type="button" variant="outline" size="sm" disabled={runs.length < LIMIT} onClick={() => setOffset(offset + LIMIT)}>
-            Next
+            {t('Tiếp', 'Next')}
           </Button>
         </div>
       </aside>
@@ -144,7 +146,7 @@ export function RunHistoryPanel({ workspaceId, readOnly = false, initialRunId = 
         {runId ? (
           <RunDetail workspaceId={workspaceId} runId={runId} readOnly={readOnly} onBack={() => setRunId(null)} />
         ) : (
-          <div className="rh-placeholder">Select a run to see its progress and events.</div>
+          <div className="rh-placeholder">{t('Chọn một lượt chạy để xem chi tiết tiến độ và sự kiện.', 'Select a run to see its progress and events.')}</div>
         )}
       </section>
     </div>

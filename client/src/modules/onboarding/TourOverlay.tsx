@@ -2,7 +2,8 @@ import { CSSProperties, Fragment, MutableRefObject, PointerEvent as ReactPointer
 import { createPortal } from 'react-dom'
 import { Button } from '@/shared/components/ui/Button'
 import { CheckIcon } from '@/shared/components/ui/icons'
-import { ChainItem, ChecklistItem, SAMPLE_CSV, StepView, TOUR_STEPS, TourContext, TourRow, TourStep, chainItems, missingConnections, nodeChecklist, stepView, targetsOf } from './steps'
+import { useLocale } from '@/shared/hooks/useLocale'
+import { ChainItem, ChecklistItem, SAMPLE_CSV, StepView, TOUR_STEPS, TourContext, TourRow, TourStep, chainItems, missingConnections, nodeChecklist, stepModalView, stepOutcome, stepView, targetsOf } from './steps'
 
 const POPOVER_W = 340
 const POPOVER_H = 190
@@ -357,6 +358,7 @@ function HintLayer({ hint, once = false }: { hint: Hint; once?: boolean }) {
 }
 
 export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: TourOverlayProps) {
+  const { t } = useLocale()
   const [boxes, setBoxes] = useState<Box[]>([])
   const [hint, setHint] = useState<Hint | null>(null)
   const [demo, setDemo] = useState<Hint | null>(null)
@@ -381,7 +383,9 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
   const completed = (step.isDone ? step.isDone(ctx) : false) || eventDone
   const fresh = !baselineRef.current.done || eventDone
   const stepBase = stepView(step, ctx)
-  const baseView: StepView = modalOpen && step.inModal ? { ...stepBase, body: step.inModal.body, rows: step.inModal.rows, layout: undefined } : stepBase
+  const modalCopy = stepModalView(step)
+  const outcomeCopy = stepOutcome(step)
+  const baseView: StepView = modalOpen && modalCopy ? { ...stepBase, body: modalCopy.body, rows: modalCopy.rows, layout: undefined } : stepBase
   const view: StepView = completed
     ? { ...baseView, hideHint: true, targets: step.focusAfter ? [step.focusAfter] : baseView.targets }
     : baseView
@@ -390,7 +394,7 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
   const isLast = index === total - 1
   const targets = targetsOf(step)
   const position = BODY_STEPS.indexOf(step) + 1
-  const label = step.bookend ? (index === 0 ? 'Welcome' : 'All set') : `Step ${position} of ${BODY_STEPS.length}`
+  const label = step.bookend ? (index === 0 ? t('Chào mừng', 'Welcome') : t('Hoàn tất', 'All set')) : t(`Bước ${position} / ${BODY_STEPS.length}`, `Step ${position} of ${BODY_STEPS.length}`)
   const progress = step.bookend ? (index === 0 ? 0 : 100) : (position / BODY_STEPS.length) * 100
 
   useEffect(() => {
@@ -573,27 +577,27 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
     if (completed) {
       return (
         <Button type="button" size="sm" variant="primary" onClick={() => onGoTo(index + 1)}>
-          Continue
+          {t('Tiếp tục', 'Continue')}
         </Button>
       )
     }
     if (manual) {
       return (
         <Button type="button" size="sm" variant="primary" onClick={() => (isLast ? onGoTo(total) : onGoTo(index + 1))}>
-          {isLast ? 'Finish' : index === 0 ? 'Start' : 'Next'}
+          {isLast ? t('Hoàn thành', 'Finish') : index === 0 ? t('Bắt đầu', 'Start') : t('Tiếp theo', 'Next')}
         </Button>
       )
     }
     if (step.assist) {
       return (
         <button type="button" className="tour-assist" disabled={Boolean(demo)} onClick={runAssist}>
-          <FastForwardIcon /> Do it for me
+          <FastForwardIcon /> {t('Làm giúp tôi', 'Do it for me')}
         </button>
       )
     }
     return (
       <button type="button" className="tour-back" onClick={() => onGoTo(index + 1)}>
-        Next
+        {t('Tiếp theo', 'Next')}
       </button>
     )
   }
@@ -602,7 +606,7 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
     return createPortal(
       <div className="tour-layer">
         <button type="button" className="tour-pill" onClick={() => setPaused(false)}>
-          Tour paused · Resume
+          {t('Đã tạm dừng hướng dẫn · Tiếp tục', 'Tour paused · Resume')}
         </button>
       </div>,
       document.body,
@@ -633,15 +637,15 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
 
       {!modalOpen && (demo ? <HintLayer key="demo" hint={demo} once /> : hint ? <HintLayer hint={hint} /> : null)}
 
-      <div ref={popRef} className="tour-pop" style={popStyle} role="dialog" aria-label="Guided tour">
-        <div className="tour-top" onPointerDown={startDrag} title="Drag to move">
+      <div ref={popRef} className="tour-pop" style={popStyle} role="dialog" aria-label={t('Hướng dẫn từng bước', 'Guided tour')}>
+        <div className="tour-top" onPointerDown={startDrag} title={t('Kéo để di chuyển', 'Drag to move')}>
           <span className="tour-count">{label}</span>
           <span className="tour-tools">
             <button type="button" className="tour-x" onClick={() => setPaused(true)}>
-              Pause
+              {t('Tạm dừng', 'Pause')}
             </button>
             <button type="button" className="tour-x" onClick={onStop}>
-              Skip tour
+              {t('Bỏ qua', 'Skip tour')}
             </button>
           </span>
         </div>
@@ -653,20 +657,20 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
         {view.layout === 'checklist' && <Checklist items={nodeChecklist(ctx.spec)} />}
         {view.layout === 'chain' && <Chain items={chainItems(ctx.spec)} />}
         {view.rows && <Rows rows={view.rows} />}
-        {waiting && <p className="tour-note">Waiting for this part of the screen to appear…</p>}
+        {waiting && <p className="tour-note">{t('Đang đợi phần giao diện này xuất hiện…', 'Waiting for this part of the screen to appear…')}</p>}
 
         {step.action === 'download-sample' && !completed && (
           <div className="tour-actions">
             <Button type="button" variant="outline" size="sm" onClick={downloadSample}>
-              Download sample_products.csv
+              {t('Tải file mẫu sample_products.csv', 'Download sample_products.csv')}
             </Button>
           </div>
         )}
 
-        {completed && (step.outcome || !fresh) && (
+        {completed && (outcomeCopy || !fresh) && (
           <div className="tour-outcome">
             <CheckIcon className="w-4 h-4" />
-            <span>{fresh ? renderRich(step.outcome ?? '') : 'You already have this, nothing to do here.'}</span>
+            <span>{fresh ? renderRich(outcomeCopy ?? '') : t('Bạn đã hoàn thành bước này rồi, không cần thao tác thêm.', 'You already have this, nothing to do here.')}</span>
           </div>
         )}
 
@@ -678,7 +682,7 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
 
         <div className="tour-foot">
           <button type="button" className="tour-back" disabled={index === 0} onClick={() => onGoTo(index - 1)}>
-            Back
+            {t('Quay lại', 'Back')}
           </button>
           {renderAction()}
         </div>

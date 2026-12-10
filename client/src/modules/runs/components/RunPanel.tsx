@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/shared/components/ui/Button'
+import { useLocale } from '@/shared/hooks/useLocale'
 import { ApiError } from '@/shared/lib/api-client'
 import { useRunEvents } from '../hooks-events'
 import { NodeRunStatus, computeNodeProgress } from '../lib/progress'
@@ -24,6 +25,7 @@ function isTerminal(status: string | undefined) {
 }
 
 export function RunPanel({ workspaceId, runId, initialStatus, onNodeStates }: RunPanelProps) {
+  const { t } = useLocale()
   const [status, setStatus] = useState(initialStatus)
   const { events, latestEvent, refresh } = useRunEvents(workspaceId, runId)
   const { data: polledRun } = useRun(workspaceId, runId)
@@ -81,12 +83,12 @@ export function RunPanel({ workspaceId, runId, initialStatus, onNodeStates }: Ru
         <span className="font-mono text-[11px] text-muted">{runId.slice(0, 8)}</span>
         {canCancel && (
           <Button type="button" variant="danger" size="sm" loading={cancelRun.isPending} onClick={() => cancelRun.mutate(runId, { onSuccess: (run) => setStatus(run.status) })}>
-            Cancel run
+            {t('Hủy lượt chạy', 'Cancel run')}
           </Button>
         )}
         {cancelRun.isError && (
           <span className="rp-err">
-            {cancelRun.error instanceof ApiError && cancelRun.error.status === 409 ? 'Run already finished, cannot cancel' : cancelRun.error.message}
+            {cancelRun.error instanceof ApiError && cancelRun.error.status === 409 ? t('Lượt chạy đã kết thúc, không thể hủy', 'Run already finished, cannot cancel') : cancelRun.error.message}
           </span>
         )}
       </div>

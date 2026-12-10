@@ -2,6 +2,7 @@ import { PointerEvent as ReactPointerEvent, ReactNode, useEffect, useRef, useSta
 import { cn } from '@/shared/lib/cn'
 import { IconButton } from '@/shared/components/ui/IconButton'
 import { ChevronIcon } from '@/shared/components/ui/icons'
+import { useLocale } from '@/shared/hooks/useLocale'
 
 const STORAGE_KEY_HEIGHT = 'bottomPanel.height'
 const MIN_HEIGHT = 140
@@ -25,6 +26,7 @@ interface BottomPanelProps {
 }
 
 export function BottomPanel({ tabs, open, onOpenChange, activeTabId, onActiveTabChange }: BottomPanelProps) {
+  const { t } = useLocale()
   const [height, setHeight] = useState(() => {
     const stored = Number(localStorage.getItem(STORAGE_KEY_HEIGHT))
     return stored >= MIN_HEIGHT && stored <= MAX_HEIGHT ? stored : DEFAULT_HEIGHT
@@ -56,7 +58,7 @@ export function BottomPanel({ tabs, open, onOpenChange, activeTabId, onActiveTab
   }
 
   return (
-    <section className="dock" data-tour="dock" aria-label="Panel">
+    <section className="dock" data-tour="dock" aria-label={t('Bảng điều khiển', 'Panel')}>
       {open && <div className={cn('dock-grip', resizing && 'active')} onPointerDown={startResize} />}
 
       <div className="dock-bar">
@@ -81,7 +83,7 @@ export function BottomPanel({ tabs, open, onOpenChange, activeTabId, onActiveTab
           </button>
         ))}
         <div className="spacer" />
-        <IconButton size="sm" flat tip={open ? 'Collapse panel' : 'Expand panel'} onClick={() => onOpenChange(!open)}>
+        <IconButton size="sm" flat tip={open ? t('Thu gọn bảng', 'Collapse panel') : t('Mở rộng bảng', 'Expand panel')} onClick={() => onOpenChange(!open)}>
           <ChevronIcon className={cn('w-4 h-4 transition-transform duration-300', !open && 'rotate-180')} />
         </IconButton>
       </div>

@@ -4,6 +4,7 @@ import { Button } from '@/shared/components/ui/Button'
 import { Input } from '@/shared/components/ui/Input'
 import { Modal } from '@/shared/components/ui/Modal'
 import { AlertIcon } from '@/shared/components/ui/icons'
+import { useLocale } from '@/shared/hooks/useLocale'
 import { UpgradeHint } from '@/modules/billing/components/UpgradeHint'
 import { useSubscription } from '@/modules/billing/hooks'
 import { useCreateWorkspace, useRenameWorkspace } from '../hooks'
@@ -14,6 +15,7 @@ type WorkspaceDialogProps =
   | { mode: 'rename'; workspace: Pick<Workspace, 'id' | 'name'>; onClose: () => void; onDone?: (workspaceId: string) => void }
 
 export function WorkspaceDialog({ mode, workspace, onClose, onDone }: WorkspaceDialogProps) {
+  const { t } = useLocale()
   const create = useCreateWorkspace()
   const rename = useRenameWorkspace()
   const [name, setName] = useState(workspace?.name ?? '')
@@ -25,7 +27,7 @@ export function WorkspaceDialog({ mode, workspace, onClose, onDone }: WorkspaceD
 
   function handleError(e: unknown) {
     setLimited(e instanceof ApiError && e.status === 402)
-    setError(e instanceof Error ? e.message : 'Something went wrong. Please try again.')
+    setError(e instanceof Error ? e.message : t('Đã xảy ra lỗi. Vui lòng thử lại.', 'Something went wrong. Please try again.'))
   }
 
   function handleSubmit(event: FormEvent) {
@@ -61,20 +63,30 @@ export function WorkspaceDialog({ mode, workspace, onClose, onDone }: WorkspaceD
   }
 
   return (
-    <Modal title={mode === 'create' ? 'New workspace' : 'Rename workspace'} onClose={onClose}>
+    <Modal title={mode === 'create' ? t('Tạo Workspace mới', 'New workspace') : t('Đổi tên Workspace', 'Rename workspace')} onClose={onClose}>
       <form onSubmit={handleSubmit}>
         <div className="field">
           <label className="field-label" htmlFor="workspace-name">
-            Workspace name
+            {t('Tên Workspace', 'Workspace name')}
           </label>
-          <Input id="workspace-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Growth Experiments" maxLength={200} />
+          <Input
+            id="workspace-name"
+            autoFocus
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder={t('VD: Phân tích doanh thu Q4', 'e.g. Growth Experiments')}
+            maxLength={200}
+          />
         </div>
         {atLimit && subscription && (
           <div className="note-bar">
             <AlertIcon />
             <div>
               <p className="m-0">
-                You&apos;ve reached the limit of {subscription.max_workspaces} workspaces on your plan. Delete a workspace you no longer need to make room.
+                {t(
+                  `Bạn đã đạt giới hạn ${subscription.max_workspaces} Workspace của gói hiện tại. Hãy xóa Workspace không còn dùng để tạo thêm.`,
+                  `You've reached the limit of ${subscription.max_workspaces} workspaces on your plan. Delete a workspace you no longer need to make room.`,
+                )}
               </p>
               <UpgradeHint reason="workspaces" subscription={subscription} onNavigate={onClose} className="mt-1" />
             </div>
@@ -88,10 +100,10 @@ export function WorkspaceDialog({ mode, workspace, onClose, onDone }: WorkspaceD
         )}
         <div className="modal-actions">
           <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={pending}>
-            Cancel
+            {t('Hủy', 'Cancel')}
           </Button>
           <Button type="submit" size="sm" loading={pending} disabled={!name.trim() || atLimit}>
-            {mode === 'create' ? 'Create' : 'Save'}
+            {mode === 'create' ? t('Tạo mới', 'Create') : t('Lưu', 'Save')}
           </Button>
         </div>
       </form>

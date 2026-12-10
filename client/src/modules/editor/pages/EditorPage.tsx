@@ -3,6 +3,8 @@ import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useDebounce } from '@/shared/hooks/useDebounce'
 import { useIsMobile } from '@/shared/hooks/useIsMobile'
+import { useLocale } from '@/shared/hooks/useLocale'
+import { tr } from '@/shared/lib/i18n'
 import { ApiError } from '@/shared/lib/api-client'
 import { Badge } from '@/shared/components/ui/Badge'
 import { Button } from '@/shared/components/ui/Button'
@@ -68,6 +70,7 @@ export function EditorPage() {
   const { id } = useParams<{ id: string }>()
   const workspaceId = id ?? ''
   const isMobile = useIsMobile()
+  const { t } = useLocale()
   const { data: workspace, isLoading, isError: workspaceFailed, error: workspaceError } = useWorkspace(workspaceId)
   const updateWorkspace = useUpdateWorkspace(workspaceId)
   const { data: nodeLibrary, isPending: libraryPending } = useNodeLibrary(workspaceId)
@@ -290,7 +293,7 @@ export function EditorPage() {
 
   const handleLockDenied = useCallback((target: LockTarget) => {
     actionsRef.current?.deselectElements([target])
-    showNotice('That element is being edited by someone else')
+    showNotice(tr('Phần tử này đang được người khác chỉnh sửa', 'That element is being edited by someone else'))
   }, [])
 
   const collab = useCollab({
@@ -340,7 +343,12 @@ export function EditorPage() {
           if (fresh.spec) {
             integrateRemote(fresh.spec, fresh.spec_version, new Set(blocked.map((item) => lockKey(item.kind, item.id))))
           }
-          showNotice('Some changes were reverted because others are editing those elements')
+          showNotice(
+            tr(
+              'Một số thay đổi đã được hoàn tác vì người khác đang chỉnh sửa các phần tử đó',
+              'Some changes were reverted because others are editing those elements',
+            ),
+          )
           if (retry) setSaveTick((tick) => tick + 1)
         } catch {
           return
@@ -411,13 +419,13 @@ export function EditorPage() {
       const user = byId.get(lock.user_id)
       result[lockKey(lock.kind, lock.id)] = {
         userId: lock.user_id,
-        name: user ? userLabel(user) : 'Someone',
+        name: user ? userLabel(user) : t('Ai đó', 'Someone'),
         avatarUrl: user?.avatar_url ?? null,
         color: userColor(lock.user_id),
       }
     }
     return result
-  }, [collab.locks, collab.users, collab.connId])
+  }, [collab.locks, collab.users, collab.connId, t])
 
   const descriptorFor = useMemo(() => {
     const map = new Map<string, { descriptor: NonNullable<typeof nodeLibrary>['builtin'][number]; category: string }>()
@@ -433,14 +441,19 @@ export function EditorPage() {
     return (
       <div className="ed-empty">
         <div className="panel rise">
-          <h1 className="m-0 mb-2 text-[20px] font-bold tracking-tight">{accessLost ? 'Access removed' : 'Workspace not found'}</h1>
+          <h1 className="m-0 mb-2 text-[20px] font-bold tracking-tight">
+            {accessLost ? t('Quyền truy cập đã bị thu hồi', 'Access removed') : t('Không tìm thấy Workspace', 'Workspace not found')}
+          </h1>
           <p className="m-0 mb-5 text-[13.5px] text-slate">
             {accessLost
-              ? "You no longer have access to this workspace. The owner may have removed you. Any changes you haven't saved were not kept."
-              : "It may have been deleted, or you don't have access to it."}
+              ? t(
+                  'Bạn không còn quyền truy cập vào Workspace này. Chủ sở hữu có thể đã gỡ quyền của bạn. Mọi thay đổi chưa kịp lưu đều không được giữ lại.',
+                  "You no longer have access to this workspace. The owner may have removed you. Any changes you haven't saved were not kept.",
+                )
+              : t('Workspace có thể đã bị xóa, hoặc bạn không có quyền truy cập.', "It may have been deleted, or you don't have access to it.")}
           </p>
           <Link to="/app" className="btn btn-primary btn-md">
-            Open another workspace
+            {t('Mở Workspace khác', 'Open another workspace')}
           </Link>
         </div>
       </div>
@@ -474,7 +487,7 @@ export function EditorPage() {
     { id: 'spec', label: 'Spec', content: panelOpen && tabId === 'spec' ? <SpecView spec={spec} readOnly={readOnly} onImport={importSpec} /> : null },
     {
       id: 'errors',
-      label: 'Errors',
+      label: t('Lỗi', 'Errors'),
       badge: errorGroups && errorGroups.problemCount > 0 ? errorGroups.problemCount : undefined,
       content: (
         <ErrorsPanel
@@ -494,18 +507,25 @@ export function EditorPage() {
     },
     {
       id: 'run',
-      label: 'Run',
+      label: t('Chạy', 'Run'),
       content: activeRun ? (
         <RunPanel workspaceId={workspaceId} runId={activeRun.id} initialStatus={activeRun.status} onNodeStates={setRunStates} />
       ) : (
-        <DockState icon={<PlayIcon />} title="No run yet">
-          Press <b className="dock-hl">Run</b> to execute the pipeline and watch it live here.
+        <DockState icon={<PlayIcon />} title={t('Chưa chạy lượt nào', 'No run yet')}>
+          {t(
+            <>
+              Nhấn <b className="dock-hl">Chạy</b> để thực thi pipeline và theo dõi trực tiếp tại đây.
+            </>,
+            <>
+              Press <b className="dock-hl">Run</b> to execute the pipeline and watch it live here.
+            </>,
+          )}
         </DockState>
       ),
     },
     {
       id: 'history',
-      label: 'History',
+      label: t('Lịch sử', 'History'),
       content: panelOpen && tabId === 'history' ? <RunHistoryPanel key={workspaceId} workspaceId={workspaceId} readOnly={readOnly} /> : null,
     },
   ]
@@ -514,13 +534,13 @@ export function EditorPage() {
     <div className="ed">
       <TopbarPortal>
         <div className="tb-group">
-          {!isMobile && workspace?.role === 'member' && <Badge tone="team">Shared</Badge>}
-          {readOnly && <Badge tone="personal">View only</Badge>}
+          {!isMobile && workspace?.role === 'member' && <Badge tone="team">{t('Được chia sẻ', 'Shared')}</Badge>}
+          {readOnly && <Badge tone="personal">{t('Chỉ xem', 'View only')}</Badge>}
           {!isMobile && collab.status !== 'connecting' && <PresenceBar users={collab.users} meId={collab.me?.id} status={collab.status} />}
           {auth_enabled && !isMobile && workspace?.role === 'owner' && (
             <Button type="button" variant="outline" size="sm" onClick={() => setShowShare(true)}>
               <ShareIcon className="w-3.5 h-3.5" />
-              Share
+              {t('Chia sẻ', 'Share')}
             </Button>
           )}
         </div>
@@ -530,11 +550,11 @@ export function EditorPage() {
             <>
               <span className={cn('save-state', saving && 'busy')} title={notice ?? undefined}>
                 <i />
-                <span className={notice ? undefined : 'sv-text'}>{notice ?? (saving ? 'Saving…' : 'Saved')}</span>
+                <span className={notice ? undefined : 'sv-text'}>{notice ?? (saving ? t('Đang lưu…', 'Saving…') : t('Đã lưu', 'Saved'))}</span>
               </span>
               <Button type="button" size="sm" data-tour="run-btn" onClick={handleRun} loading={createRun.isPending} disabled={runBlocked}>
                 <PlayIcon className="w-3 h-3" />
-                Run
+                {t('Chạy', 'Run')}
               </Button>
             </>
           )}
@@ -542,9 +562,9 @@ export function EditorPage() {
         <span className="topbar-sep" aria-hidden="true" />
         <HelpMenu
           items={[
-            ...(auth_enabled && isMobile && workspace?.role === 'owner' ? [{ label: 'Share', icon: <ShareIcon className="w-4 h-4" />, onSelect: () => setShowShare(true) }] : []),
-            { label: 'Product tour', icon: <StarIcon className="w-4 h-4" />, onSelect: tour.start },
-            ...(isMobile ? [] : [{ label: 'Keyboard shortcuts', icon: <KeyboardIcon className="w-4 h-4" />, onSelect: () => setShowShortcuts(true) }]),
+            ...(auth_enabled && isMobile && workspace?.role === 'owner' ? [{ label: t('Chia sẻ', 'Share'), icon: <ShareIcon className="w-4 h-4" />, onSelect: () => setShowShare(true) }] : []),
+            { label: t('Hướng dẫn nhanh', 'Product tour'), icon: <StarIcon className="w-4 h-4" />, onSelect: tour.start },
+            ...(isMobile ? [] : [{ label: t('Phím tắt bàn phím', 'Keyboard shortcuts'), icon: <KeyboardIcon className="w-4 h-4" />, onSelect: () => setShowShortcuts(true) }]),
           ]}
         />
       </TopbarPortal>

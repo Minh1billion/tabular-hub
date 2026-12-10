@@ -31,6 +31,7 @@ import {
 import { WorkspaceListItem } from '../types'
 import { ShareDialog } from '../components/ShareDialog'
 import { useFeatures } from '@/modules/features/hooks'
+import { useLocale } from '@/shared/hooks/useLocale'
 import { WorkspaceDialog } from '../components/WorkspaceDialog'
 
 type ScopeFilter = 'all' | 'owned' | 'shared'
@@ -43,6 +44,7 @@ interface MenuState {
 
 export function WorkspacesPage() {
   const navigate = useNavigate()
+  const { t } = useLocale()
   const { data: workspaces, isLoading, isError, error, refetch } = useWorkspaces()
   const deleteWorkspace = useDeleteWorkspace()
 
@@ -103,9 +105,12 @@ export function WorkspacesPage() {
     setDeleteError(null)
     deleteWorkspace.mutate(deleting.id, {
       onSuccess: () => setDeleting(null),
-      onError: (e) => setDeleteError(e instanceof Error ? e.message : 'Something went wrong. Please try again.'),
+      onError: (e) => setDeleteError(e instanceof Error ? e.message : t('Đã xảy ra lỗi. Vui lòng thử lại.', 'Something went wrong. Please try again.')),
     })
   }
+
+  const headTitle = t('Workspaces của bạn', 'Your workspaces')
+  const headSubtitle = t('Chọn một Workspace để mở trình thiết kế pipeline, hoặc tạo Workspace mới.', 'Choose a workspace to open the pipeline editor, or create a new one.')
 
   if (isLoading) {
     return (
@@ -114,8 +119,8 @@ export function WorkspacesPage() {
         <div className="pg-body ws-skel">
           <PageHead
             kicker="Workspaces"
-            title="Your workspaces"
-            subtitle="Choose a workspace to open the pipeline editor, or create a new one."
+            title={headTitle}
+            subtitle={headSubtitle}
           />
           <div className="ws-grid">
             {[0, 1, 2, 3, 4, 5].map((index) => (
@@ -134,14 +139,14 @@ export function WorkspacesPage() {
         <div className="pg-body">
           <PageHead
             kicker="Workspaces"
-            title="Your workspaces"
-            subtitle="Choose a workspace to open the pipeline editor, or create a new one."
+            title={headTitle}
+            subtitle={headSubtitle}
           />
           <div className="ws-empty panel">
-            <h2 className="m-0 mb-2 text-[18px] font-bold">Couldn&apos;t load workspaces</h2>
-            <p className="m-0 mb-4 text-[13.5px] text-slate">{error instanceof Error ? error.message : 'Something went wrong.'}</p>
+            <h2 className="m-0 mb-2 text-[18px] font-bold">{t('Không thể tải danh sách Workspaces', "Couldn't load workspaces")}</h2>
+            <p className="m-0 mb-4 text-[13.5px] text-slate">{error instanceof Error ? error.message : t('Đã xảy ra lỗi.', 'Something went wrong.')}</p>
             <Button variant="outline" size="sm" onClick={() => refetch()}>
-              Try again
+              {t('Thử lại', 'Try again')}
             </Button>
           </div>
         </div>
@@ -158,12 +163,12 @@ export function WorkspacesPage() {
       <div className="pg-body">
         <PageHead
           kicker="Workspaces"
-          title="Your workspaces"
-          subtitle="Choose a workspace to open the pipeline editor, or create a new one."
+          title={headTitle}
+          subtitle={headSubtitle}
           actions={
             <Button size="sm" onClick={() => setCreating(true)}>
               <PlusIcon className="w-4 h-4" />
-              Create workspace
+              {t('Tạo Workspace', 'Create workspace')}
             </Button>
           }
         />
@@ -173,11 +178,11 @@ export function WorkspacesPage() {
             <span className="cat-tile" data-cat="Transform">
               <PlusIcon className="w-5 h-5" />
             </span>
-            <h2>Create your first workspace</h2>
-            <p>A workspace holds one pipeline, its datasets, custom nodes, and run history.</p>
+            <h2>{t('Tạo Workspace đầu tiên của bạn', 'Create your first workspace')}</h2>
+            <p>{t('Mỗi Workspace lưu trữ một pipeline cùng các dataset, node tùy chỉnh và lịch sử chạy.', 'A workspace holds one pipeline, its datasets, custom nodes, and run history.')}</p>
             <Button onClick={() => setCreating(true)}>
               <PlusIcon className="w-4 h-4" />
-              Create workspace
+              {t('Tạo Workspace', 'Create workspace')}
             </Button>
           </div>
         ) : (
@@ -190,15 +195,15 @@ export function WorkspacesPage() {
                   className="input"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search workspaces…"
-                  aria-label="Search workspaces"
+                  placeholder={t('Tìm kiếm Workspace…', 'Search workspaces…')}
+                  aria-label={t('Tìm kiếm Workspace', 'Search workspaces')}
                 />
                 {query && (
                   <button
                     type="button"
                     className="ws-search-clear"
                     onClick={() => setQuery('')}
-                    aria-label="Clear search"
+                    aria-label={t('Xóa tìm kiếm', 'Clear search')}
                   >
                     <CloseIcon className="w-3.5 h-3.5" />
                   </button>
@@ -211,9 +216,9 @@ export function WorkspacesPage() {
                     value={scope}
                     onChange={setScope}
                     options={[
-                      { value: 'all', label: 'All' },
-                      { value: 'owned', label: 'Owned' },
-                      { value: 'shared', label: 'Shared' },
+                      { value: 'all', label: t('Tất cả', 'All') },
+                      { value: 'owned', label: t('Của tôi', 'Owned') },
+                      { value: 'shared', label: t('Được chia sẻ', 'Shared') },
                     ]}
                   />
                 )}
@@ -221,8 +226,8 @@ export function WorkspacesPage() {
                   value={sort}
                   onChange={setSort}
                   options={[
-                    { value: 'recent', label: 'Recent' },
-                    { value: 'name', label: 'Name' },
+                    { value: 'recent', label: t('Gần đây', 'Recent') },
+                    { value: 'name', label: t('Theo tên', 'Name') },
                   ]}
                 />
               </div>
@@ -230,8 +235,8 @@ export function WorkspacesPage() {
 
             {filtered.length === 0 ? (
               <div className="empty-state rise">
-                <h3>No matching workspaces</h3>
-                <p className="m-0 mb-4 text-[13.5px]">Try adjusting your search or filter.</p>
+                <h3>{t('Không tìm thấy Workspace phù hợp', 'No matching workspaces')}</h3>
+                <p className="m-0 mb-4 text-[13.5px]">{t('Hãy thử thay đổi từ khóa tìm kiếm hoặc bộ lọc.', 'Try adjusting your search or filter.')}</p>
                 <Button
                   variant="outline"
                   size="sm"
@@ -240,7 +245,7 @@ export function WorkspacesPage() {
                     setScope('all')
                   }}
                 >
-                  Clear filters
+                  {t('Xóa bộ lọc', 'Clear filters')}
                 </Button>
               </div>
             ) : (
@@ -265,18 +270,18 @@ export function WorkspacesPage() {
                           {workspace.role !== 'owner' ? (
                             <div className="ws-card-sub">
                               <Badge tone={workspace.role === 'viewer' ? 'personal' : 'team'}>
-                                {workspace.role === 'viewer' ? 'View only' : 'Shared'}
+                                {workspace.role === 'viewer' ? t('Chỉ xem', 'View only') : t('Được chia sẻ', 'Shared')}
                               </Badge>
-                              {ownerLabel && <span className="truncate">by {ownerLabel}</span>}
+                              {ownerLabel && <span className="truncate">{t(`bởi ${ownerLabel}`, `by ${ownerLabel}`)}</span>}
                             </div>
                           ) : (
-                            <span className="ws-card-sub">Owner</span>
+                            <span className="ws-card-sub">{t('Chủ sở hữu', 'Owner')}</span>
                           )}
                         </div>
                         <IconButton
                           size="sm"
                           flat
-                          aria-label={`Actions for ${workspace.name}`}
+                          aria-label={t(`Thao tác cho ${workspace.name}`, `Actions for ${workspace.name}`)}
                           aria-expanded={menu?.workspace.id === workspace.id}
                           data-card-menu-trigger=""
                           onClick={(e) => openCardMenu(e, workspace)}
@@ -297,7 +302,7 @@ export function WorkspacesPage() {
                           {workspace.last_run ? (
                             <RunBadge status={workspace.last_run.status} />
                           ) : (
-                            <span className="ws-card-muted">No runs yet</span>
+                            <span className="ws-card-muted">{t('Chưa chạy lần nào', 'No runs yet')}</span>
                           )}
                         </div>
                         <div className="ws-card-meta">
@@ -323,13 +328,13 @@ export function WorkspacesPage() {
           onClose={() => setMenu(null)}
           ignoreOutside={(target) => target instanceof Element && Boolean(target.closest('[data-card-menu-trigger]'))}
           items={[
-            { label: 'Open in editor', onClick: () => openWorkspace(menu.workspace.id) },
+            { label: t('Mở trong trình sửa', 'Open in editor'), onClick: () => openWorkspace(menu.workspace.id) },
             ...(menu.workspace.role === 'owner'
               ? [
-                  { label: 'Rename', onClick: () => setRenaming(menu.workspace) },
-                  ...(auth_enabled ? [{ label: 'Share', onClick: () => setSharing(menu.workspace) }] : []),
+                  { label: t('Đổi tên', 'Rename'), onClick: () => setRenaming(menu.workspace) },
+                  ...(auth_enabled ? [{ label: t('Chia sẻ', 'Share'), onClick: () => setSharing(menu.workspace) }] : []),
                   {
-                    label: 'Delete',
+                    label: t('Xóa', 'Delete'),
                     destructive: true,
                     onClick: () => {
                       setDeleteError(null)
@@ -362,9 +367,12 @@ export function WorkspacesPage() {
 
       {deleting && (
         <ConfirmDialog
-          title={`Delete "${deleting.name}"?`}
-          description={`This will permanently delete "${deleting.name}" along with its pipelines, datasets, and run history. This action cannot be undone.`}
-          confirmLabel="Delete workspace"
+          title={t(`Xóa "${deleting.name}"?`, `Delete "${deleting.name}"?`)}
+          description={t(
+            `Thao tác này sẽ xóa vĩnh viễn "${deleting.name}" cùng toàn bộ pipeline, dataset và lịch sử chạy. Không thể hoàn tác.`,
+            `This will permanently delete "${deleting.name}" along with its pipelines, datasets, and run history. This action cannot be undone.`,
+          )}
+          confirmLabel={t('Xóa Workspace', 'Delete workspace')}
           isLoading={deleteWorkspace.isPending}
           error={deleteError}
           onConfirm={handleDeleteConfirm}

@@ -1,6 +1,7 @@
 import { ChangeEvent, ReactNode, memo, useMemo, useRef, useState } from 'react'
 import { Button } from '@/shared/components/ui/Button'
 import { CheckIcon, CopyIcon, UploadIcon } from '@/shared/components/ui/icons'
+import { useLocale } from '@/shared/hooks/useLocale'
 import { parseImportedSpec } from '../lib/parseSpec'
 import { GraphSpec } from '../types'
 
@@ -33,6 +34,7 @@ interface SpecViewProps {
 }
 
 export const SpecView = memo(function SpecView({ spec, onImport, readOnly = false }: SpecViewProps) {
+  const { t } = useLocale()
   const [copied, setCopied] = useState(false)
   const [importError, setImportError] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -57,7 +59,7 @@ export const SpecView = memo(function SpecView({ spec, onImport, readOnly = fals
       onImport(parseImportedSpec(await file.text(), spec.name))
       setImportError(null)
     } catch (error) {
-      setImportError(error instanceof Error ? error.message : 'Could not import this file')
+      setImportError(error instanceof Error ? error.message : t('Không thể nhập file này', 'Could not import this file'))
     }
   }
 
@@ -65,7 +67,10 @@ export const SpecView = memo(function SpecView({ spec, onImport, readOnly = fals
     <div>
       <div className="spec-head">
         <span>
-          {spec.nodes.length} nodes · {spec.connections.length} connections · {lines.length} lines
+          {t(
+            `${spec.nodes.length} node · ${spec.connections.length} kết nối · ${lines.length} dòng`,
+            `${spec.nodes.length} nodes · ${spec.connections.length} connections · ${lines.length} lines`,
+          )}
         </span>
         {importError && (
           <span className="spec-err" role="alert">
@@ -81,17 +86,21 @@ export const SpecView = memo(function SpecView({ spec, onImport, readOnly = fals
               variant="outline"
               size="sm"
               disabled={readOnly}
-              title={readOnly ? 'View-only access' : 'Replace the pipeline with a JSON spec (Ctrl+Z to undo)'}
+              title={
+                readOnly
+                  ? t('Quyền chỉ xem', 'View-only access')
+                  : t('Thay thế pipeline bằng file JSON spec (nhấn Ctrl+Z để hoàn tác)', 'Replace the pipeline with a JSON spec (Ctrl+Z to undo)')
+              }
               onClick={() => fileRef.current?.click()}
             >
               <UploadIcon className="w-3.5 h-3.5" />
-              Import
+              {t('Nhập JSON', 'Import')}
             </Button>
           </>
         )}
         <Button type="button" variant="outline" size="sm" onClick={copy}>
           {copied ? <CheckIcon className="w-3.5 h-3.5" /> : <CopyIcon className="w-3.5 h-3.5" />}
-          {copied ? 'Copied' : 'Copy'}
+          {copied ? t('Đã sao chép', 'Copied') : t('Sao chép', 'Copy')}
         </Button>
       </div>
       <pre className="spec-code">

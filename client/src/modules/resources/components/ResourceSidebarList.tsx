@@ -5,6 +5,7 @@ import { ConfirmDialog } from '@/shared/components/ui/ConfirmDialog'
 import { IconButton } from '@/shared/components/ui/IconButton'
 import { Input } from '@/shared/components/ui/Input'
 import { ExportIcon, PlusIcon, TableIcon, TrashIcon } from '@/shared/components/ui/icons'
+import { useLocale } from '@/shared/hooks/useLocale'
 import { resourcesQueryKey, useDeleteResource, useResources } from '../hooks'
 import { workspacesQueryKey } from '@/modules/workspace/hooks'
 import { usePaletteDrag } from '@/modules/editor/nodes/lib/usePaletteDrag'
@@ -30,6 +31,7 @@ interface ResourceItemProps {
 }
 
 function ResourceItem({ resourceKey, active, deleting, readOnly = false, onSelect, onExport, onDelete }: ResourceItemProps) {
+  const { t } = useLocale()
   const { drag, ghost, onPointerDown } = usePaletteDrag({ nodeType: 'fetch_internal', label: resourceKey, category: 'IO', params: { key: resourceKey } })
 
   return (
@@ -52,14 +54,14 @@ function ResourceItem({ resourceKey, active, deleting, readOnly = false, onSelec
       </span>
       <div className="grow">
         <b>{resourceKey}</b>
-        <small>{active ? 'Previewing' : readOnly ? 'Click to preview' : 'Drag to canvas'}</small>
+        <small>{active ? t('Đang xem trước', 'Previewing') : readOnly ? t('Nhấp để xem trước', 'Click to preview') : t('Kéo lên canvas', 'Drag to canvas')}</small>
       </div>
       {!readOnly && (
         <div className="rs-actions">
           <IconButton
             size="sm"
             flat
-            tip="Export"
+            tip={t('Xuất file', 'Export')}
             data-tour="resource-export"
             onClick={(event) => {
               event.stopPropagation()
@@ -72,7 +74,7 @@ function ResourceItem({ resourceKey, active, deleting, readOnly = false, onSelec
             size="sm"
             flat
             tone="danger"
-            tip="Delete"
+            tip={t('Xóa', 'Delete')}
             disabled={deleting}
             onClick={(event) => {
               event.stopPropagation()
@@ -89,6 +91,7 @@ function ResourceItem({ resourceKey, active, deleting, readOnly = false, onSelec
 }
 
 export function ResourceSidebarList({ workspaceId, activeKey, readOnly = false, onSelect, onDeleted }: ResourceSidebarListProps) {
+  const { t } = useLocale()
   const queryClient = useQueryClient()
   const { data: resources, isLoading } = useResources(workspaceId)
   const deleteResource = useDeleteResource(workspaceId)
@@ -128,7 +131,7 @@ export function ResourceSidebarList({ workspaceId, activeKey, readOnly = false, 
           <em>{keys.length}</em>
         </div>
 
-        {keys.length > 5 && <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search datasets…" className="mb-3" />}
+        {keys.length > 5 && <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('Tìm kiếm dataset…', 'Search datasets…')} className="mb-3" />}
 
         {isLoading && (
           <div className="rs-load">
@@ -152,7 +155,7 @@ export function ResourceSidebarList({ workspaceId, activeKey, readOnly = false, 
                 onDelete={() => handleRequestDelete(key)}
               />
             ))}
-            {visible.length === 0 && <p className="hint m-0">No datasets match “{search}”.</p>}
+            {visible.length === 0 && <p className="hint m-0">{t(`Không có dataset nào khớp “${search}”.`, `No datasets match “${search}”.`)}</p>}
           </div>
         )}
 
@@ -161,15 +164,15 @@ export function ResourceSidebarList({ workspaceId, activeKey, readOnly = false, 
             <span className="cat-tile" data-cat="IO">
               <TableIcon className="w-5 h-5" />
             </span>
-            <strong>No datasets yet</strong>
-            <p>Import a CSV, Parquet, Arrow or JSON file to use it as a pipeline source.</p>
+            <strong>{t('Chưa có dataset nào', 'No datasets yet')}</strong>
+            <p>{t('Nhập file CSV, Parquet, Arrow hoặc JSON để làm nguồn dữ liệu cho pipeline.', 'Import a CSV, Parquet, Arrow or JSON file to use it as a pipeline source.')}</p>
           </div>
         )}
 
         {!isLoading && !readOnly && (
           <button type="button" className="rs-add" data-tour="rs-import" onClick={() => setIsImporting(true)}>
             <PlusIcon />
-            Import dataset
+            {t('Nhập dataset', 'Import dataset')}
           </button>
         )}
       </div>
@@ -187,9 +190,12 @@ export function ResourceSidebarList({ workspaceId, activeKey, readOnly = false, 
 
       {deletingKey && (
         <ConfirmDialog
-          title={`Delete dataset "${deletingKey}"?`}
-          description={`The dataset "${deletingKey}" will be permanently removed from this workspace. Any pipeline nodes referencing it will be affected. This action cannot be undone.`}
-          confirmLabel="Delete dataset"
+          title={t(`Xóa dataset "${deletingKey}"?`, `Delete dataset "${deletingKey}"?`)}
+          description={t(
+            `Dataset "${deletingKey}" sẽ bị xóa vĩnh viễn khỏi Workspace này. Các node trong pipeline đang tham chiếu đến nó sẽ bị ảnh hưởng. Không thể hoàn tác.`,
+            `The dataset "${deletingKey}" will be permanently removed from this workspace. Any pipeline nodes referencing it will be affected. This action cannot be undone.`,
+          )}
+          confirmLabel={t('Xóa dataset', 'Delete dataset')}
           onConfirm={handleDeleteConfirm}
           onCancel={() => !deleteResource.isPending && setDeletingKey(null)}
           isLoading={deleteResource.isPending}
