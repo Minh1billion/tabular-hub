@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en" prefix="og: https://ogp.me/ns#">
+<head>
+  <!-- Google Tag Manager -->
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TZNCRSD4"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+  </script>
+  <!-- End Google Tag Manager -->
+  <meta charset="UTF-8" />
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <script>
+    (function () {
+      try {
+        var stored = localStorage.getItem('theme');
+        var dark = stored === 'dark' || ((stored === null || stored === 'system') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        var root = document.documentElement;
+        root.dataset.theme = dark ? 'dark' : 'light';
+        root.style.colorScheme = dark ? 'dark' : 'light';
+      } catch (e) {}
+    })();
+  </script>
+  <title>Tabular Hub FAQ: File Formats, Pricing, Self-Hosting &amp; Collaboration</title>
+  <meta name="description" content="Answers about Tabular Hub: supported file formats (CSV, Parquet, Arrow, JSON), the free plan, self-hosting, team collaboration and how workflows run." />
+  <meta name="robots" content="__ROBOTS__" />
+  <!--seo-public:start-->
+  <link rel="canonical" href="__SITE_URL__/faq/" />
+  <!--seo-public:end-->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Tabular Hub" />
+  <meta property="og:title" content="Tabular Hub FAQ" />
+  <meta property="og:description" content="File formats, pricing, self-hosting, collaboration and how workflows run in Tabular Hub." />
+  <!--seo-public:start-->
+  <meta property="og:url" content="__SITE_URL__/faq/" />
+  <meta property="og:image" content="__SITE_URL__/og-image.png" />
+  <meta name="twitter:image" content="__SITE_URL__/og-image.png" />
+  <!--seo-public:end-->
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <!--seo-public:start-->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": "__SITE_URL__/faq/#webpage",
+        "url": "__SITE_URL__/faq/",
+        "name": "Tabular Hub FAQ",
+        "inLanguage": "en",
+        "isPartOf": {
+          "@id": "__SITE_URL__/#website"
+        },
+        "about": {
+          "@id": "__SITE_URL__/#app"
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "__SITE_URL__/faq/#faq",
+        "mainEntityOfPage": {
+          "@id": "__SITE_URL__/faq/#webpage"
+        },
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "What is Tabular Hub?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Tabular Hub is a web app for filtering, joining, cleaning and reshaping tabular data without writing code. You build a workflow on a visual canvas, run it in the background, follow it live and keep a history of every run. It works with CSV, Parquet, Arrow and JSON files."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which file formats does it support?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "You can upload CSV, Parquet, Arrow and JSON files, preview them in the browser and export the results when you are done."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Do I need to know how to code?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. You drag steps such as filter, derive, join, aggregate and sort onto a canvas and connect them. If you need a reusable transform of your own, you can define a custom node with a sandboxed expression. No arbitrary code runs on shared infrastructure."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Is Tabular Hub free?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "There is a free plan with 5 workspaces, datasets up to 100 MB and 1 GB of total storage. The Pro and Team plans raise those limits. Current prices and limits are listed on the billing page inside the app."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I self-host it?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Tabular Hub and its engine, Tabular Manner, are both open source under the MIT license. The repository includes a self-hosting guide."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What is Tabular Manner?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Tabular Manner is the open-source engine behind Tabular Hub. It stores datasets and compiles a workflow into a Polars query, so the work is done by a columnar query engine."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Is Tabular Hub a database client?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Tabular Hub is a visual workflow builder for files you upload, not a SQL client. The official site is tabular.site."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can my team work on the same workflow?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. The workspace owner invites people by email as editors (Member) or viewers (Viewer). Everyone sees who else is present, and a step that someone is editing is locked for others, so work is not overwritten."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How do I sign in?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "With Google or GitHub. There are no passwords to manage."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What happens when I run a workflow?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "The run is queued and picked up by a background worker, so the canvas stays responsive. You can follow progress node by node, cancel at any point and review every past run with its event timeline. The output is stored as a dataset that you can preview, export and download."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+  <!--seo-public:end-->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #F6F9F7; --ink: #16231C; --muted: #50625A; --line: #D3DFD8;
+      --brand: #17A672; --link: #0B7A53; --on-brand: #16231C;
+      --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    :root[data-theme="dark"] {
+      --bg: #0F1713; --ink: #E7F0EB; --muted: #9DB1A6; --line: #243429;
+      --link: #3DD598;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0; background: var(--bg); color: var(--ink);
+      font-family: var(--font); font-size: 1.0625rem; line-height: 1.65;
+      padding: env(safe-area-inset-top, 0) 0 env(safe-area-inset-bottom, 0);
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    a:focus-visible, summary:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; border-radius: 4px; }
+    .wrap { max-width: 44rem; margin: 0 auto; padding: 0 1.25rem; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.25rem 0; }
+    .brand { display: flex; align-items: center; gap: .65rem; color: var(--ink); text-decoration: none; font-weight: 700; font-size: 1.125rem; }
+    .brand img { width: 34px; height: 34px; display: block; }
+    .open {
+      background: var(--brand); color: var(--on-brand); text-decoration: none; font-weight: 600;
+      padding: .5rem 1rem; border: 2.5px solid #16231C; border-radius: 12px;
+      box-shadow: 3px 3px 0 #16231C; white-space: nowrap;
+    }
+    :root[data-theme="dark"] .open { border-color: #E7F0EB; box-shadow: 3px 3px 0 #E7F0EB; }
+    .open:hover { box-shadow: 1px 1px 0 #16231C; transform: translate(2px, 2px); }
+    :root[data-theme="dark"] .open:hover { box-shadow: 1px 1px 0 #E7F0EB; }
+    h1 { font-size: clamp(2rem, 5vw, 2.75rem); line-height: 1.15; letter-spacing: -.02em; margin: 2.75rem 0 1rem; }
+    .lede { font-size: 1.1875rem; color: var(--muted); margin: 0 0 2.5rem; max-width: 38rem; }
+    details { border-top: 1px solid var(--line); }
+    details:last-of-type { border-bottom: 1px solid var(--line); }
+    summary {
+      cursor: pointer; list-style: none; font-weight: 600; font-size: 1.125rem;
+      padding: 1.1rem 2.25rem 1.1rem 0; position: relative;
+    }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: "+"; position: absolute; right: .25rem; top: 50%; transform: translateY(-52%); font-size: 1.5rem; font-weight: 400; color: var(--muted); }
+    details[open] summary::after { content: "\2212"; }
+    details p { margin: 0 0 1.25rem; max-width: 38rem; color: var(--ink); }
+    footer { margin: 3rem 0 3.5rem; color: var(--muted); font-size: .9375rem; display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
+    @media (prefers-reduced-motion: no-preference) { .open { transition: transform .08s, box-shadow .08s; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <a class="brand" href="/"><img src="/favicon.svg" alt="" width="34" height="34" />Tabular Hub</a>
+      <a class="open" href="/app">Open the app</a>
+    </header>
+    <main>
+      <h1>Tabular Hub FAQ</h1>
+      <p class="lede">Tabular Hub is a web app for building data workflows by drag and drop. Place steps on a canvas, connect them, and run them on your CSV, Parquet, Arrow or JSON files. The official site is tabular.site.</p>
+      <details>
+        <summary>What is Tabular Hub?</summary>
+        <p>Tabular Hub is a web app for filtering, joining, cleaning and reshaping tabular data without writing code. You build a workflow on a visual canvas, run it in the background, follow it live and keep a history of every run. It works with CSV, Parquet, Arrow and JSON files.</p>
+      </details>
+      <details>
+        <summary>Which file formats does it support?</summary>
+        <p>You can upload CSV, Parquet, Arrow and JSON files, preview them in the browser and export the results when you are done.</p>
+      </details>
+      <details>
+        <summary>Do I need to know how to code?</summary>
+        <p>No. You drag steps such as filter, derive, join, aggregate and sort onto a canvas and connect them. If you need a reusable transform of your own, you can define a custom node with a sandboxed expression. No arbitrary code runs on shared infrastructure.</p>
+      </details>
+      <details>
+        <summary>Is Tabular Hub free?</summary>
+        <p>There is a free plan with 5 workspaces, datasets up to 100 MB and 1 GB of total storage. The Pro and Team plans raise those limits. Current prices and limits are listed on the billing page inside the app.</p>
+      </details>
+      <details>
+        <summary>Can I self-host it?</summary>
+        <p>Yes. Tabular Hub and its engine, Tabular Manner, are both open source under the MIT license. The repository includes a <a href="https://github.com/Minh1billion/tabular-hub/blob/main/docs/self-hosting.md">self-hosting guide</a>.</p>
+      </details>
+      <details>
+        <summary>What is Tabular Manner?</summary>
+        <p><a href="https://github.com/Minh1billion/tabular-manner">Tabular Manner</a> is the open-source engine behind Tabular Hub. It stores datasets and compiles a workflow into a Polars query, so the work is done by a columnar query engine.</p>
+      </details>
+      <details>
+        <summary>Is Tabular Hub a database client?</summary>
+        <p>No. Tabular Hub is a visual workflow builder for files you upload, not a SQL client. The official site is tabular.site.</p>
+      </details>
+      <details>
+        <summary>Can my team work on the same workflow?</summary>
+        <p>Yes. The workspace owner invites people by email as editors (Member) or viewers (Viewer). Everyone sees who else is present, and a step that someone is editing is locked for others, so work is not overwritten.</p>
+      </details>
+      <details>
+        <summary>How do I sign in?</summary>
+        <p>With Google or GitHub. There are no passwords to manage.</p>
+      </details>
+      <details>
+        <summary>What happens when I run a workflow?</summary>
+        <p>The run is queued and picked up by a background worker, so the canvas stays responsive. You can follow progress node by node, cancel at any point and review every past run with its event timeline. The output is stored as a dataset that you can preview, export and download.</p>
+      </details>
+    </main>
+    <footer>
+      <a href="/">Home</a>
+      <a href="https://minh1billion.github.io/tabular-manner/">Documentation</a>
+      <a href="https://github.com/Minh1billion/tabular-hub">GitHub</a>
+      <a href="https://github.com/Minh1billion/tabular-hub/issues">Report an issue</a>
+      <span>MIT licensed</span>
+    </footer>
+  </div>
+</body>
+</html>
