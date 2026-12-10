@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react'
+import { ReactNode, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 
 interface ContextMenuItem {
   label: string
+  icon?: ReactNode
   onClick: () => void
   destructive?: boolean
 }
@@ -55,6 +56,7 @@ export function ContextMenu({ x, y, items, onClose, ignoreOutside }: ContextMenu
             onClose()
           }}
         >
+          {item.icon}
           {item.label}
         </button>
       ))}

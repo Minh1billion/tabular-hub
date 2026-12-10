@@ -91,9 +91,30 @@ export function RunDetail({ workspaceId, runId, readOnly = false, onBack }: RunD
       <div className="rn-hero">
         <div className="rn-hero-top">
           <KindBadge kind={run.kind} />
-          <code>{run.id}</code>
+          <code title={run.id}>{run.id.slice(0, 8)}</code>
           <RunBadge status={run.status} />
           <QueuePosition run={run} />
+          <dl className="rn-meta">
+            <div>
+              <dt>{t('Thời điểm tạo', 'Created')}</dt>
+              <dd title={new Date(run.created_at).toLocaleString(dateLocale)}>{formatRelativeTime(run.created_at)}</dd>
+            </div>
+            <div>
+              <dt>{t('Thời lượng', 'Duration')}</dt>
+              <dd>
+                {formatDuration(run)}
+                {isActive && <small>{t(' · đang xử lý', ' · in progress')}</small>}
+              </dd>
+            </div>
+            <div>
+              <dt>{t('Lần thử', 'Attempt')}</dt>
+              <dd>#{run.attempt}</dd>
+            </div>
+            <div>
+              <dt>{t('Tiến trình', 'Execution')}</dt>
+              <dd title={run.execution_id ?? t('Không có', 'None')}>{run.execution_id ? `${run.execution_id.slice(0, 8)}…` : '—'}</dd>
+            </div>
+          </dl>
           <div className="rn-actions">
             <Button type="button" variant="outline" size="sm" onClick={handleCopyId} title={t('Sao chép mã lượt chạy', 'Copy run ID')}>
               {copied ? <CheckIcon className="w-3.5 h-3.5" /> : <CopyIcon className="w-3.5 h-3.5" />}
@@ -113,28 +134,6 @@ export function RunDetail({ workspaceId, runId, readOnly = false, onBack }: RunD
             {cancelRun.error instanceof ApiError && cancelRun.error.status === 409 ? t('Lượt chạy đã kết thúc và không thể hủy.', 'Run already finished and cannot be cancelled.') : cancelRun.error.message}
           </div>
         )}
-
-        <dl className="rn-meta">
-          <div>
-            <dt>{t('Thời điểm tạo', 'Created')}</dt>
-            <dd title={new Date(run.created_at).toLocaleString(dateLocale)}>{formatRelativeTime(run.created_at)}</dd>
-          </div>
-          <div>
-            <dt>{t('Thời lượng', 'Duration')}</dt>
-            <dd>
-              {formatDuration(run)}
-              {isActive && <small>{t(' · đang xử lý', ' · in progress')}</small>}
-            </dd>
-          </div>
-          <div>
-            <dt>{t('Lần thử', 'Attempt')}</dt>
-            <dd>#{run.attempt}</dd>
-          </div>
-          <div>
-            <dt>{t('Tiến trình', 'Execution')}</dt>
-            <dd title={run.execution_id ?? t('Không có', 'None')}>{run.execution_id ? `${run.execution_id.slice(0, 8)}…` : '—'}</dd>
-          </div>
-        </dl>
       </div>
       <RunEventTimeline events={events} finished={Boolean(run && ['completed', 'failed', 'cancelled'].includes(run.status))} />
     </div>

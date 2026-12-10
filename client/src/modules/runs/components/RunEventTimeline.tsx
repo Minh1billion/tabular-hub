@@ -1,5 +1,6 @@
 import { AlertIcon, ArrowRightIcon } from '@/shared/components/ui/icons'
 import { useLocale } from '@/shared/hooks/useLocale'
+import { cn } from '@/shared/lib/cn'
 import { NodeProgressState, computeNodeProgress, stackOrder } from '../lib/progress'
 import { RunStreamEvent } from '../types'
 
@@ -17,6 +18,15 @@ function NodeProgressBar({ nodeId, progress, stopped }: { nodeId: string; progre
       ? Math.min(100, Math.round((progress.processed / progress.total) * 100))
       : null
   const rows = progress.processed != null ? t(`${progress.processed.toLocaleString(dateLocale)} dòng`, `${progress.processed.toLocaleString(dateLocale)} rows`) : null
+
+  if (stopped && completed) {
+    return (
+      <div className="tl-row">
+        <span>{nodeId}</span>
+        <span>{rows}</span>
+      </div>
+    )
+  }
 
   return (
     <div className="tl-prog">
@@ -70,39 +80,32 @@ export function RunEventTimeline({ events, finished = false }: RunEventTimelineP
 
       {hasResults && (
         <div className="tl-cols">
-          <div className="tl-col">
-            {trackedNodes.length > 0 && (
-              <div className="tl-sec">
-                <span className="kicker">{finished ? 'Nodes' : t('Đang thực thi', 'In progress')}</span>
-                {trackedNodes.map(([nodeId, progress]) => (
-                  <NodeProgressBar key={nodeId} nodeId={nodeId} progress={progress} stopped={finished} />
-                ))}
+          {trackedNodes.length > 0 && (
+            <div className="tl-col">
+              <span className="kicker">{finished ? 'Nodes' : t('Đang thực thi', 'In progress')}</span>
+              <div className="tl-scroll thin-scrollbar">
+                <div className={cn('tl-nodes', finished && 'done')}>
+                  {trackedNodes.map(([nodeId, progress]) => (
+                    <NodeProgressBar key={nodeId} nodeId={nodeId} progress={progress} stopped={finished} />
+                  ))}
+                </div>
               </div>
-            )}
-
-            {leaves.length > 0 && (
-              <div className="tl-sec">
-                <span className="kicker">{t('Đầu ra', 'Output')}</span>
-                <span className="tl-count">
-                  {t(`Đã thực thi ${leaves.length} đường đi`, `${leaves.length} ${leaves.length === 1 ? 'path' : 'paths'} executed`)}
-                </span>
-              </div>
-            )}
-          </div>
+            </div>
+          )}
 
           {leaves.length > 0 && (
             <div className="tl-col">
-              <div className="tl-sec">
-                <span className="kicker">{t('Đường đi', 'Paths')}</span>
+              <span className="kicker">{t(`Đường đi · đã thực thi ${leaves.length}`, `Paths · ${leaves.length} executed`)}</span>
+              <div className="tl-scroll thin-scrollbar">
                 {leaves.map((leaf) => {
                   const steps = leaf.history[leaf.history.length - 1] === leaf.node_id ? leaf.history : [...leaf.history, leaf.node_id]
                   return (
                     <div key={leaf.node_id} className="tl-leaf">
                       <div className="tl-chips">
                         {steps.map((step, index) => (
-                          <span key={`${step}-${index}`} className="tl-chips">
-                            {index > 0 && <ArrowRightIcon />}
+                          <span key={`${step}-${index}`} className="tl-hop">
                             <span className={index === steps.length - 1 ? 'hop end' : 'hop'}>{step}</span>
+                            {index < steps.length - 1 && <ArrowRightIcon />}
                           </span>
                         ))}
                       </div>
