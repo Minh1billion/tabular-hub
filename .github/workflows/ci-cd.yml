@@ -169,6 +169,7 @@ jobs:
           tags: ${{ steps.meta.outputs.client_tags }}
           build-args: |
             VITE_API_URL=${{ vars.VITE_API_URL || 'http://localhost:8000' }}
+            VITE_SITE_URL=${{ vars.VITE_SITE_URL }}
           cache-from: type=gha,scope=client
           cache-to: type=gha,mode=max,scope=client
 

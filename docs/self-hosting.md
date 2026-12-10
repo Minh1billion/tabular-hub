@@ -11,6 +11,7 @@ See the [README](../README.md) for what the application does and how it is built
 - [Payments](#payments)
 - [Running without sign-in or billing](#running-without-sign-in-or-billing)
 - [Production](#production)
+- [Search engine indexing](#search-engine-indexing)
 
 **Requirements:** Docker with Compose v2, and at least one OAuth app (Google or GitHub) unless `AUTH_ENABLED=false`. Stripe and SMTP are optional.
 
@@ -119,6 +120,7 @@ Create a GitHub Environment named `production`, then add the following. Docker H
 | Name | Required | Notes |
 | --- | --- | --- |
 | `VITE_API_URL` | yes | API URL, e.g. `https://api.example.com`. Repository level, baked into the client at build time, also used as `OAUTH_REDIRECT_BASE_URL` |
+| `VITE_SITE_URL` | no | Public client URL. Repository level, baked in at build time. Leave unset to keep the site out of search engines, see [Search engine indexing](#search-engine-indexing) |
 | `FRONTEND_URL` | yes | e.g. `https://app.example.com` |
 | `STAGING_S3_PUBLIC_ENDPOINT_URL` | yes | e.g. `https://s3.example.com` |
 | `BILLING_ENABLED` | yes | `true` or `false`, with no default so it is never switched by accident |
@@ -133,3 +135,11 @@ Create a GitHub Environment named `production`, then add the following. Docker H
 These values are always set by the workflow and cannot be overridden: `NODE_ENV=production`, `COOKIE_SECURE=true`, the internal Postgres, Redis and MinIO addresses, and `DATABASE_URL` and the S3 credentials (derived from the values above). Values must not contain `$`, quotes, backticks, backslashes or `#`; the deploy fails with a clear error if they do.
 
 Scale out workers with `WORKER_REPLICAS`, and size them with `WORKER_MEM_LIMIT` and `WORKER_CPUS`.
+
+## Search engine indexing
+
+A self-hosted instance is private by default. When `VITE_SITE_URL` is empty, the client is built with `noindex, nofollow` and a `robots.txt` that disallows everything, so crawlers stay away.
+
+To make the landing page discoverable, set `VITE_SITE_URL` to your public client URL (for example `https://app.example.com`, no trailing slash) and rebuild the client image. The build then adds the canonical link, Open Graph and Twitter tags, JSON-LD, `robots.txt` and `sitemap.xml`. The sign-in-only routes (`/app`, `/billing`) stay out of the index either way.
+
+With Docker Compose, put the value in `.env`. With GitHub Actions, add it as a repository variable (Settings > Secrets and variables > Actions > Variables), since the build job does not read the `production` environment.
