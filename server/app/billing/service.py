@@ -35,6 +35,23 @@ def get_or_create_subscription(db: Session, user_id: uuid.UUID, *, commit: bool 
         db.flush()
     return sub
 
+def _select_subscription_for_update(db: Session, user_id: uuid.UUID) -> Subscription | None:
+    return db.query(Subscription).filter(Subscription.user_id == user_id).with_for_update().first()
+
+def lock_subscription(db: Session, user_id: uuid.UUID) -> Subscription:
+    sub = _select_subscription_for_update(db, user_id)
+    if sub is not None:
+        return sub
+    db.add(Subscription(user_id=user_id, tier="free", status="active"))
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+    sub = _select_subscription_for_update(db, user_id)
+    if sub is None:
+        raise RuntimeError("Subscription row missing after insert")
+    return sub
+
 def grace_period_ends_at(sub: Subscription) -> datetime | None:
     if sub.status != "past_due" or sub.past_due_since is None:
         return None
