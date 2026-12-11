@@ -8,7 +8,7 @@ import { tr } from '@/shared/lib/i18n'
 import { ApiError } from '@/shared/lib/api-client'
 import { Badge } from '@/shared/components/ui/Badge'
 import { Button } from '@/shared/components/ui/Button'
-import { AlertIcon, BracesIcon, CompassIcon, CopyIcon, DownloadIcon, KeyboardIcon, PlayIcon, ShareIcon, UploadIcon } from '@/shared/components/ui/icons'
+import { AlertIcon, BracesIcon, CompassIcon, CopyIcon, DownloadIcon, KeyboardIcon, PlayIcon, ShareIcon, TableIcon, UploadIcon } from '@/shared/components/ui/icons'
 import { IconButton } from '@/shared/components/ui/IconButton'
 import { cn } from '@/shared/lib/cn'
 import { useUpdateWorkspace, useWorkspace, workspaceQueryKey, workspacesQueryKey } from '@/modules/workspace/hooks'
@@ -25,6 +25,7 @@ import { ValidateResponse } from '@/modules/runs/types'
 import { NodeRunStatus } from '@/modules/runs/lib/progress'
 import { RunHistoryPanel } from '@/modules/runs/components/RunHistoryPanel'
 import { resourcesQueryKey, useImportResource, useResources } from '@/modules/resources/hooks'
+import { DatasetPreviewPanel } from '@/modules/resources/components/DatasetPreviewPanel'
 import { TourOverlay } from '@/modules/onboarding/TourOverlay'
 import { useTour } from '@/modules/onboarding/useTour'
 import { DATASET_KEY, PIPELINE_PARAMS, PIPELINE_TYPES, PipelineType, SAMPLE_CSV, TOUR_STEPS, TourContext, TourStep, missingConnections, targetsOf } from '@/modules/onboarding/steps'
@@ -40,6 +41,7 @@ import { FloatingInspector } from '../components/FloatingInspector'
 import { ShortcutsDialog } from '../components/ShortcutsDialog'
 import { bind } from '../shortcuts'
 import { useHotkeys } from '@/shared/hooks/useHotkeys'
+import { hasPendingFormula } from '../nodes/components/FormulaBuilder'
 import { NodeInspector } from '../nodes/components/NodeInspector'
 import { InspectorTitle } from '../components/InspectorTitle'
 import { resolveNodeSchema } from '../nodes/lib/schemaFallback'
@@ -102,8 +104,10 @@ export function EditorPage() {
   const [panelOpen, setPanelOpen] = useState(() => localStorage.getItem('bottomPanel.isOpen') === 'true')
   const [tabId, setTabId] = useState(() => {
     const stored = localStorage.getItem('bottomPanel.tab')
-    return stored === 'run' || stored === 'history' ? 'run' : 'errors'
+    if (stored === 'run' || stored === 'history') return 'run'
+    return stored === 'preview' ? 'preview' : 'errors'
   })
+  const [previewKey, setPreviewKey] = useState<string | null>(() => localStorage.getItem(`toolSidebar.activeResourceKey:${workspaceId}`))
   const [focusNodeId, setFocusNodeId] = useState<string | null>(null)
   const [inspectorOpen, setInspectorOpen] = useState(false)
   const [hoverNodeId, setHoverNodeId] = useState<string | null>(null)
@@ -124,6 +128,16 @@ export function EditorPage() {
 
   const { data: resourceList, isSuccess: resourcesLoaded } = useResources(workspaceId)
   const resourceKeys = resourceList?.keys ?? []
+
+  useEffect(() => {
+    if (previewKey) localStorage.setItem(`toolSidebar.activeResourceKey:${workspaceId}`, previewKey)
+    else localStorage.removeItem(`toolSidebar.activeResourceKey:${workspaceId}`)
+  }, [workspaceId, previewKey])
+
+  useEffect(() => {
+    if (!resourcesLoaded || !previewKey) return
+    if (!resourceList.keys.includes(previewKey)) setPreviewKey(null)
+  }, [resourcesLoaded, resourceList, previewKey])
   const tour = useTour()
   const tourAutoStartedRef = useRef(false)
   const currentTourStep = tour.active ? TOUR_STEPS[tour.stepIndex] : undefined
@@ -224,6 +238,11 @@ export function EditorPage() {
     setPanelOpen(true)
   }
 
+  function openPreview(key: string) {
+    setPreviewKey(key)
+    openTab('preview')
+  }
+
   function validate(target: GraphSpec) {
     const seq = ++validationSeqRef.current
     return validateSpec.mutateAsync(target).then((result) => {
@@ -234,6 +253,14 @@ export function EditorPage() {
 
   async function handleRun() {
     if (!spec || workspace?.role === 'viewer' || runBlocked || runLockRef.current) return
+    const unfinished = spec.nodes.find((n) => hasPendingFormula(`${workspaceId}:${n.id}`, n.params.expression))
+    if (unfinished) {
+      setSelectedNodeId(unfinished.id)
+      setInspectorOpen(true)
+      setNotice(t(`Chưa chạy: công thức ở “${unfinished.name}” chưa xong`, `Not run: unfinished formula in “${unfinished.name}”`))
+      setTimeout(() => setNotice(null), 5000)
+      return
+    }
     runLockRef.current = true
     try {
       const result = await validate(spec)
@@ -558,6 +585,12 @@ export function EditorPage() {
       icon: <PlayIcon />,
       content: <RunHistoryPanel key={workspaceId} workspaceId={workspaceId} readOnly={readOnly} focusRunId={activeRun?.id ?? null} onNodeStates={setRunStates} />,
     },
+    {
+      id: 'preview',
+      label: t('Xem trước', 'Preview'),
+      icon: <TableIcon />,
+      content: <DatasetPreviewPanel key={`${workspaceId}:${previewKey ?? ''}`} workspaceId={workspaceId} resourceKey={previewKey} onClose={() => setPreviewKey(null)} />,
+    },
   ]
 
   return (
@@ -605,7 +638,14 @@ export function EditorPage() {
       </TopbarPortal>
 
       <div className="ed-main">
-        <ToolSidebar workspaceId={workspaceId} nodeLibrary={nodeLibrary} readOnly={readOnly} />
+        <ToolSidebar
+          workspaceId={workspaceId}
+          nodeLibrary={nodeLibrary}
+          readOnly={readOnly}
+          previewKey={previewKey}
+          onPreview={openPreview}
+          onResourceDeleted={(key) => setPreviewKey((current) => (current === key ? null : current))}
+        />
         <Canvas
           spec={spec}
           onSpecChange={handleSpecChange}
@@ -625,9 +665,11 @@ export function EditorPage() {
           locks={lockHolders}
           actionsRef={actionsRef}
           readOnly={readOnly}
+          onPreviewDataset={openPreview}
         />
         {selectedNode && (inspectorOpen || tour.active) && !currentTourStep?.hideInspector && (
           <FloatingInspector
+            nodeId={selectedNode.id}
             category={selectedMeta?.category}
             title={
               <InspectorTitle
@@ -650,6 +692,7 @@ export function EditorPage() {
               schemaApproximate={selectedSchema.approximate}
               schemaLoading={schemaLoading}
               readOnly={readOnly}
+              nodeErrors={nodeErrors[selectedNode.id]}
               onChange={(params) => !readOnly && actionsRef.current?.updateParams(selectedNode.id, params)}
             />
           </FloatingInspector>

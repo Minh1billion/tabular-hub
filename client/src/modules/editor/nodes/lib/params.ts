@@ -1,5 +1,6 @@
 import { tr } from '@/shared/lib/i18n'
 import { NodeSchema, SchemaColumn } from '../../types'
+import { dtypeGroupLabel } from './nodeMeta'
 
 export type ValueKind = 'number' | 'boolean' | 'text'
 
@@ -72,7 +73,12 @@ export function parseNumber(text: string, typeName: string): number | undefined 
   return typeName === 'int' ? parseInt(trimmed, 10) : parseFloat(trimmed)
 }
 
-export function emptyColumnsText(schema: NodeSchema | undefined, dtype: string | undefined): string {
+export function emptyColumnsText(schema: NodeSchema | undefined, dtype: string | undefined, inPorts?: string[] | null): string {
   if (!hasSchema(schema)) return tr('Hãy kết nối node phía trước trước', 'Connect an upstream node first')
-  return dtype ? tr(`Không có cột kiểu ${dtype} ở đầu vào`, `No ${dtype} columns in the input`) : tr('Không có cột nào ở đầu vào', 'No columns in the input')
+  if (inPorts && Object.keys(schema?.inputs ?? {}).length < inPorts.length) {
+    return tr('Cần nối đủ các đầu vào của node này', 'Connect all inputs of this node first')
+  }
+  if (!dtype) return tr('Không có cột nào ở đầu vào', 'No columns in the input')
+  const label = dtypeGroupLabel(dtype)
+  return tr(`Không có cột ${label} ở đầu vào`, `No ${label} columns in the input`)
 }

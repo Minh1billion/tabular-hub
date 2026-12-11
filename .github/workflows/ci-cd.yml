@@ -35,6 +35,9 @@ jobs:
       - name: Typecheck and build
         run: npm run build
 
+      - name: Unit tests
+        run: npm test
+
   server:
     name: Server (Verify & Test)
     runs-on: ubuntu-latest
