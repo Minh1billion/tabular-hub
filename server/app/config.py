@@ -50,6 +50,7 @@ class Settings(BaseSettings):
     RUN_ISOLATION: str = "subprocess"
     RUN_MEMORY_CEILING_MB: int = 0
     RUN_MEMORY_POLL_SECONDS: float = 0.2
+    RUN_MEMORY_BREACH_POLLS: int = 3
 
     STAGING_S3_BUCKET_NAME: str = "tm-staging"
     STAGING_S3_REGION: str = "us-east-1"
