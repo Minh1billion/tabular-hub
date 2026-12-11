@@ -7,6 +7,7 @@ import { fromDisplay, lintDisplay, parseArithmetic, parseFilter, toDisplay } fro
 import { ArithmeticBuilder } from './ArithmeticBuilder'
 import { ConditionBuilder } from './ConditionBuilder'
 import { ExpressionCode } from './ExpressionCode'
+import { ExpressionExplain } from './ExpressionExplain'
 import { InsertPopover } from './InsertPopover'
 import { ParamContext } from './ParamControls'
 
@@ -163,6 +164,8 @@ function AdvancedEditor({ text, onChange, columns, nodeType }: AdvancedEditorPro
         )}
         {hint && <p className={`expr-note${warning ? ' warn' : ''}`}>{hint}</p>}
       </div>
+
+      {!warning && <ExpressionExplain display={display} nodeType={nodeType} />}
 
       {open && (
         <InsertPopover
