@@ -45,6 +45,8 @@ export function AppHeader({ slotRef }: AppHeaderProps) {
 
       <div ref={slotRef} className="topbar-slot" />
 
+      {inWorkspaceEditor && <span className="topbar-sep" aria-hidden="true" />}
+
       {!inWorkspaceEditor && <HelpMenu />}
       {billing_enabled && <UsageTracker />}
       <LanguageToggle compact={isMobile} />

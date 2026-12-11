@@ -3,7 +3,7 @@ title = "tabular-hub gitleaks config"
 [extend]
 useDefault = true
 
-[allowlist]
+[[allowlists]]
 description = "Generated lockfiles and test artifacts"
 paths = [
   '''(^|/)package-lock\.json$''',
@@ -11,3 +11,10 @@ paths = [
   '''(^|/)playwright-report/''',
   '''(^|/)test-results/''',
 ]
+
+[[allowlists]]
+description = "SonarQube project identifiers are public, not secrets"
+condition = "AND"
+paths = ['''^sonar-project\.properties$''']
+regexTarget = "line"
+regexes = ['''^sonar\.(projectKey|organization)=''']

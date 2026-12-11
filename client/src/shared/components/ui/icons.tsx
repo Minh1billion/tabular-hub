@@ -77,6 +77,22 @@ export const ExportIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M12 16V4M7 9l5-5 5 5M5 20h14" />
   </Icon>
 )
+export const CompassIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="m15.5 8.5-2 5-5 2 2-5 5-2Z" />
+  </Icon>
+)
+export const BracesIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M8 4C6 4 5 5 5 7v2c0 1.5-.8 2.6-2 3 1.2.4 2 1.5 2 3v2c0 2 1 3 3 3M16 4c2 0 3 1 3 3v2c0 1.5.8 2.6 2 3-1.2.4-2 1.5-2 3v2c0 2-1 3-3 3" />
+  </Icon>
+)
+export const DownloadIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M12 4v12M7 11l5 5 5-5M5 20h14" />
+  </Icon>
+)
 export const TrashIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}>
     <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
@@ -142,10 +158,8 @@ export const PlayIcon = (p: SVGProps<SVGSVGElement>) => (
 )
 export const NodesIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}>
-    <circle cx="6" cy="6" r="2.5" />
-    <circle cx="18" cy="12" r="2.5" />
-    <circle cx="6" cy="18" r="2.5" />
-    <path d="M8.2 7.2 15.8 10.8M8.2 16.8 15.8 13.2" />
+    <path d="M12 3 3.5 7.5v9L12 21l8.5-4.5v-9L12 3Z" />
+    <path d="m3.5 7.5 8.5 4.5 8.5-4.5M12 12v9" />
   </Icon>
 )
 

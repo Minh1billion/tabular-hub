@@ -100,7 +100,7 @@ export function RegisterNodeDialog({ workspaceId, onClose }: RegisterNodeDialogP
               placeholder="value * 2"
               rows={4}
               spellCheck={false}
-              className="input expr-input"
+              className="input expr-plain"
             />
             <p className="hint m-0">
               {t(

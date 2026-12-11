@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useDebounce } from '@/shared/hooks/useDebounce'
@@ -8,7 +8,8 @@ import { tr } from '@/shared/lib/i18n'
 import { ApiError } from '@/shared/lib/api-client'
 import { Badge } from '@/shared/components/ui/Badge'
 import { Button } from '@/shared/components/ui/Button'
-import { KeyboardIcon, PlayIcon, ShareIcon, StarIcon } from '@/shared/components/ui/icons'
+import { AlertIcon, BracesIcon, CompassIcon, CopyIcon, DownloadIcon, KeyboardIcon, PlayIcon, ShareIcon, UploadIcon } from '@/shared/components/ui/icons'
+import { IconButton } from '@/shared/components/ui/IconButton'
 import { cn } from '@/shared/lib/cn'
 import { useUpdateWorkspace, useWorkspace, workspaceQueryKey, workspacesQueryKey } from '@/modules/workspace/hooks'
 import { getWorkspace } from '@/modules/workspace/api'
@@ -21,7 +22,6 @@ import { ShareDialog } from '@/modules/workspace/components/ShareDialog'
 import { useGraphSchema, useNodeLibrary } from '@/modules/editor/nodes/hooks'
 import { useCreateRun, useRun, useValidateSpec } from '@/modules/runs/hooks'
 import { ValidateResponse } from '@/modules/runs/types'
-import { RunPanel } from '@/modules/runs/components/RunPanel'
 import { NodeRunStatus } from '@/modules/runs/lib/progress'
 import { RunHistoryPanel } from '@/modules/runs/components/RunHistoryPanel'
 import { resourcesQueryKey, useImportResource, useResources } from '@/modules/resources/hooks'
@@ -30,6 +30,7 @@ import { useTour } from '@/modules/onboarding/useTour'
 import { DATASET_KEY, PIPELINE_PARAMS, PIPELINE_TYPES, PipelineType, SAMPLE_CSV, TOUR_STEPS, TourContext, TourStep, missingConnections, targetsOf } from '@/modules/onboarding/steps'
 import { NODE_DROP_EVENT, NODE_TILE, NODE_WIDTH, PaletteDrop } from '@/modules/editor/nodes/lib/usePaletteDrag'
 import { TopbarPortal } from '@/app/layouts/TopbarSlot'
+import { ActionMenu, ActionMenuItem } from '@/app/layouts/components/ActionMenu'
 import { HelpMenu } from '@/app/layouts/components/HelpMenu'
 import { GraphSpec } from '../types'
 import { Canvas, CanvasActions } from '../components/Canvas'
@@ -37,7 +38,6 @@ import { BottomPanel, BottomPanelTab } from '../components/BottomPanel'
 import { ToolSidebar } from '../components/ToolSidebar'
 import { FloatingInspector } from '../components/FloatingInspector'
 import { ShortcutsDialog } from '../components/ShortcutsDialog'
-import { SpecView } from '../components/SpecView'
 import { bind } from '../shortcuts'
 import { useHotkeys } from '@/shared/hooks/useHotkeys'
 import { NodeInspector } from '../nodes/components/NodeInspector'
@@ -46,8 +46,8 @@ import { resolveNodeSchema } from '../nodes/lib/schemaFallback'
 import { categoryOf } from '../nodes/category'
 import { shortErrorMessage } from '../lib/errors'
 import { groupErrors } from '../lib/errorGroups'
+import { parseImportedSpec } from '../lib/parseSpec'
 import { ErrorsPanel, ValidationStatus } from '../components/ErrorsPanel'
-import { DockState } from '../components/DockState'
 import { useFeatures } from '@/modules/features/hooks'
 
 const MAX_SAVE_FAILURES = 5
@@ -102,13 +102,14 @@ export function EditorPage() {
   const [panelOpen, setPanelOpen] = useState(() => localStorage.getItem('bottomPanel.isOpen') === 'true')
   const [tabId, setTabId] = useState(() => {
     const stored = localStorage.getItem('bottomPanel.tab')
-    return stored && stored !== 'node' ? stored : 'spec'
+    return stored === 'run' || stored === 'history' ? 'run' : 'errors'
   })
   const [focusNodeId, setFocusNodeId] = useState<string | null>(null)
   const [inspectorOpen, setInspectorOpen] = useState(false)
   const [hoverNodeId, setHoverNodeId] = useState<string | null>(null)
   const [showShortcuts, setShowShortcuts] = useState(false)
   const [showShare, setShowShare] = useState(false)
+  const importInputRef = useRef<HTMLInputElement>(null)
   const { auth_enabled } = useFeatures()
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(() =>
     localStorage.getItem(`canvas.selectedNodeId:${workspaceId}`),
@@ -483,11 +484,57 @@ export function EditorPage() {
   const validationStatus: ValidationStatus = validateSpec.isPending ? 'checking' : validateSpec.isError ? 'failed' : validation ? 'ready' : 'idle'
   const saving = updateWorkspace.isPending
 
+  async function copySpecJson() {
+    if (!spec) return
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(spec, null, 2))
+      showNotice(t('Đã sao chép JSON', 'JSON copied'))
+    } catch {
+      showNotice(t('Không thể sao chép JSON', 'Could not copy JSON'))
+    }
+  }
+
+  function downloadSpecJson() {
+    if (!spec) return
+    const blob = new Blob([JSON.stringify(spec, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `${(spec.name || 'pipeline').replace(/[\\/:*?"<>|\s]+/g, '_')}.json`
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
+  async function importSpecFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || readOnly || !spec) return
+    try {
+      importSpec(parseImportedSpec(await file.text(), spec.name))
+    } catch (error) {
+      showNotice(error instanceof Error ? error.message : t('Không thể nhập file này', 'Could not import this file'))
+    }
+  }
+
+  const jsonMenuItems: ActionMenuItem[] = [
+    {
+      label: t('Nhập JSON', 'Import JSON'),
+      icon: <UploadIcon className="w-4 h-4" />,
+      disabled: readOnly,
+      title: readOnly
+        ? t('Quyền chỉ xem', 'View-only access')
+        : t('Thay thế pipeline bằng file JSON spec (nhấn Ctrl+Z để hoàn tác)', 'Replace the pipeline with a JSON spec (Ctrl+Z to undo)'),
+      onSelect: () => importInputRef.current?.click(),
+    },
+    { label: t('Sao chép JSON', 'Copy JSON'), icon: <CopyIcon className="w-4 h-4" />, onSelect: copySpecJson },
+    { label: t('Tải .json', 'Download .json'), icon: <DownloadIcon className="w-4 h-4" />, onSelect: downloadSpecJson },
+  ]
+
   const tabs: BottomPanelTab[] = [
-    { id: 'spec', label: 'Spec', content: panelOpen && tabId === 'spec' ? <SpecView spec={spec} readOnly={readOnly} onImport={importSpec} /> : null },
     {
       id: 'errors',
       label: t('Lỗi', 'Errors'),
+      icon: <AlertIcon />,
       badge: errorGroups && errorGroups.problemCount > 0 ? errorGroups.problemCount : undefined,
       content: (
         <ErrorsPanel
@@ -508,25 +555,8 @@ export function EditorPage() {
     {
       id: 'run',
       label: t('Chạy', 'Run'),
-      content: activeRun ? (
-        <RunPanel workspaceId={workspaceId} runId={activeRun.id} initialStatus={activeRun.status} onNodeStates={setRunStates} />
-      ) : (
-        <DockState icon={<PlayIcon />} title={t('Chưa chạy lượt nào', 'No run yet')}>
-          {t(
-            <>
-              Nhấn <b className="dock-hl">Chạy</b> để thực thi pipeline và theo dõi trực tiếp tại đây.
-            </>,
-            <>
-              Press <b className="dock-hl">Run</b> to execute the pipeline and watch it live here.
-            </>,
-          )}
-        </DockState>
-      ),
-    },
-    {
-      id: 'history',
-      label: t('Lịch sử', 'History'),
-      content: panelOpen && tabId === 'history' ? <RunHistoryPanel key={workspaceId} workspaceId={workspaceId} readOnly={readOnly} /> : null,
+      icon: <PlayIcon />,
+      content: <RunHistoryPanel key={workspaceId} workspaceId={workspaceId} readOnly={readOnly} focusRunId={activeRun?.id ?? null} onNodeStates={setRunStates} />,
     },
   ]
 
@@ -543,6 +573,7 @@ export function EditorPage() {
               {t('Chia sẻ', 'Share')}
             </Button>
           )}
+          <ActionMenu icon={<BracesIcon className="w-3.5 h-3.5" />} label={t('Nhập, sao chép hoặc tải pipeline dạng JSON', 'Import, copy or download the pipeline as JSON')} text={isMobile ? undefined : 'JSON'} items={jsonMenuItems} />
         </div>
         <span className="topbar-sep" aria-hidden="true" />
         <div className="tb-group">
@@ -560,13 +591,17 @@ export function EditorPage() {
           )}
         </div>
         <span className="topbar-sep" aria-hidden="true" />
-        <HelpMenu
-          items={[
-            ...(auth_enabled && isMobile && workspace?.role === 'owner' ? [{ label: t('Chia sẻ', 'Share'), icon: <ShareIcon className="w-4 h-4" />, onSelect: () => setShowShare(true) }] : []),
-            { label: t('Hướng dẫn nhanh', 'Product tour'), icon: <StarIcon className="w-4 h-4" />, onSelect: tour.start },
-            ...(isMobile ? [] : [{ label: t('Phím tắt bàn phím', 'Keyboard shortcuts'), icon: <KeyboardIcon className="w-4 h-4" />, onSelect: () => setShowShortcuts(true) }]),
-          ]}
-        />
+        <div className="tb-group tight">
+          <IconButton size="sm" className="help-btn" active={tour.active} tip={t('Hướng dẫn nhanh', 'Product tour')} tipSide="bottom" onClick={tour.start}>
+            <CompassIcon className="w-4 h-4" />
+          </IconButton>
+          <HelpMenu
+            items={[
+              ...(auth_enabled && isMobile && workspace?.role === 'owner' ? [{ label: t('Chia sẻ', 'Share'), icon: <ShareIcon className="w-4 h-4" />, onSelect: () => setShowShare(true) }] : []),
+              ...(isMobile ? [] : [{ label: t('Phím tắt', 'Shortcuts'), icon: <KeyboardIcon className="w-4 h-4" />, onSelect: () => setShowShortcuts(true) }]),
+            ]}
+          />
+        </div>
       </TopbarPortal>
 
       <div className="ed-main">
@@ -621,6 +656,7 @@ export function EditorPage() {
         )}
       </div>
 
+      <input ref={importInputRef} type="file" accept=".json,application/json" hidden onChange={importSpecFile} />
       {showShortcuts && <ShortcutsDialog onClose={() => setShowShortcuts(false)} />}
       {showShare && workspace?.role === 'owner' && <ShareDialog workspace={workspace} onClose={() => setShowShare(false)} />}
 

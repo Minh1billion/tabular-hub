@@ -177,8 +177,8 @@ export function stepView(step: TourStep, ctx: TourContext): StepView {
     return {
       ...base,
       body: tr(
-        `Lượt chạy **${statusText}**. Hãy kiểm tra tab **Lỗi** và **Lịch sử**, sửa lại pipeline rồi nhấn **Chạy** lần nữa.`,
-        `The run **${ctx.runStatus}**. Check **Errors** and **History**, fix the pipeline, then press **Run** again.`,
+        `Lượt chạy **${statusText}**. Hãy kiểm tra tab **Lỗi** và **Chạy**, sửa lại pipeline rồi nhấn **Chạy** lần nữa.`,
+        `The run **${ctx.runStatus}**. Check **Errors** and **Run**, fix the pipeline, then press **Run** again.`,
       ),
     }
   }

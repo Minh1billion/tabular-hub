@@ -1,17 +1,26 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/shared/components/ui/Button'
 import { CheckIcon, CloseIcon, CopyIcon } from '@/shared/components/ui/icons'
 import { useLocale } from '@/shared/hooks/useLocale'
 import { ApiError } from '@/shared/lib/api-client'
+import { resourcesQueryKey } from '@/modules/resources/hooks'
+import { workspacesQueryKey } from '@/modules/workspace/hooks'
 import { useRunEvents } from '../hooks-events'
 import { useCancelRun, useRun } from '../hooks'
+import { NodeRunStatus, computeNodeProgress } from '../lib/progress'
+import { TERMINAL_RUN_EVENTS } from '../types'
 import { QueuePosition } from './QueuePosition'
 import { RunBadge } from './RunBadge'
 import { RunEventTimeline } from './RunEventTimeline'
-import { formatDuration, formatKind, formatRelativeTime } from '../lib/format'
+import { formatDuration, formatKind } from '../lib/format'
 
 export const ACTIVE_STATUSES = ['queued', 'running', 'cancelling', 'pending_upload']
 const CANCELLABLE_STATUSES = ['queued', 'running', 'cancelling']
+
+function isTerminal(status: string | undefined) {
+  return Boolean(status) && TERMINAL_RUN_EVENTS.includes(status as (typeof TERMINAL_RUN_EVENTS)[number])
+}
 
 export function KindBadge({ kind }: { kind: string }) {
   return (
@@ -25,22 +34,34 @@ interface RunDetailProps {
   workspaceId: string
   runId: string
   readOnly?: boolean
+  live?: boolean
   onBack: () => void
+  onNodeStates?: (states: Record<string, NodeRunStatus>) => void
 }
 
-export function RunDetail({ workspaceId, runId, readOnly = false, onBack }: RunDetailProps) {
+export function RunDetail({ workspaceId, runId, readOnly = false, live = false, onBack, onNodeStates }: RunDetailProps) {
   const { t, dateLocale } = useLocale()
+  const queryClient = useQueryClient()
   const { data: run, isLoading, isError, error } = useRun(workspaceId, runId)
-  const { events } = useRunEvents(workspaceId, runId)
+  const { events, latestEvent, refresh } = useRunEvents(workspaceId, runId)
   const cancelRun = useCancelRun(workspaceId)
   const [copied, setCopied] = useState(false)
   const [, setTick] = useState(0)
+  const seenActiveRef = useRef(false)
+  const refreshedForRef = useRef<string | null>(null)
 
-  const isActive = Boolean(run && ACTIVE_STATUSES.includes(run.status))
+  const status = run?.status
+  const isActive = Boolean(status && ACTIVE_STATUSES.includes(status))
+  const hasTerminalEvent = isTerminal(latestEvent?.event)
+  const finished = isTerminal(status) || hasTerminalEvent
+
+  useEffect(() => {
+    if (isActive) seenActiveRef.current = true
+  }, [isActive])
 
   useEffect(() => {
     if (!isActive) return
-    const timer = window.setInterval(() => setTick((t) => t + 1), 1000)
+    const timer = window.setInterval(() => setTick((tick) => tick + 1), 1000)
     return () => window.clearInterval(timer)
   }, [isActive])
 
@@ -49,6 +70,33 @@ export function RunDetail({ workspaceId, runId, readOnly = false, onBack }: RunD
     const timer = window.setTimeout(() => setCopied(false), 2000)
     return () => window.clearTimeout(timer)
   }, [copied])
+
+  useEffect(() => {
+    if (!isTerminal(status) || hasTerminalEvent || refreshedForRef.current === runId) return
+    if (!live && !seenActiveRef.current) return
+    refreshedForRef.current = runId
+    void refresh()
+  }, [status, hasTerminalEvent, runId, live, refresh])
+
+  useEffect(() => {
+    if (status !== 'completed') return
+    if (!live && !seenActiveRef.current) return
+    const invalidate = () => {
+      queryClient.invalidateQueries({ queryKey: resourcesQueryKey(workspaceId) })
+      queryClient.invalidateQueries({ queryKey: workspacesQueryKey, exact: true })
+    }
+    invalidate()
+    const timers = [1000, 3000, 6000].map((delay) => setTimeout(invalidate, delay))
+    return () => timers.forEach(clearTimeout)
+  }, [status, live, workspaceId, runId, queryClient])
+
+  const nodeStates = useMemo(
+    () => Object.fromEntries(Object.entries(computeNodeProgress(events, finished)).map(([id, item]) => [id, item.status])) as Record<string, NodeRunStatus>,
+    [events, finished],
+  )
+
+  useEffect(() => onNodeStates?.(nodeStates), [nodeStates, onNodeStates])
+  useEffect(() => () => onNodeStates?.({}), [onNodeStates])
 
   async function handleCopyId() {
     if (!run?.id) return
@@ -63,7 +111,7 @@ export function RunDetail({ workspaceId, runId, readOnly = false, onBack }: RunD
   if (isLoading) {
     return (
       <div className="rn-detail">
-        <div className="skeleton" style={{ height: 110, marginBottom: 16 }} />
+        <div className="skeleton" style={{ height: 44, marginBottom: 12 }} />
         <div className="skeleton" style={{ height: 160 }} />
       </div>
     )
@@ -90,31 +138,10 @@ export function RunDetail({ workspaceId, runId, readOnly = false, onBack }: RunD
     <div className="rn-detail" key={run.id}>
       <div className="rn-hero">
         <div className="rn-hero-top">
-          <KindBadge kind={run.kind} />
-          <code title={run.id}>{run.id.slice(0, 8)}</code>
           <RunBadge status={run.status} />
           <QueuePosition run={run} />
-          <dl className="rn-meta">
-            <div>
-              <dt>{t('Thời điểm tạo', 'Created')}</dt>
-              <dd title={new Date(run.created_at).toLocaleString(dateLocale)}>{formatRelativeTime(run.created_at)}</dd>
-            </div>
-            <div>
-              <dt>{t('Thời lượng', 'Duration')}</dt>
-              <dd>
-                {formatDuration(run)}
-                {isActive && <small>{t(' · đang xử lý', ' · in progress')}</small>}
-              </dd>
-            </div>
-            <div>
-              <dt>{t('Lần thử', 'Attempt')}</dt>
-              <dd>#{run.attempt}</dd>
-            </div>
-            <div>
-              <dt>{t('Tiến trình', 'Execution')}</dt>
-              <dd title={run.execution_id ?? t('Không có', 'None')}>{run.execution_id ? `${run.execution_id.slice(0, 8)}…` : '—'}</dd>
-            </div>
-          </dl>
+          <code title={`${run.id} · ${new Date(run.created_at).toLocaleString(dateLocale)}`}>{run.id.slice(0, 8)}</code>
+          <span className="rn-dur">{formatDuration(run)}</span>
           <div className="rn-actions">
             <Button type="button" variant="outline" size="sm" onClick={handleCopyId} title={t('Sao chép mã lượt chạy', 'Copy run ID')}>
               {copied ? <CheckIcon className="w-3.5 h-3.5" /> : <CopyIcon className="w-3.5 h-3.5" />}
@@ -129,13 +156,27 @@ export function RunDetail({ workspaceId, runId, readOnly = false, onBack }: RunD
           </div>
         </div>
 
+        <details className="rn-more">
+          <summary>{t('Chi tiết', 'Details')}</summary>
+          <dl className="rn-meta">
+            <div>
+              <dt>{t('Lần thử', 'Attempt')}</dt>
+              <dd>#{run.attempt}</dd>
+            </div>
+            <div>
+              <dt>{t('Tiến trình', 'Execution')}</dt>
+              <dd title={run.execution_id ?? t('Không có', 'None')}>{run.execution_id ?? '—'}</dd>
+            </div>
+          </dl>
+        </details>
+
         {cancelRun.isError && (
           <div className="rn-cancel-err">
             {cancelRun.error instanceof ApiError && cancelRun.error.status === 409 ? t('Lượt chạy đã kết thúc và không thể hủy.', 'Run already finished and cannot be cancelled.') : cancelRun.error.message}
           </div>
         )}
       </div>
-      <RunEventTimeline events={events} finished={Boolean(run && ['completed', 'failed', 'cancelled'].includes(run.status))} />
+      <RunEventTimeline events={events} finished={finished} />
     </div>
   )
 }

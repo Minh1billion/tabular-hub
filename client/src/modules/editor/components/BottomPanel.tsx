@@ -1,13 +1,24 @@
-import { PointerEvent as ReactPointerEvent, ReactNode, useEffect, useRef, useState } from 'react'
+import { PointerEvent as ReactPointerEvent, ReactNode, useRef, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { IconButton } from '@/shared/components/ui/IconButton'
 import { ChevronIcon } from '@/shared/components/ui/icons'
 import { useLocale } from '@/shared/hooks/useLocale'
 
 const STORAGE_KEY_HEIGHT = 'bottomPanel.height'
-const MIN_HEIGHT = 140
+const MIN_HEIGHT = 180
 const MAX_HEIGHT = 720
-const DEFAULT_HEIGHT = 300
+const DEFAULT_MIN = 280
+const DEFAULT_MAX = 460
+const RESERVED_HEIGHT = 220
+
+function maxAllowedHeight() {
+  return Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, window.innerHeight - RESERVED_HEIGHT))
+}
+
+function defaultHeight() {
+  const preferred = Math.min(DEFAULT_MAX, Math.max(DEFAULT_MIN, Math.round(window.innerHeight * 0.38)))
+  return Math.min(preferred, maxAllowedHeight())
+}
 
 export interface BottomPanelTab {
   id: string
@@ -29,27 +40,28 @@ export function BottomPanel({ tabs, open, onOpenChange, activeTabId, onActiveTab
   const { t } = useLocale()
   const [height, setHeight] = useState(() => {
     const stored = Number(localStorage.getItem(STORAGE_KEY_HEIGHT))
-    return stored >= MIN_HEIGHT && stored <= MAX_HEIGHT ? stored : DEFAULT_HEIGHT
+    return stored >= MIN_HEIGHT && stored <= MAX_HEIGHT ? stored : defaultHeight()
   })
   const [resizing, setResizing] = useState(false)
-
-  useEffect(() => localStorage.setItem(STORAGE_KEY_HEIGHT, String(height)), [height])
-
+  const heightRef = useRef(height)
   const maxAllowed = useRef(MAX_HEIGHT)
 
   function startResize(event: ReactPointerEvent<HTMLDivElement>) {
     event.preventDefault()
     setResizing(true)
-    maxAllowed.current = Math.min(MAX_HEIGHT, window.innerHeight - 220)
+    maxAllowed.current = maxAllowedHeight()
     event.currentTarget.setPointerCapture(event.pointerId)
     const startY = event.clientY
     const startHeight = height
 
     function onMove(e: PointerEvent) {
-      setHeight(Math.min(maxAllowed.current, Math.max(MIN_HEIGHT, startHeight + (startY - e.clientY))))
+      const next = Math.min(maxAllowed.current, Math.max(MIN_HEIGHT, startHeight + (startY - e.clientY)))
+      heightRef.current = next
+      setHeight(next)
     }
     function onUp() {
       setResizing(false)
+      localStorage.setItem(STORAGE_KEY_HEIGHT, String(heightRef.current))
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
     }
