@@ -41,6 +41,7 @@ import { FloatingInspector } from '../components/FloatingInspector'
 import { ShortcutsDialog } from '../components/ShortcutsDialog'
 import { bind } from '../shortcuts'
 import { useHotkeys } from '@/shared/hooks/useHotkeys'
+import { hasPendingFormula } from '../nodes/components/FormulaBuilder'
 import { NodeInspector } from '../nodes/components/NodeInspector'
 import { InspectorTitle } from '../components/InspectorTitle'
 import { resolveNodeSchema } from '../nodes/lib/schemaFallback'
@@ -252,6 +253,14 @@ export function EditorPage() {
 
   async function handleRun() {
     if (!spec || workspace?.role === 'viewer' || runBlocked || runLockRef.current) return
+    const unfinished = spec.nodes.find((n) => hasPendingFormula(`${workspaceId}:${n.id}`, n.params.expression))
+    if (unfinished) {
+      setSelectedNodeId(unfinished.id)
+      setInspectorOpen(true)
+      setNotice(t(`Chưa chạy: công thức ở “${unfinished.name}” chưa xong`, `Not run: unfinished formula in “${unfinished.name}”`))
+      setTimeout(() => setNotice(null), 5000)
+      return
+    }
     runLockRef.current = true
     try {
       const result = await validate(spec)
@@ -660,6 +669,7 @@ export function EditorPage() {
         />
         {selectedNode && (inspectorOpen || tour.active) && !currentTourStep?.hideInspector && (
           <FloatingInspector
+            nodeId={selectedNode.id}
             category={selectedMeta?.category}
             title={
               <InspectorTitle
@@ -682,6 +692,7 @@ export function EditorPage() {
               schemaApproximate={selectedSchema.approximate}
               schemaLoading={schemaLoading}
               readOnly={readOnly}
+              nodeErrors={nodeErrors[selectedNode.id]}
               onChange={(params) => !readOnly && actionsRef.current?.updateParams(selectedNode.id, params)}
             />
           </FloatingInspector>

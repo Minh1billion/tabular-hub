@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Input } from '@/shared/components/ui/Input'
 import { Toggle } from '@/shared/components/ui/Toggle'
-import { ChevronIcon } from '@/shared/components/ui/icons'
+import { AlertIcon, CheckIcon, ChevronIcon } from '@/shared/components/ui/icons'
 import { useLocale } from '@/shared/hooks/useLocale'
 import { tr } from '@/shared/lib/i18n'
 import { cn } from '@/shared/lib/cn'
@@ -9,8 +9,9 @@ import { NodeDescriptor } from '@/modules/editor/types'
 import { GraphNode, NodeSchema, ParamMeta } from '../../types'
 import { MetaControl, ParamContext } from './ParamControls'
 import { ExpressionField } from './ExpressionField'
+import { BinEditor } from './BinEditor'
 import { hasSchema } from '../lib/params'
-import { nodeHint, paramInfo, paramLabel, paramLevel, placeholderFor } from '../lib/nodeMeta'
+import { nodeHint, orderFields, paramInfo, paramLabel, paramLevel, placeholderFor, portLabel } from '../lib/nodeMeta'
 
 interface NodeInspectorProps {
   workspaceId: string
@@ -21,6 +22,7 @@ interface NodeInspectorProps {
   schemaLoading?: boolean
   schemaApproximate?: boolean
   readOnly?: boolean
+  nodeErrors?: string[]
   onChange: (params: Record<string, unknown>) => void
 }
 
@@ -118,11 +120,12 @@ function FieldShell({
   help?: string
   children: React.ReactNode
 }) {
+  const { t } = useLocale()
   return (
     <div className="field">
       <label className="field-label">
         {label}
-        {required && <i>*</i>}
+        {!required && <em>{t('tùy chọn', 'optional')}</em>}
       </label>
       {children}
       {help && <p className="hint insp-help m-0">{help}</p>}
@@ -145,22 +148,29 @@ export function NodeInspector({
   schemaLoading = false,
   schemaApproximate = false,
   readOnly = false,
+  nodeErrors,
   onChange,
 }: NodeInspectorProps) {
   const { t } = useLocale()
   const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const [formulaNote, setFormulaNote] = useState<string | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
 
   const fields: FieldSpec[] = descriptor
-    ? [
+    ? orderFields(node.type, [
         ...Object.entries(descriptor.required).map(([name, typeName]) => ({ name, typeName, required: true })),
         ...Object.entries(descriptor.optional).map(([name, typeName]) => ({ name, typeName, required: false })),
-      ].filter((field) => paramLevel(node.type, field.name) !== 'hidden')
+      ]).filter((field) => paramLevel(node.type, field.name) !== 'hidden')
     : []
-  const mainFields = fields.filter((field) => paramLevel(node.type, field.name) === 'normal')
-  const moreFields = fields.filter((field) => paramLevel(node.type, field.name) === 'advanced')
+  const normalFields = fields.filter((field) => paramLevel(node.type, field.name) === 'normal')
+  const advancedFields = fields.filter((field) => paramLevel(node.type, field.name) === 'advanced')
+  const onlyAdvanced = normalFields.length === 0 && advancedFields.length > 0
+  const mainFields = onlyAdvanced ? advancedFields : normalFields
+  const moreFields = onlyAdvanced ? [] : advancedFields
   const moreInUse = moreFields.filter((field) => isSet(node.params[field.name])).length
   const [moreOpen, setMoreOpen] = useState(moreInUse > 0)
+  const ports = descriptor?.in_ports && descriptor.in_ports.length > 1 ? descriptor.in_ports : null
+  const missing = fields.filter((field) => field.required && !isSet(node.params[field.name])).map((field) => paramLabel(node.type, field.name))
 
   const needsColumns = Object.values(descriptor?.param_meta ?? {}).some(usesColumns)
   const missingSchema = needsColumns && !schemaLoading && !hasSchema(nodeSchema)
@@ -168,6 +178,10 @@ export function NodeInspector({
 
   function setParam(fieldName: string, value: unknown) {
     onChange({ ...node.params, [fieldName]: value })
+  }
+
+  function setParams(patch: Record<string, unknown>) {
+    onChange({ ...node.params, ...patch })
   }
 
   function handleFieldInput(fieldName: string, typeName: string, text: string) {
@@ -179,6 +193,8 @@ export function NodeInspector({
 
   const paramContext: ParamContext = {
     workspaceId,
+    nodeId: node.id,
+    onFormulaNote: setFormulaNote,
     nodeType: node.type,
     params: node.params,
     schema: nodeSchema,
@@ -190,6 +206,14 @@ export function NodeInspector({
     const info = paramInfo(node.type, name)
     const title = paramLabel(node.type, name)
     const meta = descriptor?.param_meta?.[name]
+
+    if (node.type === 'bin' && name === 'breaks') {
+      return (
+        <FieldShell key={name} label={title} required={required} help={info?.help}>
+          <BinEditor breaks={node.params.breaks} labels={node.params.labels} onChange={setParams} />
+        </FieldShell>
+      )
+    }
 
     if (meta) {
       return (
@@ -223,9 +247,8 @@ export function NodeInspector({
     if (typeName === 'bool') {
       const checked = Boolean(node.params[name])
       return (
-        <div key={name} className="field">
-          <span className="field-label">{title}</span>
-          <Toggle on={checked} onChange={(value) => setParam(name, value)} label={checked ? t('Bật', 'On') : t('Tắt', 'Off')} />
+        <div key={name} className="field field-switch">
+          <Toggle on={checked} onChange={(value) => setParam(name, value)} label={title} />
           {info?.help && <p className="hint insp-help m-0">{info.help}</p>}
         </div>
       )
@@ -247,23 +270,34 @@ export function NodeInspector({
 
   return (
     <div className="insp" data-cat={category}>
-      {hint && (
+      {(hint || ports) && (
         <div className="insp-top">
-          <p className="insp-desc">{hint}</p>
+          {hint && <p className="insp-desc">{hint}</p>}
+          {ports && (
+            <ul className="insp-ports">
+              {ports.map((port) => {
+                const columns = nodeSchema?.inputs[port]
+                return (
+                  <li key={port} className={cn(!columns && 'off')}>
+                    <span>{portLabel(port)}</span>
+                    <em>{columns ? t(`${columns.length} cột`, `${columns.length} columns`) : t('chưa có cột', 'no columns yet')}</em>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
         </div>
       )}
 
       <div className="insp-scroll thin-scrollbar">
         {missingSchema && (
-          <p className="insp-note">
-            {t('Gợi ý danh sách cột sẽ xuất hiện sau khi bước phía trước được kết nối và thiết lập đầy đủ.', 'Column suggestions appear once the previous step is connected and fully set up.')}
-          </p>
+          <p className="insp-note">{t('Nối và thiết lập bước phía trước để chọn cột từ danh sách.', 'Connect and set up the previous step to pick columns from a list.')}</p>
         )}
         {!missingSchema && schemaApproximate && (
           <p className="insp-note">
             {t(
-              'Bước phía trước chưa thiết lập xong nên danh sách cột đang lấy tạm từ bước trước đó nữa. Các cột mới sinh ra có thể chưa hiển thị.',
-              'The previous step isn’t fully set up yet, so these columns come from an earlier step. Columns it adds may be missing.',
+              'Bước phía trước chưa thiết lập xong, nên danh sách cột có thể thiếu các cột mới sinh ra.',
+              'The previous step isn’t fully set up, so columns it adds may be missing.',
             )}
           </p>
         )}
@@ -278,7 +312,7 @@ export function NodeInspector({
               <div className="insp-more">
                 <button type="button" className="insp-more-toggle" aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>
                   <ChevronIcon className={cn('chev', moreOpen && 'open')} />
-                  <span>{t('Tùy chọn nâng cao', 'More options')}</span>
+                  <span>{t('Tùy chọn thêm', 'More options')}</span>
                   {moreInUse > 0 && <em>{t(`đã đặt ${moreInUse}`, `${moreInUse} set`)}</em>}
                 </button>
                 {moreOpen && <div className="insp-more-body">{moreFields.map(renderField)}</div>}
@@ -287,6 +321,32 @@ export function NodeInspector({
           </fieldset>
         )}
       </div>
+
+      {descriptor && fields.length > 0 && (
+        <div className={cn('insp-foot', (Boolean(formulaNote) || missing.length > 0 || Boolean(nodeErrors?.length)) && 'warn')} role="status">
+          {formulaNote ? (
+            <>
+              <AlertIcon />
+              <span>{t('Công thức đang có lỗi', 'The formula has an error')}</span>
+            </>
+          ) : missing.length > 0 ? (
+            <>
+              <AlertIcon />
+              <span>{t(`Còn thiếu: ${missing.join(', ')}`, `Missing: ${missing.join(', ')}`)}</span>
+            </>
+          ) : nodeErrors && nodeErrors.length > 0 ? (
+            <>
+              <AlertIcon />
+              <span>{nodeErrors.join(' · ')}</span>
+            </>
+          ) : (
+            <>
+              <CheckIcon />
+              <span>{t('Đã thiết lập đủ', 'All set')}</span>
+            </>
+          )}
+        </div>
+      )}
     </div>
   )
 }

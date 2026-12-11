@@ -14,8 +14,9 @@ export interface ParamInfo {
   help?: string
   viHelp?: string
   placeholder?: string
+  viPlaceholder?: string
   level?: 'advanced' | 'hidden'
-  display?: 'chips'
+  display?: 'chips' | 'ordered'
   add?: string
   viAdd?: string
   exclude?: string
@@ -26,7 +27,7 @@ export interface LocalizedParamInfo {
   help?: string
   placeholder?: string
   level?: 'advanced' | 'hidden'
-  display?: 'chips'
+  display?: 'chips' | 'ordered'
   add?: string
   exclude?: string
 }
@@ -114,15 +115,30 @@ const PARAMS: Record<string, Record<string, ParamInfo>> = {
     chunk_rows: { label: 'Rows per batch', viLabel: 'Số dòng mỗi lô', level: 'hidden' },
     progress_threshold_rows: { label: 'Progress threshold', viLabel: 'Ngưỡng tiến độ', level: 'hidden' },
   },
-  select: { columns: { label: 'Columns to keep', viLabel: 'Các cột giữ lại' } },
+  select: {
+    columns: {
+      label: 'Columns to keep',
+      viLabel: 'Các cột giữ lại',
+      help: 'The result keeps the columns in this order.',
+      viHelp: 'Bảng kết quả giữ các cột theo đúng thứ tự này.',
+      display: 'ordered',
+    },
+  },
   drop: { columns: { label: 'Columns to remove', viLabel: 'Các cột loại bỏ' } },
   explode: { columns: { label: 'Columns to split', viLabel: 'Các cột cần tách' } },
   head: { n: { label: 'Number of rows', viLabel: 'Số lượng dòng' } },
   tail: { n: { label: 'Number of rows', viLabel: 'Số lượng dòng' } },
   limit: { n: { label: 'Number of rows', viLabel: 'Số lượng dòng' } },
   group_by: {
-    by: { label: 'Group by', viLabel: 'Nhóm theo', display: 'chips' },
-    aggregations: { label: 'Calculate', viLabel: 'Phép tính', add: 'Add calculation', viAdd: 'Thêm phép tính', exclude: 'by' },
+    by: { label: 'Group by', viLabel: 'Nhóm theo', display: 'ordered' },
+    aggregations: {
+      label: 'Calculate',
+      viLabel: 'Phép tính',
+      add: 'Add calculation',
+      viAdd: 'Thêm phép tính',
+      exclude: 'by',
+      display: 'ordered',
+    },
   },
   log: {
     columns: COLUMNS_LABEL,
@@ -148,11 +164,32 @@ const PARAMS: Record<string, Record<string, ParamInfo>> = {
     keep: { label: 'Keep', viLabel: 'Giữ lại' },
   },
   rename: { mapping: { label: 'Rename', viLabel: 'Đổi tên', add: 'Add rename', viAdd: 'Thêm cột đổi tên' } },
-  sort: { by: { label: 'Sort by', viLabel: 'Sắp xếp theo', display: 'chips' }, descending: { label: 'Largest first', viLabel: 'Từ lớn đến nhỏ' } },
+  sort: {
+    by: {
+      label: 'Sort by',
+      viLabel: 'Sắp xếp theo',
+      help: 'Columns higher in the list are sorted first.',
+      viHelp: 'Cột nằm trên được ưu tiên sắp xếp trước.',
+      display: 'ordered',
+    },
+    descending: { label: 'Largest first', viLabel: 'Từ lớn đến nhỏ' },
+  },
   cast: { types: { label: 'Convert to', viLabel: 'Chuyển sang kiểu', add: 'Add column', viAdd: 'Thêm cột' } },
   abs: { columns: COLUMNS_LABEL },
-  round: { columns: COLUMNS_LABEL, decimals: { label: 'Decimal places', viLabel: 'Số chữ số thập phân' } },
-  clip: { columns: COLUMNS_LABEL, lower: { label: 'Minimum', viLabel: 'Giá trị tối thiểu' }, upper: { label: 'Maximum', viLabel: 'Giá trị tối đa' } },
+  round: {
+    columns: COLUMNS_LABEL,
+    decimals: { label: 'Decimal places', viLabel: 'Số chữ số thập phân', placeholder: '0' },
+  },
+  clip: {
+    columns: COLUMNS_LABEL,
+    lower: {
+      label: 'Minimum',
+      viLabel: 'Giá trị tối thiểu',
+      help: 'Set a minimum, a maximum, or both.',
+      viHelp: 'Đặt giá trị tối thiểu, tối đa, hoặc cả hai.',
+    },
+    upper: { label: 'Maximum', viLabel: 'Giá trị tối đa' },
+  },
   sqrt: { columns: COLUMNS_LABEL },
   power: { columns: COLUMNS_LABEL, exponent: { label: 'Exponent', viLabel: 'Số mũ' } },
   str_case: { columns: COLUMNS_LABEL, case: { label: 'Change to', viLabel: 'Chuyển thành' } },
@@ -182,26 +219,25 @@ const PARAMS: Record<string, Record<string, ParamInfo>> = {
     },
   },
   add_row_index: {
-    index_name: { label: 'Column name', viLabel: 'Tên cột mới', level: 'advanced' },
-    offset: { label: 'Start at', viLabel: 'Bắt đầu từ số', level: 'advanced' },
+    index_name: { label: 'Column name', viLabel: 'Tên cột mới', placeholder: 'index' },
+    offset: { label: 'Start at', viLabel: 'Bắt đầu từ số', placeholder: '0' },
   },
   bin: {
     column: { label: 'Column', viLabel: 'Cột' },
     breaks: {
-      label: 'Boundaries',
-      viLabel: 'Các mốc ranh giới',
-      help: 'Numbers separated by commas, for example 10, 50, 100.',
-      viHelp: 'Các số cách nhau bằng dấu phẩy, ví dụ: 10, 50, 100.',
-      placeholder: '10, 50, 100',
+      label: 'Ranges',
+      viLabel: 'Các khoảng',
+      help: 'Each range covers values above the previous boundary, up to and including its own.',
+      viHelp: 'Mỗi khoảng gồm các giá trị lớn hơn mốc trước và nhỏ hơn hoặc bằng mốc của nó.',
     },
-    labels: {
-      label: 'Range names',
-      viLabel: 'Tên các khoảng',
-      help: 'One more name than boundaries, separated by commas.',
-      viHelp: 'Số tên nhiều hơn số mốc ranh giới 1 đơn vị, cách nhau bằng dấu phẩy.',
+    labels: { label: 'Range names', viLabel: 'Tên các khoảng', level: 'hidden' },
+    output_column: {
+      label: 'New column name',
+      viLabel: 'Tên cột mới',
       level: 'advanced',
+      placeholder: '<column>_bin',
+      viPlaceholder: '<tên cột>_bin',
     },
-    output_column: { label: 'New column name', viLabel: 'Tên cột mới', level: 'advanced' },
   },
   extract_regex: {
     column: { label: 'Column', viLabel: 'Cột' },
@@ -210,30 +246,61 @@ const PARAMS: Record<string, Record<string, ParamInfo>> = {
       viLabel: 'Mẫu Regex',
       help: 'A regular expression. Part inside parentheses is extracted.',
       viHelp: 'Biểu thức chính quy. Phần nằm trong dấu ngoặc đơn () sẽ được trích xuất.',
+      placeholder: '(\\d+)',
     },
-    group: { label: 'Which part', viLabel: 'Nhóm ngoặc cần lấy', level: 'advanced' },
-    output_column: { label: 'New column name', viLabel: 'Tên cột mới', level: 'advanced' },
+    group: { label: 'Which part', viLabel: 'Nhóm ngoặc cần lấy', level: 'advanced', placeholder: '1' },
+    output_column: {
+      label: 'New column name',
+      viLabel: 'Tên cột mới',
+      level: 'advanced',
+      placeholder: '<column>_extracted',
+      viPlaceholder: '<tên cột>_extracted',
+    },
   },
   parse_date: {
     columns: COLUMNS_LABEL,
     format: {
       label: 'Date format',
       viLabel: 'Định dạng ngày',
-      help: 'Leave empty to detect it automatically.',
-      viHelp: 'Để trống để tự động nhận diện định dạng.',
+      help: 'Leave empty to detect it automatically. Example: %d/%m/%Y.',
+      viHelp: 'Để trống để tự động nhận diện. Ví dụ: %d/%m/%Y.',
+      placeholder: '%Y-%m-%d',
       level: 'advanced',
     },
   },
   date_part: {
     column: { label: 'Date column', viLabel: 'Cột ngày tháng' },
     part: { label: 'Extract', viLabel: 'Phần cần lấy' },
-    output_column: { label: 'New column name', viLabel: 'Tên cột mới', level: 'advanced' },
+    output_column: {
+      label: 'New column name',
+      viLabel: 'Tên cột mới',
+      level: 'advanced',
+      placeholder: '<column>_<part>',
+      viPlaceholder: '<tên cột>_<phần>',
+    },
   },
   unpivot: {
-    index: { label: 'Keep as columns', viLabel: 'Giữ nguyên làm cột', display: 'chips' },
-    on: { label: 'Turn into rows', viLabel: 'Xoay thành dòng' },
-    variable_name: { label: 'Column for old column names', viLabel: 'Tên cột chứa tên cột cũ', level: 'advanced' },
-    value_name: { label: 'Column for values', viLabel: 'Tên cột chứa giá trị', level: 'advanced' },
+    index: {
+      label: 'Keep as columns',
+      viLabel: 'Giữ nguyên làm cột',
+      help: 'These columns stay as they are.',
+      viHelp: 'Các cột này được giữ nguyên.',
+      display: 'ordered',
+    },
+    on: {
+      label: 'Turn into rows',
+      viLabel: 'Xoay thành dòng',
+      help: 'Leave empty to use every other column.',
+      viHelp: 'Để trống để dùng tất cả các cột còn lại.',
+      display: 'ordered',
+    },
+    variable_name: {
+      label: 'Column for old column names',
+      viLabel: 'Tên cột chứa tên cột cũ',
+      level: 'advanced',
+      placeholder: 'variable',
+    },
+    value_name: { label: 'Column for values', viLabel: 'Tên cột chứa giá trị', level: 'advanced', placeholder: 'value' },
   },
   map_values: {
     column: { label: 'Column', viLabel: 'Cột' },
@@ -246,7 +313,10 @@ const PARAMS: Record<string, Record<string, ParamInfo>> = {
     },
   },
   filter: { expression: { label: 'Condition', viLabel: 'Điều kiện lọc' } },
-  derive: { column: { label: 'New column name', viLabel: 'Tên cột mới' }, expression: { label: 'Formula', viLabel: 'Công thức' } },
+  derive: {
+    column: { label: 'New column name', viLabel: 'Tên cột mới', placeholder: 'revenue_tax' },
+    expression: { label: 'Formula', viLabel: 'Công thức' },
+  },
   union: { how: { label: 'Columns', viLabel: 'Cách khớp cột' } },
   join: { on: { label: 'Join on', viLabel: 'Cột khóa chung', display: 'chips' }, how: { label: 'Keep', viLabel: 'Kiểu giữ dòng' } },
 }
@@ -352,7 +422,7 @@ export function paramInfo(type: string, field: string): LocalizedParamInfo | und
   return {
     label: vi ? raw.viLabel : raw.label,
     help: vi ? (raw.viHelp ?? raw.help) : raw.help,
-    placeholder: raw.placeholder,
+    placeholder: vi ? (raw.viPlaceholder ?? raw.placeholder) : raw.placeholder,
     level: raw.level,
     display: raw.display,
     add: vi ? (raw.viAdd ?? raw.add) : raw.add,
@@ -362,6 +432,45 @@ export function paramInfo(type: string, field: string): LocalizedParamInfo | und
 
 export function paramLabel(type: string, field: string) {
   return paramInfo(type, field)?.label ?? humanize(field)
+}
+
+const FIELD_ORDER: Record<string, string[]> = {
+  derive: ['column', 'expression'],
+}
+
+export function orderFields<T extends { name: string }>(type: string, fields: T[]): T[] {
+  const order = FIELD_ORDER[type]
+  if (!order) return fields
+  const rank = (name: string) => {
+    const index = order.indexOf(name)
+    return index === -1 ? order.length : index
+  }
+  return [...fields].sort((a, b) => rank(a.name) - rank(b.name))
+}
+
+const DTYPE_GROUP_LABELS: Record<string, { en: string; vi: string }> = {
+  numeric: { en: 'number', vi: 'số' },
+  string: { en: 'text', vi: 'văn bản' },
+  text: { en: 'text', vi: 'văn bản' },
+  temporal: { en: 'date', vi: 'ngày giờ' },
+  boolean: { en: 'true/false', vi: 'đúng/sai' },
+}
+
+export function dtypeGroupLabel(group: string) {
+  const entry = DTYPE_GROUP_LABELS[group]
+  if (!entry) return group
+  return getLocale() === 'vi' ? entry.vi : entry.en
+}
+
+const PORT_LABELS: Record<string, { en: string; vi: string }> = {
+  left: { en: 'Left table', vi: 'Bảng trái' },
+  right: { en: 'Right table', vi: 'Bảng phải' },
+}
+
+export function portLabel(port: string) {
+  const entry = PORT_LABELS[port]
+  if (!entry) return humanize(port)
+  return getLocale() === 'vi' ? entry.vi : entry.en
 }
 
 export function paramLevel(type: string, field: string): 'normal' | 'advanced' | 'hidden' {
@@ -387,7 +496,7 @@ export function defaultMapValue(type: string, field: string, group: string | und
 }
 
 export function placeholderFor(type: string, field: string, typeName: string) {
-  const custom = PARAMS[type]?.[field]?.placeholder
+  const custom = paramInfo(type, field)?.placeholder
   if (custom) return custom
   if (typeName === 'int' || typeName === 'float') return tr('Nhập số', 'Number')
   if (typeName.startsWith('list[')) return tr('Phân cách bằng dấu phẩy', 'Separate with commas')
