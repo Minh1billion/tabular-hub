@@ -1,94 +1,96 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/shared/components/ui/Button'
-import { Select, SelectOption } from '@/shared/components/ui/Select'
+import { PlayIcon } from '@/shared/components/ui/icons'
 import { useLocale } from '@/shared/hooks/useLocale'
 import { cn } from '@/shared/lib/cn'
+import { DockState } from '@/modules/editor/components/DockState'
 import { useRuns } from '../hooks'
-import { RunBadge } from './RunBadge'
-import { ACTIVE_STATUSES, RunDetail } from './RunDetail'
-import { formatDuration, formatKind, formatRelativeTime } from '../lib/format'
+import { NodeRunStatus } from '../lib/progress'
+import { ACTIVE_STATUSES, KindBadge, RunDetail } from './RunDetail'
+import { formatDuration, formatRelativeTime } from '../lib/format'
 
-const LIMIT = 20
+const PAGE_SIZE = 20
 
 interface RunHistoryPanelProps {
   workspaceId: string
   readOnly?: boolean
-  initialRunId?: string | null
+  focusRunId?: string | null
+  onNodeStates?: (states: Record<string, NodeRunStatus>) => void
 }
 
-export function RunHistoryPanel({ workspaceId, readOnly = false, initialRunId = null }: RunHistoryPanelProps) {
+export function RunHistoryPanel({ workspaceId, readOnly = false, focusRunId = null, onNodeStates }: RunHistoryPanelProps) {
   const { t, dateLocale } = useLocale()
-  const [runId, setRunId] = useState<string | null>(initialRunId)
-  const [offset, setOffset] = useState(0)
-  const [statusFilter, setStatusFilter] = useState('')
-  const [kindFilter, setKindFilter] = useState('')
+  const [runId, setRunId] = useState<string | null>(focusRunId)
+  const [limit, setLimit] = useState(PAGE_SIZE)
+  const [failedOnly, setFailedOnly] = useState(false)
   const [, setTick] = useState(0)
+  const autoPickedRef = useRef(Boolean(focusRunId))
 
-  const quickStatusFilters = [
-    { label: t('Tất cả', 'All'), value: '' },
-    { label: t('Lỗi', 'Failed'), value: 'failed' },
-    { label: t('Đang chạy', 'Running'), value: 'running' },
-    { label: t('Xong', 'Done'), value: 'completed' },
-  ] as const
-
-  const kindOptions: SelectOption[] = [
-    { value: '', label: t('Tất cả loại', 'All kinds') },
-    { value: 'pipeline', label: 'Pipeline' },
-    { value: 'import', label: t('Nhập dữ liệu', 'Import') },
-    { value: 'export', label: t('Xuất dữ liệu', 'Export') },
-  ]
-
-  const {
-    data: runs = [],
-    isLoading,
-    refetch,
-  } = useRuns(workspaceId, {
-    limit: LIMIT,
-    offset,
-    status: statusFilter || undefined,
-    kind: kindFilter || undefined,
+  const { data: fetched, isLoading, isFetching } = useRuns(workspaceId, {
+    limit,
+    offset: 0,
+    status: failedOnly ? 'failed' : undefined,
   })
 
+  const runs = useMemo(() => {
+    const items = [...(fetched ?? [])].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+    const active = items.filter((run) => ACTIVE_STATUSES.includes(run.status))
+    return [...active, ...items.filter((run) => !ACTIVE_STATUSES.includes(run.status))]
+  }, [fetched])
+
   const hasActiveRun = runs.some((run) => ACTIVE_STATUSES.includes(run.status))
-  const hasFilters = Boolean(statusFilter || kindFilter)
-  const page = Math.floor(offset / LIMIT) + 1
+  const hasMore = (fetched?.length ?? 0) >= limit
 
   useEffect(() => {
     const timer = window.setInterval(() => setTick((tick) => tick + 1), hasActiveRun ? 1000 : 15000)
     return () => window.clearInterval(timer)
   }, [hasActiveRun])
 
-  function changeStatus(value: string) {
-    setStatusFilter(value)
-    setOffset(0)
+  useEffect(() => {
+    if (!focusRunId) return
+    autoPickedRef.current = true
+    setFailedOnly(false)
+    setRunId(focusRunId)
+  }, [focusRunId])
+
+  useEffect(() => {
+    if (autoPickedRef.current || failedOnly || isLoading || runs.length === 0) return
+    autoPickedRef.current = true
+    setRunId(runs[0].id)
+  }, [runs, failedOnly, isLoading])
+
+  function changeFilter(next: boolean) {
+    setFailedOnly(next)
+    setLimit(PAGE_SIZE)
   }
 
-  function changeKind(value: string) {
-    setKindFilter(value)
-    setOffset(0)
-  }
+  const empty = !isLoading && !failedOnly && !runId && runs.length === 0
 
-  function clearFilters() {
-    setStatusFilter('')
-    setKindFilter('')
-    setOffset(0)
+  if (empty) {
+    return (
+      <DockState icon={<PlayIcon />} title={t('Chưa chạy lượt nào', 'No run yet')}>
+        {t(
+          <>
+            Nhấn <b className="dock-hl">Chạy</b> để thực thi pipeline và theo dõi trực tiếp tại đây.
+          </>,
+          <>
+            Press <b className="dock-hl">Run</b> to execute the pipeline and watch it live here.
+          </>,
+        )}
+      </DockState>
+    )
   }
 
   return (
-    <div className={cn('rh', runId && 'has-run')}>
+    <div className="rh">
       <aside className="rh-side">
         <div className="rh-filters">
           <div className="segmented">
-            {quickStatusFilters.map((chip) => (
-              <button key={chip.value || 'all'} type="button" className={cn(statusFilter === chip.value && 'on')} onClick={() => changeStatus(statusFilter === chip.value && chip.value !== '' ? '' : chip.value)}>
-                {chip.label}
-              </button>
-            ))}
-          </div>
-          <div className="rh-filter-row">
-            <Select value={kindFilter} options={kindOptions} onChange={changeKind} ariaLabel={t('Lọc theo loại', 'Filter by kind')} />
-            <button type="button" className="rh-link" onClick={() => (hasFilters ? clearFilters() : refetch())}>
-              {hasFilters ? t('Xóa lọc', 'Clear') : t('Làm mới', 'Refresh')}
+            <button type="button" className={cn(!failedOnly && 'on')} onClick={() => changeFilter(false)}>
+              {t('Tất cả', 'All')}
+            </button>
+            <button type="button" className={cn(failedOnly && 'on')} onClick={() => changeFilter(true)}>
+              {t('Lỗi', 'Failed')}
             </button>
           </div>
         </div>
@@ -101,50 +103,47 @@ export function RunHistoryPanel({ workspaceId, readOnly = false, initialRunId = 
           </div>
         ) : runs.length === 0 ? (
           <div className="rn-empty">
-            {hasFilters ? (
-              <>
-                <span>{t('Không có lượt chạy nào khớp bộ lọc.', 'No runs match the filters.')}</span>
-                <Button type="button" variant="outline" size="sm" onClick={clearFilters}>
-                  {t('Đặt lại bộ lọc', 'Reset filters')}
-                </Button>
-              </>
-            ) : offset === 0 ? (
-              <span>{t('Chưa có lượt chạy nào. Nhấn Chạy để thực thi pipeline.', 'No runs yet. Press Run to execute the pipeline.')}</span>
-            ) : (
-              <span>{t('Không còn lượt chạy nào.', 'No more runs.')}</span>
-            )}
+            <span>{t('Không có lượt chạy nào bị lỗi.', 'No failed runs.')}</span>
+            <Button type="button" variant="outline" size="sm" onClick={() => changeFilter(false)}>
+              {t('Xem tất cả', 'Show all')}
+            </Button>
           </div>
         ) : (
           <div className="rn-list thin-scrollbar">
             {runs.map((run) => (
               <button key={run.id} type="button" className={cn('rn-item', run.id === runId && 'on')} onClick={() => setRunId(run.id)}>
-                <span className="rn-dot" data-s={run.status} />
+                <span className="rn-dot" data-s={run.status} title={run.status} />
                 <div className="info">
-                  <b>{run.id.slice(0, 8)}</b>
+                  <span className="rn-line">
+                    <b>{run.id.slice(0, 8)}</b>
+                    <KindBadge kind={run.kind} />
+                  </span>
                   <small title={new Date(run.created_at).toLocaleString(dateLocale)}>
-                    {formatKind(run.kind)} · {formatRelativeTime(run.created_at)} · {formatDuration(run)}
+                    {formatRelativeTime(run.created_at)} · {formatDuration(run)}
                   </small>
                 </div>
-                <RunBadge status={run.status} />
               </button>
             ))}
+            {hasMore && (
+              <Button type="button" variant="outline" size="sm" className="rn-more-btn" loading={isFetching} onClick={() => setLimit((current) => current + PAGE_SIZE)}>
+                {t('Tải thêm', 'Load more')}
+              </Button>
+            )}
           </div>
         )}
-
-        <div className="rn-pager">
-          <Button type="button" variant="outline" size="sm" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - LIMIT))}>
-            {t('Trước', 'Prev')}
-          </Button>
-          <span>{t(`Trang ${page}`, `Page ${page}`)}</span>
-          <Button type="button" variant="outline" size="sm" disabled={runs.length < LIMIT} onClick={() => setOffset(offset + LIMIT)}>
-            {t('Tiếp', 'Next')}
-          </Button>
-        </div>
       </aside>
 
       <section className="rh-main thin-scrollbar">
         {runId ? (
-          <RunDetail workspaceId={workspaceId} runId={runId} readOnly={readOnly} onBack={() => setRunId(null)} />
+          <RunDetail
+            key={runId}
+            workspaceId={workspaceId}
+            runId={runId}
+            readOnly={readOnly}
+            live={runId === focusRunId}
+            onBack={() => setRunId(null)}
+            onNodeStates={onNodeStates}
+          />
         ) : (
           <div className="rh-placeholder">{t('Chọn một lượt chạy để xem chi tiết tiến độ.', 'Select a run to see its progress.')}</div>
         )}

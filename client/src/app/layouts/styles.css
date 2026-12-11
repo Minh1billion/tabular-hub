@@ -15,6 +15,8 @@
 .topbar-sep { flex: none; width: 1px; height: 20px; background: var(--line); }
 .tb-group { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tb-group:empty, .tb-group:empty + .topbar-sep { display: none; }
+.tb-group.tight { gap: 4px; }
+.tb-group.tight .user-menu { margin-left: 0; }
 .topbar .btn-sm { height: 32px; padding-top: 0; padding-bottom: 0; }
 .topbar .help-btn { width: 32px; height: 32px; }
 .crumbs { display: flex; align-items: stretch; box-sizing: border-box; height: 34px; min-width: 0; background: var(--white); border: 1px solid var(--line-2); border-radius: 11px; }
@@ -54,6 +56,7 @@
 .user-info small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--muted); }
 .user-list button, .user-list a { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 5px; padding: 7px 10px; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); text-decoration: none; background: none; border: 0; border-radius: var(--r-s); cursor: pointer; text-align: left; }
 .user-list button:hover, .user-list a:hover { background: var(--brand-tint); }
+.user-list button:disabled { opacity: 0.5; cursor: not-allowed; background: none; }
 .help-list { width: 220px; }
 .help-list > :first-child { margin-top: 0; }
 .menu-sep { height: 1px; margin: 5px 4px 0; background: var(--line); }
