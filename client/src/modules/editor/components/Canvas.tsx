@@ -22,7 +22,7 @@ import { NodeDescriptor, NodeLibrary } from '@/modules/editor/types'
 import { edgeKey, mergeSpecs, overlayElements } from '@/modules/collab/lib/merge'
 import { LockHolder, LockTarget, lockKey } from '@/modules/collab/types'
 import { Button } from '@/shared/components/ui/Button'
-import { ContextMenu } from '@/shared/components/ui/ContextMenu'
+import { ContextMenu, ContextMenuItem } from '@/shared/components/ui/ContextMenu'
 import { NODE_DROP_EVENT, NODE_TILE, PaletteDrop } from '@/modules/editor/nodes/lib/usePaletteDrag'
 import { CategoryIcon, categoryOf } from '../nodes/category'
 import { GraphConnection, GraphNode, GraphSpec } from '../types'
@@ -30,7 +30,7 @@ import { useHotkeys } from '@/shared/hooks/useHotkeys'
 import { useIsMobile } from '@/shared/hooks/useIsMobile'
 import { useLocale } from '@/shared/hooks/useLocale'
 import { bind } from '../shortcuts'
-import { LayoutIcon, PencilIcon, TrashIcon, UnlinkIcon } from '@/shared/components/ui/icons'
+import { LayoutIcon, PencilIcon, TableIcon, TrashIcon, UnlinkIcon } from '@/shared/components/ui/icons'
 import { autoLayout } from '../lib/autoLayout'
 import { nodeLabel } from '../nodes/lib/nodeMeta'
 import { NodeRunStatus } from '@/modules/runs/lib/progress'
@@ -45,6 +45,13 @@ const LAYOUT = { columnGap: CHAIN_SPACING, rowGap: 130, componentGap: 40 }
 type CanvasContextMenu =
   | { type: 'node'; id: string; x: number; y: number }
   | { type: 'edge'; id: string; x: number; y: number }
+
+function datasetKeyOf(node: Node | undefined) {
+  if (!node) return null
+  const data = node.data as PipelineNodeData
+  const key = data.params?.key
+  return data.nodeType === 'fetch_internal' && typeof key === 'string' && key ? key : null
+}
 
 export interface CanvasActions {
   updateParams: (id: string, params: Record<string, unknown>) => void
@@ -167,6 +174,7 @@ interface CanvasProps {
   locks: LockMap
   actionsRef: MutableRefObject<CanvasActions | null>
   readOnly?: boolean
+  onPreviewDataset: (key: string) => void
 }
 
 export function Canvas({
@@ -185,6 +193,7 @@ export function Canvas({
   locks,
   actionsRef,
   readOnly = false,
+  onPreviewDataset,
 }: CanvasProps) {
   const isMobile = useIsMobile()
   const { t } = useLocale()
@@ -637,7 +646,8 @@ export function Canvas({
 
   const onNodeContextMenu = useCallback((event: React.MouseEvent, node: Node) => {
     event.preventDefault()
-    if (locksRef.current[lockKey('node', node.id)]) return
+    const editable = !readOnlyRef.current && !locksRef.current[lockKey('node', node.id)]
+    if (!editable && !datasetKeyOf(node)) return
     setContextMenu({ type: 'node', id: node.id, x: event.clientX, y: event.clientY })
   }, [])
 
@@ -713,6 +723,28 @@ export function Canvas({
 
   const closeMenu = () => setContextMenu(null)
 
+  const nodeMenuItems: ContextMenuItem[] = []
+  if (contextMenu?.type === 'node') {
+    const menuNodeId = contextMenu.id
+    const datasetKey = datasetKeyOf(nodes.find((node) => node.id === menuNodeId))
+    if (datasetKey) {
+      nodeMenuItems.push({ label: t('Xem trước dataset', 'Preview dataset'), icon: <TableIcon />, onClick: () => onPreviewDataset(datasetKey) })
+    }
+    if (!readOnly && !locks[lockKey('node', menuNodeId)]) {
+      nodeMenuItems.push(
+        {
+          label: t('Đổi tên node', 'Rename node'),
+          icon: <PencilIcon />,
+          onClick: () =>
+            setNodes((current) =>
+              current.map((node) => (node.id === menuNodeId ? { ...node, data: { ...node.data, renameSignal: Date.now() } } : node)),
+            ),
+        },
+        { label: t('Xóa node', 'Delete node'), icon: <TrashIcon />, destructive: true, onClick: () => deleteNode(menuNodeId) },
+      )
+    }
+  }
+
   return (
     <div
       ref={wrapperRef}
@@ -764,7 +796,7 @@ export function Canvas({
           setHint(node.id)
         }}
         onEdgeClick={closeMenu}
-        onNodeContextMenu={readOnly ? undefined : onNodeContextMenu}
+        onNodeContextMenu={onNodeContextMenu}
         onEdgeContextMenu={readOnly ? undefined : onEdgeContextMenu}
         onPaneContextMenu={(event) => {
           event.preventDefault()
@@ -828,26 +860,7 @@ export function Canvas({
         </div>
       )}
 
-      {contextMenu?.type === 'node' && (
-        <ContextMenu
-          x={contextMenu.x}
-          y={contextMenu.y}
-          onClose={closeMenu}
-          items={[
-            {
-              label: t('Đổi tên node', 'Rename node'),
-              icon: <PencilIcon />,
-              onClick: () =>
-                setNodes((current) =>
-                  current.map((node) =>
-                    node.id === contextMenu.id ? { ...node, data: { ...node.data, renameSignal: Date.now() } } : node,
-                  ),
-                ),
-            },
-            { label: t('Xóa node', 'Delete node'), icon: <TrashIcon />, destructive: true, onClick: () => deleteNode(contextMenu.id) },
-          ]}
-        />
-      )}
+      {contextMenu?.type === 'node' && nodeMenuItems.length > 0 && <ContextMenu x={contextMenu.x} y={contextMenu.y} onClose={closeMenu} items={nodeMenuItems} />}
 
       {contextMenu?.type === 'edge' && (
         <ContextMenu
