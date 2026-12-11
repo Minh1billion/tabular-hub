@@ -74,6 +74,33 @@ def test_run_under_or_without_memory_limit_completes(limit):
     assert [e["event"] for e in run_isolated("light", limit)] == ["completed"]
 
 
+def test_memory_breach_needs_consecutive_polls():
+    limit = 1000
+    strikes = 0
+    for expected in (False, False, True):
+        exceeded, strikes = isolation.memory_breach(1100, limit, strikes, 3)
+        assert exceeded is expected
+    assert strikes == 3
+
+
+def test_memory_breach_resets_when_back_under_limit():
+    _, strikes = isolation.memory_breach(1100, 1000, 0, 3)
+    _, strikes = isolation.memory_breach(1100, 1000, strikes, 3)
+    exceeded, strikes = isolation.memory_breach(900, 1000, strikes, 3)
+    assert (exceeded, strikes) == (False, 0)
+    exceeded, strikes = isolation.memory_breach(1100, 1000, strikes, 3)
+    assert (exceeded, strikes) == (False, 1)
+
+
+def test_memory_breach_far_over_limit_kills_immediately():
+    exceeded, _ = isolation.memory_breach(1300, 1000, 0, 3)
+    assert exceeded is True
+
+
+def test_memory_breach_unreadable_rss_is_not_a_breach():
+    assert isolation.memory_breach(None, 1000, 2, 3) == (False, 0)
+
+
 def test_memory_ceiling_caps_plan_limit(monkeypatch):
     limits = {"max_run_memory_bytes": 3 * 1024 * MB}
     monkeypatch.setattr(settings, "RUN_MEMORY_CEILING_MB", 0)
