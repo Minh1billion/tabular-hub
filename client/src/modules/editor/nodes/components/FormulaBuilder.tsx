@@ -83,7 +83,8 @@ export function FormulaBuilder({ value, onChange, columns, nodeType, draftKey, o
 
   function travel(from: 'past' | 'future') {
     const to = from === 'past' ? 'future' : 'past'
-    const target = history.current[from].at(-1)
+    const stack = history.current[from]
+    const target = stack[stack.length - 1]
     if (!target) return
     editedAt.current = 0
     setPath(null)
