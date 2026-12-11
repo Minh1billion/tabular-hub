@@ -1,4 +1,4 @@
-from sqlalchemy import Column, ForeignKey, String, UniqueConstraint
+from sqlalchemy import Column, DateTime, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import relationship
 
 from app.database import Base
@@ -33,3 +33,9 @@ class OAuthAccount(Base, UUIDPKMixin, TimestampMixin):
     access_token = Column(String, nullable=True)
 
     user = relationship("User", back_populates="oauth_accounts")
+
+class RevokedToken(Base):
+    __tablename__ = "revoked_tokens"
+
+    jti = Column(String, primary_key=True)
+    expires_at = Column(DateTime(timezone=True), nullable=False, index=True)

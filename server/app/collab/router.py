@@ -6,11 +6,11 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
 
 from app.auth.models import User
-from app.auth.service import get_or_create_local_user
+from app.auth.service import get_or_create_local_user, is_token_revoked
 from app.collab.hub import CLOSE_REMOVED, Connection, hub
 from app.config import allowed_origins, settings
 from app.core.exceptions import AppError
-from app.core.security import decode_access_token
+from app.core.security import decode_token_claims
 from app.database import SessionLocal
 from app.dependencies import resolve_workspace_access
 
@@ -22,14 +22,30 @@ CLOSE_UNAUTHORIZED = 4401
 CLOSE_NOT_FOUND = 4404
 CLOSE_IDLE = 4408
 
+def _token_jti(token: str | None) -> str | None:
+    claims = decode_token_claims(token) if token else None
+    return claims.get("jti") if claims else None
+
+def _is_signed_out(jti: str | None) -> bool:
+    if not jti:
+        return False
+    db = SessionLocal()
+    try:
+        return is_token_revoked(db, jti)
+    finally:
+        db.close()
+
 def _resolve_user(db, token: str | None) -> User:
     if not settings.AUTH_ENABLED:
         return get_or_create_local_user(db)
     if not token:
         raise AppError("Not authenticated")
-    user_id = decode_access_token(token)
+    claims = decode_token_claims(token)
+    user_id = claims.get("sub") if claims else None
     if not user_id:
         raise AppError("Invalid or expired token")
+    if (jti := claims.get("jti")) and is_token_revoked(db, jti):
+        raise AppError("Session has been signed out")
     user = db.query(User).filter(User.id == user_id).first()
     if user is None:
         raise AppError("User not found")
@@ -75,6 +91,9 @@ async def _watch_access(conn: Connection) -> None:
             await conn.send({"type": "kicked", "reason": "removed"})
             await conn.close(CLOSE_REMOVED, "removed")
             return
+        if await run_in_threadpool(_is_signed_out, conn.jti):
+            await conn.close(CLOSE_UNAUTHORIZED, "signed out")
+            return
         conn.can_edit = can_edit
 
 @router.websocket("/ws/workspaces/{workspace_id}")
@@ -93,6 +112,7 @@ async def collab_socket(websocket: WebSocket, workspace_id: uuid.UUID):
         return
 
     conn = Connection(websocket, workspace_id, user, can_edit=can_edit)
+    conn.jti = _token_jti(websocket.cookies.get("access_token"))
     watcher: asyncio.Task | None = None
     try:
         await hub.join(conn)

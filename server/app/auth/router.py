@@ -6,12 +6,12 @@ from sqlalchemy.orm import Session
 from app.auth.models import User
 from app.auth.oauth_providers import SUPPORTED_PROVIDERS, oauth
 from app.auth.schemas import UserRead
-from app.auth.service import get_or_create_user
+from app.auth.service import get_or_create_user, revoke_token
 from app.config import settings
 from app.core.exceptions import AppError, NotFoundError
 from app.core.security import create_access_token
 from app.database import get_db
-from app.dependencies import get_current_user
+from app.dependencies import _extract_token, get_current_user
 from app.workspace import service as workspace_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -102,7 +102,9 @@ async def callback(provider: str, request: Request, db: Session = Depends(get_db
     return response
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-async def logout(response: Response):
+def logout(request: Request, response: Response, db: Session = Depends(get_db)):
+    if token := _extract_token(request):
+        revoke_token(db, token)
     response.delete_cookie(
         "access_token",
         httponly=True,
