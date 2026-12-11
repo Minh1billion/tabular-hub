@@ -43,6 +43,11 @@ def test_wb_tc_46_no_token_anywhere():
     assert deps._extract_token(req()) is None
 
 
+@pytest.fixture(autouse=True)
+def not_revoked(monkeypatch):
+    monkeypatch.setattr(deps, "is_token_revoked", lambda db, jti: False)
+
+
 def db_returning(user):
     db = MagicMock()
     db.query.return_value.filter.return_value.first.return_value = user

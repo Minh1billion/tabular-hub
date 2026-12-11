@@ -22,6 +22,7 @@ class Connection:
         self.workspace_id = workspace_id
         self.user = user
         self.can_edit = can_edit
+        self.jti: str | None = None
         self.held: set[tuple[str, str]] = set()
         self.closed = False
         self._send_lock = asyncio.Lock()

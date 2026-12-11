@@ -1,3 +1,4 @@
+from authlib.integrations.base_client import OAuthError
 from fastapi import APIRouter, Depends, Request, Response, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
@@ -5,12 +6,12 @@ from sqlalchemy.orm import Session
 from app.auth.models import User
 from app.auth.oauth_providers import SUPPORTED_PROVIDERS, oauth
 from app.auth.schemas import UserRead
-from app.auth.service import get_or_create_user
+from app.auth.service import get_or_create_user, revoke_token
 from app.config import settings
 from app.core.exceptions import AppError, NotFoundError
 from app.core.security import create_access_token
 from app.database import get_db
-from app.dependencies import get_current_user
+from app.dependencies import _extract_token, get_current_user
 from app.workspace import service as workspace_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -49,8 +50,12 @@ async def callback(provider: str, request: Request, db: Session = Depends(get_db
     if provider not in SUPPORTED_PROVIDERS:
         raise AppError(f"Unsupported provider: {provider}")
 
+    frontend_base = settings.FRONTEND_URL.rstrip("/")
     client = oauth.create_client(provider)
-    token = await client.authorize_access_token(request)
+    try:
+        token = await client.authorize_access_token(request)
+    except OAuthError:
+        return RedirectResponse(url=f"{frontend_base}/?auth_error=oauth_failed")
 
     if provider == "google":
         userinfo = token.get("userinfo") or await client.userinfo(token=token)
@@ -67,12 +72,12 @@ async def callback(provider: str, request: Request, db: Session = Depends(get_db
         if not email:
             emails_resp = await client.get("user/emails", token=token)
             emails = emails_resp.json()
-            primary = next((e for e in emails if e.get("primary")), None)
-            chosen = primary or (emails[0] if emails else {})
+            verified = [e for e in emails if isinstance(e, dict) and e.get("verified")] if isinstance(emails, list) else []
+            chosen = next((e for e in verified if e.get("primary")), None) or (verified[0] if verified else {})
             email = chosen.get("email")
-            email_verified = bool(chosen.get("verified"))
+            email_verified = bool(email)
         if not email:
-            raise AppError("GitHub account has no accessible email")
+            raise AppError("GitHub account has no accessible verified email")
         display_name = profile.get("name") or profile.get("login")
         avatar_url = profile.get("avatar_url")
         provider_user_id = str(profile["id"])
@@ -80,6 +85,7 @@ async def callback(provider: str, request: Request, db: Session = Depends(get_db
     user = get_or_create_user(
         db,
         email=email,
+        email_verified=email_verified,
         display_name=display_name,
         avatar_url=avatar_url,
         provider=provider,
@@ -91,13 +97,14 @@ async def callback(provider: str, request: Request, db: Session = Depends(get_db
         workspace_service.accept_pending_invitations(db, user=user, email=email)
 
     access_token = create_access_token(str(user.id))
-    frontend_base = settings.FRONTEND_URL.rstrip("/")
-    response = RedirectResponse(url=f"{frontend_base}/")
+    response = RedirectResponse(url=f"{frontend_base}/app")
     _set_auth_cookie(response, access_token)
     return response
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-async def logout(response: Response):
+def logout(request: Request, response: Response, db: Session = Depends(get_db)):
+    if token := _extract_token(request):
+        revoke_token(db, token)
     response.delete_cookie(
         "access_token",
         httponly=True,
