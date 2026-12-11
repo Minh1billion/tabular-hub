@@ -5,10 +5,10 @@ from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from app.auth.models import User
-from app.auth.service import get_or_create_local_user
+from app.auth.service import get_or_create_local_user, is_token_revoked
 from app.config import settings
 from app.core.exceptions import ForbiddenError, NotFoundError, UnauthorizedError
-from app.core.security import decode_access_token
+from app.core.security import decode_token_claims
 from app.database import get_db
 from app.workspace.models import ROLE_MEMBER, ROLE_OWNER, Workspace, WorkspaceMember
 
@@ -29,9 +29,12 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
     if not token:
         raise UnauthorizedError("Not authenticated")
 
-    user_id = decode_access_token(token)
+    claims = decode_token_claims(token)
+    user_id = claims.get("sub") if claims else None
     if not user_id:
         raise UnauthorizedError("Invalid or expired token")
+    if (jti := claims.get("jti")) and is_token_revoked(db, jti):
+        raise UnauthorizedError("Session has been signed out")
 
     user = db.query(User).filter(User.id == user_id).first()
     if not user:

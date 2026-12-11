@@ -1,10 +1,13 @@
+from datetime import datetime, timezone
+
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.auth.models import OAuthAccount, User
+from app.auth.models import OAuthAccount, RevokedToken, User
 from app.config import settings
 from app.core.exceptions import AppError
+from app.core.security import decode_token_claims
 
 def get_or_create_local_user(db: Session) -> User:
     user = db.query(User).filter(User.email == settings.LOCAL_USER_EMAIL).first()
@@ -87,3 +90,20 @@ def get_or_create_user(
         )
     db.refresh(user)
     return user
+
+def revoke_token(db: Session, token: str) -> None:
+    claims = decode_token_claims(token)
+    jti = claims.get("jti") if claims else None
+    if not jti:
+        return
+    now = datetime.now(timezone.utc)
+    db.query(RevokedToken).filter(RevokedToken.expires_at < now).delete(synchronize_session=False)
+    if db.get(RevokedToken, jti) is None:
+        db.add(RevokedToken(jti=jti, expires_at=datetime.fromtimestamp(claims["exp"], tz=timezone.utc)))
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+
+def is_token_revoked(db: Session, jti: str) -> bool:
+    return db.query(RevokedToken.jti).filter(RevokedToken.jti == jti).first() is not None
