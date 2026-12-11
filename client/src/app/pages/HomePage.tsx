@@ -146,6 +146,13 @@ export function HomePage() {
     }
   }, [isLoading, user, location, open, navigate])
 
+  useEffect(() => {
+    if (new URLSearchParams(location.search).has('auth_error')) {
+      open()
+      navigate(location.pathname, { replace: true, state: null })
+    }
+  }, [location, open, navigate])
+
   return (
     <div className="hm">
       <header className="hm-nav">
