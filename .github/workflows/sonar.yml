@@ -1,11 +1,7 @@
 name: SonarQube
 
 on:
-  push:
-    branches: [main, develop]
-  pull_request:
-    types: [opened, synchronize, reopened]
-    branches: [main, develop]
+  workflow_call:
   workflow_dispatch:
 
 permissions:

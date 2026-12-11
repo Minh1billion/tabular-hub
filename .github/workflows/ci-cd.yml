@@ -112,9 +112,17 @@ jobs:
       - name: Gitleaks
         uses: ./.github/actions/gitleaks
 
+  sonar:
+    name: Code quality (SonarQube)
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/sonar.yml
+    secrets: inherit
+
   build-push:
     name: Build & Push Docker Images
-    needs: [client, server, lint, secret-scan]
+    needs: [client, server, lint, secret-scan, sonar]
     runs-on: ubuntu-latest
     env:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}

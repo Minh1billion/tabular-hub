@@ -144,7 +144,7 @@ The hosted service runs on a single VPS with Docker Compose. Pushing to GitHub s
 
 ![Deployment](docs/images/tabular-hub-6-deployment.svg)
 
-1. **Check.** GitHub Actions runs client, server, lint and secret-scan checks in parallel.
+1. **Check.** GitHub Actions runs client, server, lint, secret-scan and SonarQube checks in parallel.
 2. **Build.** When all checks pass on `main`, the server and client images are pushed to Docker Hub.
 3. **Deploy.** The pipeline connects to the VPS over SSH, pulls the new images and restarts the stack with `deploy.sh`.
 
