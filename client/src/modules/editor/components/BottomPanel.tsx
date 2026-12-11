@@ -4,11 +4,11 @@ import { IconButton } from '@/shared/components/ui/IconButton'
 import { ChevronIcon } from '@/shared/components/ui/icons'
 import { useLocale } from '@/shared/hooks/useLocale'
 
-const STORAGE_KEY_HEIGHT = 'bottomPanel.height'
+const STORAGE_KEY_HEIGHT = 'bottomPanel.height.v2'
 const MIN_HEIGHT = 180
 const MAX_HEIGHT = 720
-const DEFAULT_MIN = 280
-const DEFAULT_MAX = 460
+const DEFAULT_MIN = 340
+const DEFAULT_MAX = 520
 const RESERVED_HEIGHT = 220
 
 function maxAllowedHeight() {
@@ -16,7 +16,7 @@ function maxAllowedHeight() {
 }
 
 function defaultHeight() {
-  const preferred = Math.min(DEFAULT_MAX, Math.max(DEFAULT_MIN, Math.round(window.innerHeight * 0.38)))
+  const preferred = Math.min(DEFAULT_MAX, Math.max(DEFAULT_MIN, Math.round(window.innerHeight * 0.45)))
   return Math.min(preferred, maxAllowedHeight())
 }
 

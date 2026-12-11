@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { PencilIcon } from '@/shared/components/ui/icons'
 import { useLocale } from '@/shared/hooks/useLocale'
 import { GraphNode } from '../types'
 import { NodeIcon } from '../nodes/icons'
@@ -24,6 +25,12 @@ export function InspectorTitle({ node, category, readOnly, onRename }: Inspector
     else setDraft(node.name)
   }
 
+  function startEditing() {
+    if (readOnly) return
+    setDraft(node.name)
+    setEditing(true)
+  }
+
   return (
     <>
       <span className="cat-tile nt fi-tile">
@@ -46,19 +53,22 @@ export function InspectorTitle({ node, category, readOnly, onRename }: Inspector
             className="insp-name-input"
           />
         ) : (
-          <strong
-            className="fi-name"
-            title={readOnly ? node.name : t(`${node.name} — nhấp đúp để đổi tên`, `${node.name} — double-click to rename`)}
-            onDoubleClick={() => {
-              if (readOnly) return
-              setDraft(node.name)
-              setEditing(true)
-            }}
-          >
-            {node.name}
-          </strong>
+          <span className="fi-namebar">
+            <strong
+              className="fi-name"
+              title={readOnly ? node.name : t(`${node.name} — nhấp đúp để đổi tên`, `${node.name} — double-click to rename`)}
+              onDoubleClick={startEditing}
+            >
+              {node.name}
+            </strong>
+            {!readOnly && (
+              <button type="button" className="fi-edit" aria-label={t('Đổi tên', 'Rename')} onClick={startEditing}>
+                <PencilIcon />
+              </button>
+            )}
+          </span>
         )}
-        {node.name !== kind && <small className="fi-kind">{kind}</small>}
+        <small className="fi-kind">{kind}</small>
       </div>
     </>
   )

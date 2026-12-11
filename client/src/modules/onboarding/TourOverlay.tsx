@@ -179,7 +179,7 @@ function renderRich(text: string): ReactNode[] {
 
 function ensureOpen(step: TourStep) {
   if (step.closeInspectors) {
-    document.querySelector<HTMLButtonElement>('[data-tour="ri-close"]')?.click()
+    document.querySelector<HTMLButtonElement>('[data-tour="dsp-close"]')?.click()
   }
   if (step.ensureSidebar) {
     const rail = document.querySelector<HTMLButtonElement>(`[data-tour="rail-${step.ensureSidebar}"]`)

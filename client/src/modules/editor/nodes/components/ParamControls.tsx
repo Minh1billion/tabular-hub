@@ -3,11 +3,11 @@ import { Checkbox } from '@/shared/components/ui/Checkbox'
 import { IconButton } from '@/shared/components/ui/IconButton'
 import { Input } from '@/shared/components/ui/Input'
 import { Select } from '@/shared/components/ui/Select'
-import { CloseIcon, TableIcon } from '@/shared/components/ui/icons'
+import { ChevronIcon, CloseIcon, TableIcon } from '@/shared/components/ui/icons'
 import { useLocale } from '@/shared/hooks/useLocale'
 import { cn } from '@/shared/lib/cn'
 import { useResources } from '@/modules/resources/hooks'
-import { NodeSchema, ParamMeta } from '../../types'
+import { NodeSchema, ParamMeta, SchemaColumn } from '../../types'
 import { DtypeBadge } from './DtypeBadge'
 import {
   asStringList,
@@ -21,10 +21,12 @@ import {
   parseNumber,
   valueKind,
 } from '../lib/params'
-import { defaultMapValue, enumLabel, orderedEnum, paramInfo } from '../lib/nodeMeta'
+import { defaultMapValue, dtypeGroupLabel, enumLabel, orderedEnum, paramInfo } from '../lib/nodeMeta'
 
 export interface ParamContext {
   workspaceId: string
+  nodeId: string
+  onFormulaNote?: (note: string | null) => void
   nodeType: string
   params: Record<string, unknown>
   schema?: NodeSchema
@@ -73,25 +75,166 @@ function snapshot(value: unknown) {
   return JSON.stringify(value ?? null)
 }
 
-function ListTextInput({ value, onChange }: { value: unknown; onChange: (value: unknown) => void }) {
+function moveItem<T>(items: T[], from: number, to: number) {
+  if (from === to || from < 0 || to < 0 || from >= items.length || to >= items.length) return items
+  const next = [...items]
+  const [item] = next.splice(from, 1)
+  next.splice(to, 0, item)
+  return next
+}
+
+function isInsideDisabledFieldset(element: HTMLElement) {
+  return Boolean((element.closest('fieldset') as HTMLFieldSetElement | null)?.disabled)
+}
+
+function GripIcon() {
+  return (
+    <svg className="ol-grip" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+      <circle cx="5" cy="4" r="1.3" />
+      <circle cx="11" cy="4" r="1.3" />
+      <circle cx="5" cy="8" r="1.3" />
+      <circle cx="11" cy="8" r="1.3" />
+      <circle cx="5" cy="12" r="1.3" />
+      <circle cx="11" cy="12" r="1.3" />
+    </svg>
+  )
+}
+
+interface OrderedRowsProps {
+  items: string[]
+  onChange: (items: string[]) => void
+  numbered: boolean
+  movable: boolean
+  columns?: Map<string, SchemaColumn>
+  isGone?: (name: string) => boolean
+}
+
+function OrderedRows({ items, onChange, numbered, movable, columns, isGone }: OrderedRowsProps) {
   const { t } = useLocale()
-  const [draft, setDraft] = useState<string | null>(null)
-  const text = draft ?? asStringList(value).join(', ')
+  const [dragFrom, setDragFrom] = useState<number | null>(null)
+  const [dragOver, setDragOver] = useState<number | null>(null)
+
+  if (items.length === 0) return null
+
+  function endDrag() {
+    setDragFrom(null)
+    setDragOver(null)
+  }
+
+  return (
+    <ol className="ol">
+      {items.map((name, index) => {
+        const column = columns?.get(name)
+        const gone = isGone?.(name) ?? false
+        return (
+          <li
+            key={name}
+            className={cn('ol-row', gone && 'gone', dragFrom === index && 'dragging', dragOver === index && dragFrom !== index && 'over')}
+            draggable={movable}
+            onDragStart={(event) => {
+              if (isInsideDisabledFieldset(event.currentTarget)) {
+                event.preventDefault()
+                return
+              }
+              event.dataTransfer.effectAllowed = 'move'
+              event.dataTransfer.setData('text/plain', name)
+              setDragFrom(index)
+            }}
+            onDragOver={(event) => {
+              if (dragFrom === null) return
+              event.preventDefault()
+              setDragOver(index)
+            }}
+            onDrop={(event) => {
+              event.preventDefault()
+              if (dragFrom !== null) onChange(moveItem(items, dragFrom, index))
+              endDrag()
+            }}
+            onDragEnd={endDrag}
+          >
+            {movable && <GripIcon />}
+            {numbered && <span className="ol-num">{index + 1}</span>}
+            <span className="ol-name" title={name}>
+              {name}
+            </span>
+            {column && <DtypeBadge column={column} />}
+            {gone && <span className="cols-type">{t('thiếu', 'missing')}</span>}
+            <span className="ol-tools">
+              {movable && (
+                <>
+                  <IconButton size="sm" flat className="ol-up" tip={t('Lên trên', 'Move up')} disabled={index === 0} onClick={() => onChange(moveItem(items, index, index - 1))}>
+                    <ChevronIcon />
+                  </IconButton>
+                  <IconButton size="sm" flat tip={t('Xuống dưới', 'Move down')} disabled={index === items.length - 1} onClick={() => onChange(moveItem(items, index, index + 1))}>
+                    <ChevronIcon />
+                  </IconButton>
+                </>
+              )}
+              <IconButton size="sm" flat tip={t(`Gỡ ${name}`, `Remove ${name}`)} onClick={() => onChange(items.filter((item) => item !== name))}>
+                <CloseIcon />
+              </IconButton>
+            </span>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+function TextAdder({ existing, onAdd, placeholder }: { existing: string[]; onAdd: (items: string[]) => void; placeholder: string }) {
+  const [draft, setDraft] = useState('')
+
+  function commit(text: string) {
+    const parts = text
+      .split(/[,\n]/)
+      .map((item) => item.trim())
+      .filter(Boolean)
+    const fresh = parts.filter((item, index) => parts.indexOf(item) === index && !existing.includes(item))
+    if (fresh.length > 0) onAdd(fresh)
+    setDraft('')
+  }
 
   return (
     <Input
-      value={text}
-      placeholder={t('Tên các cột, phân cách bằng dấu phẩy', 'Column names, separated by commas')}
-      onChange={(e) => {
-        setDraft(e.target.value)
-        onChange(
-          e.target.value
-            .split(',')
-            .map((item) => item.trim())
-            .filter(Boolean),
-        )
+      value={draft}
+      placeholder={placeholder}
+      onChange={(event) => {
+        const next = event.target.value
+        if (next.includes(',')) commit(next)
+        else setDraft(next)
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter') return
+        event.preventDefault()
+        commit(draft)
+      }}
+      onBlur={() => {
+        if (draft.trim() !== '') commit(draft)
       }}
     />
+  )
+}
+
+interface ListInputProps {
+  value: unknown
+  onChange: (value: unknown) => void
+  numbered: boolean
+  movable: boolean
+}
+
+function ListInput({ value, onChange, numbered, movable }: ListInputProps) {
+  const { t } = useLocale()
+  const items = asStringList(value)
+
+  return (
+    <div className="ol-wrap">
+      <OrderedRows items={items} onChange={onChange} numbered={numbered} movable={movable} />
+      <TextAdder
+        existing={items}
+        onAdd={(fresh) => onChange([...items, ...fresh])}
+        placeholder={items.length > 0 ? t('Thêm cột khác, nhấn Enter', 'Add another column, press Enter') : t('Gõ tên cột rồi nhấn Enter', 'Type a column name, press Enter')}
+      />
+    </div>
   )
 }
 
@@ -113,7 +256,7 @@ function ColumnSelect({ meta, value, onChange, ctx, placeholder, exclude }: SubP
       options={options}
       onChange={onChange}
       placeholder={placeholder ?? t('Chọn một cột', 'Select a column')}
-      emptyText={emptyColumnsText(ctx.schema, meta.dtype)}
+      emptyText={emptyColumnsText(ctx.schema, meta.dtype, ctx.inPorts)}
       loading={ctx.loading}
     />
   )
@@ -124,7 +267,7 @@ function ColumnChips({ meta, value, onChange, ctx }: SubProps<'columns'>) {
   const selected = asStringList(value)
 
   if (!hasSchema(ctx.schema) && !ctx.loading) {
-    return <ListTextInput value={value} onChange={onChange} />
+    return <ListInput value={value} onChange={onChange} numbered={false} movable={false} />
   }
 
   const columns = inputColumns(ctx.schema, meta.scope, ctx.inPorts)
@@ -152,9 +295,52 @@ function ColumnChips({ meta, value, onChange, ctx }: SubProps<'columns'>) {
         options={options}
         onChange={(name) => onChange([...selected, name])}
         placeholder={selected.length > 0 ? t('Thêm cột khác', 'Add another column') : t('Chọn một cột', 'Select a column')}
-        emptyText={selected.length > 0 ? t('Không còn cột nào', 'No more columns') : emptyColumnsText(ctx.schema, meta.dtype)}
+        emptyText={selected.length > 0 ? t('Không còn cột nào', 'No more columns') : emptyColumnsText(ctx.schema, meta.dtype, ctx.inPorts)}
         loading={ctx.loading}
       />
+    </div>
+  )
+}
+
+function OrderedColumns({ meta, value, onChange, ctx }: SubProps<'columns'>) {
+  const { t } = useLocale()
+  const selected = asStringList(value)
+
+  if (!hasSchema(ctx.schema) && !ctx.loading) {
+    return <ListInput value={value} onChange={onChange} numbered movable />
+  }
+
+  const columns = inputColumns(ctx.schema, meta.scope, ctx.inPorts)
+  const byName = new Map(columns.map((column) => [column.name, column]))
+  const available = columns.filter((column) => matchesDtype(column, meta.dtype) && !selected.includes(column.name))
+  const options = available.map((column) => ({ value: column.name, label: column.name, hint: <DtypeBadge column={column} /> }))
+
+  return (
+    <div className="ol-wrap">
+      <OrderedRows items={selected} onChange={onChange} numbered movable columns={byName} isGone={(name) => !ctx.loading && !byName.has(name)} />
+      <Select
+        value=""
+        options={options}
+        onChange={(name) => onChange([...selected, name])}
+        placeholder={selected.length > 0 ? t('Thêm cột khác', 'Add another column') : t('Chọn một cột', 'Select a column')}
+        emptyText={selected.length > 0 ? t('Không còn cột nào', 'No more columns') : emptyColumnsText(ctx.schema, meta.dtype, ctx.inPorts)}
+        loading={ctx.loading}
+      />
+      {(available.length > 0 || selected.length > 0) && (
+        <div className="cols-bar">
+          <span>{t(`Đã chọn ${selected.length}`, `${selected.length} selected`)}</span>
+          {available.length > 0 && (
+            <button type="button" className="cols-link" onClick={() => onChange([...selected, ...available.map((column) => column.name)])}>
+              {t('Thêm tất cả', 'Add all')}
+            </button>
+          )}
+          {selected.length > 0 && (
+            <button type="button" className="cols-link" onClick={() => onChange([])}>
+              {t('Bỏ hết', 'Clear')}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   )
 }
@@ -164,12 +350,18 @@ function ColumnPicker({ meta, value, onChange, ctx, field }: SubProps<'columns'>
   const [query, setQuery] = useState('')
   const selected = asStringList(value)
 
-  if (paramInfo(ctx.nodeType, field)?.display === 'chips') {
+  const display = paramInfo(ctx.nodeType, field)?.display
+
+  if (display === 'ordered') {
+    return <OrderedColumns meta={meta} value={value} onChange={onChange} ctx={ctx} field={field} />
+  }
+
+  if (display === 'chips') {
     return <ColumnChips meta={meta} value={value} onChange={onChange} ctx={ctx} field={field} />
   }
 
   if (!hasSchema(ctx.schema) && !ctx.loading) {
-    return <ListTextInput value={value} onChange={onChange} />
+    return <ListInput value={value} onChange={onChange} numbered={false} movable={false} />
   }
 
   const columns = inputColumns(ctx.schema, meta.scope, ctx.inPorts)
@@ -194,16 +386,16 @@ function ColumnPicker({ meta, value, onChange, ctx, field }: SubProps<'columns'>
       <div className="cols-bar">
         <span>{t(`Đã chọn ${selected.length}`, `${selected.length} selected`)}</span>
         <button type="button" className="cols-link" onClick={selectAll}>
-          {t('Tất cả', 'All')}
+          {t('Chọn tất cả', 'Select all')}
         </button>
         <button type="button" className="cols-link" onClick={() => onChange([])}>
-          {t('Bỏ hết', 'None')}
+          {t('Bỏ chọn hết', 'Clear')}
         </button>
       </div>
       <div className="cols-list thin-scrollbar">
         {ctx.loading && columns.length === 0 && <div className="cols-empty">{t('Đang tải…', 'Loading…')}</div>}
         {!ctx.loading && columns.length === 0 && gone.length === 0 && (
-          <div className="cols-empty">{emptyColumnsText(ctx.schema, undefined)}</div>
+          <div className="cols-empty">{emptyColumnsText(ctx.schema, undefined, ctx.inPorts)}</div>
         )}
         {gone.map((name) => (
           <div key={`gone:${name}`} className="cols-item gone">
@@ -222,7 +414,7 @@ function ColumnPicker({ meta, value, onChange, ctx, field }: SubProps<'columns'>
                 onChange={() => toggle(column.name)}
               />
               <span className="cols-meta">
-                {!allowed && <span className="cols-type">{t(`chỉ ${meta.dtype}`, `${meta.dtype} only`)}</span>}
+                {!allowed && meta.dtype && <span className="cols-type">{t(`chỉ ${dtypeGroupLabel(meta.dtype)}`, `${dtypeGroupLabel(meta.dtype)} only`)}</span>}
                 <DtypeBadge column={column} />
               </span>
             </div>
@@ -337,6 +529,7 @@ function MapEditor({ meta, value, onChange, ctx, field }: SubProps<'map'>) {
   const previousCount = useRef(rows.length)
   const info = paramInfo(ctx.nodeType, field)
   const reserved = info?.exclude ? new Set(asStringList(ctx.params[info.exclude])) : new Set<string>()
+  const movable = info?.display === 'ordered'
 
   useEffect(() => {
     const incoming = snapshot(value)
@@ -372,7 +565,7 @@ function MapEditor({ meta, value, onChange, ctx, field }: SubProps<'map'>) {
   return (
     <div className="kv">
       <div ref={listRef} className="kv-list thin-scrollbar">
-        {rows.map((row) => (
+        {rows.map((row, index) => (
           <div className="kv-row" key={row.id}>
             <MetaControl
               meta={meta.key}
@@ -384,9 +577,21 @@ function MapEditor({ meta, value, onChange, ctx, field }: SubProps<'map'>) {
               exclude={new Set([...reserved, ...rows.filter((item) => item.id !== row.id).map((item) => item.key)])}
             />
             <MetaControl meta={meta.value} typeName="str" field={field} value={row.value} onChange={(next) => setEntry(row, next)} ctx={ctx} />
-            <IconButton size="sm" flat tip={t('Xóa', 'Remove')} onClick={() => commit(rows.filter((item) => item.id !== row.id))}>
-              <CloseIcon />
-            </IconButton>
+            <span className="kv-tools">
+              {movable && (
+                <>
+                  <IconButton size="sm" flat className="ol-up" tip={t('Lên trên', 'Move up')} disabled={index === 0} onClick={() => commit(moveItem(rows, index, index - 1))}>
+                    <ChevronIcon />
+                  </IconButton>
+                  <IconButton size="sm" flat tip={t('Xuống dưới', 'Move down')} disabled={index === rows.length - 1} onClick={() => commit(moveItem(rows, index, index + 1))}>
+                    <ChevronIcon />
+                  </IconButton>
+                </>
+              )}
+              <IconButton size="sm" flat tip={t('Xóa', 'Remove')} onClick={() => commit(rows.filter((item) => item.id !== row.id))}>
+                <CloseIcon />
+              </IconButton>
+            </span>
           </div>
         ))}
       </div>
