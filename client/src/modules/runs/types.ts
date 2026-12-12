@@ -10,6 +10,13 @@ export interface Run {
   updated_at: string
   queue_position?: number | null
   running_count?: number | null
+  nodes?: RunNode[]
+}
+
+export interface RunNode {
+  id: string
+  type: string
+  name: string
 }
 
 export interface RunEvent {

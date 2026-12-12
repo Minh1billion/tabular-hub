@@ -8,7 +8,7 @@ import { tr } from '@/shared/lib/i18n'
 import { ApiError } from '@/shared/lib/api-client'
 import { Badge } from '@/shared/components/ui/Badge'
 import { Button } from '@/shared/components/ui/Button'
-import { AlertIcon, BracesIcon, CompassIcon, CopyIcon, DownloadIcon, KeyboardIcon, PlayIcon, ShareIcon, TableIcon, UploadIcon } from '@/shared/components/ui/icons'
+import { AlertIcon, CompassIcon, CopyIcon, DownloadIcon, KeyboardIcon, PlayIcon, ShareIcon, TableIcon, UploadIcon } from '@/shared/components/ui/icons'
 import { IconButton } from '@/shared/components/ui/IconButton'
 import { cn } from '@/shared/lib/cn'
 import { useUpdateWorkspace, useWorkspace, workspaceQueryKey, workspacesQueryKey } from '@/modules/workspace/hooks'
@@ -24,14 +24,16 @@ import { useCreateRun, useRun, useValidateSpec } from '@/modules/runs/hooks'
 import { ValidateResponse } from '@/modules/runs/types'
 import { NodeRunStatus } from '@/modules/runs/lib/progress'
 import { RunHistoryPanel } from '@/modules/runs/components/RunHistoryPanel'
-import { resourcesQueryKey, useImportResource, useResources } from '@/modules/resources/hooks'
+import { resourcesQueryKey, useDeleteResource, useImportResource, useResources } from '@/modules/resources/hooks'
 import { DatasetPreviewPanel } from '@/modules/resources/components/DatasetPreviewPanel'
+import { TourBaseline, clearBaseline, loadBaseline, saveBaseline } from '@/modules/onboarding/baselineStore'
 import { TourOverlay } from '@/modules/onboarding/TourOverlay'
 import { useTour } from '@/modules/onboarding/useTour'
-import { DATASET_KEY, PIPELINE_PARAMS, PIPELINE_TYPES, PipelineType, SAMPLE_CSV, TOUR_STEPS, TourContext, TourStep, missingConnections, targetsOf } from '@/modules/onboarding/steps'
+import { DATASET_KEY, PIPELINE_PARAMS, PIPELINE_TYPES, PipelineType, RESULT_KEY, SAMPLE_CSV, TOUR_STEPS, TourContext, TourStep, missingConnections, targetsOf } from '@/modules/onboarding/steps'
 import { NODE_DROP_EVENT, NODE_TILE, NODE_WIDTH, PaletteDrop } from '@/modules/editor/nodes/lib/usePaletteDrag'
 import { TopbarPortal } from '@/app/layouts/TopbarSlot'
-import { ActionMenu, ActionMenuItem } from '@/app/layouts/components/ActionMenu'
+import { ActionMenuItem } from '@/app/layouts/components/ActionMenu'
+import { ContextMenuItem } from '@/shared/components/ui/ContextMenu'
 import { HelpMenu } from '@/app/layouts/components/HelpMenu'
 import { GraphSpec } from '../types'
 import { Canvas, CanvasActions } from '../components/Canvas'
@@ -44,7 +46,6 @@ import { useHotkeys } from '@/shared/hooks/useHotkeys'
 import { hasPendingFormula } from '../nodes/components/FormulaBuilder'
 import { NodeInspector } from '../nodes/components/NodeInspector'
 import { InspectorTitle } from '../components/InspectorTitle'
-import { resolveNodeSchema } from '../nodes/lib/schemaFallback'
 import { categoryOf } from '../nodes/category'
 import { shortErrorMessage } from '../lib/errors'
 import { groupErrors } from '../lib/errorGroups'
@@ -142,8 +143,67 @@ export function EditorPage() {
   const tourAutoStartedRef = useRef(false)
   const currentTourStep = tour.active ? TOUR_STEPS[tour.stepIndex] : undefined
 
+  const tourWasActiveRef = useRef(false)
+
+  const deleteTourResource = useDeleteResource(workspaceId)
+  const tourBaselineRef = useRef<TourBaseline | null>(null)
+
   useEffect(() => {
-    if (tourAutoStartedRef.current || !tour.isNew || !spec || !resourcesLoaded) return
+    if (!tour.active || tourBaselineRef.current) return
+    const stored = loadBaseline(workspaceId)
+    if (stored) {
+      tourBaselineRef.current = stored
+      return
+    }
+    if (!spec || !resourcesLoaded) return
+    const baseline = { nodes: (latestSpecRef.current ?? spec).nodes.map((n) => n.id), resources: [...resourceKeys] }
+    tourBaselineRef.current = baseline
+    saveBaseline(workspaceId, baseline)
+  }, [tour.active, spec, resourcesLoaded, workspaceId])
+
+  useEffect(() => {
+    if (!tourWasActiveRef.current || tour.active) {
+      tourWasActiveRef.current = tour.active
+      return
+    }
+    tourWasActiveRef.current = false
+    actionsRef.current?.deselect()
+    tourBaselineRef.current = null
+    clearBaseline(workspaceId)
+  }, [tour.active])
+
+  function tourCreated() {
+    const baseline = tourBaselineRef.current
+    if (!baseline) return { nodes: [] as string[], resources: [] as string[] }
+    const keep = new Set(baseline.nodes)
+    const current = latestSpecRef.current ?? spec
+    return {
+      nodes: (current?.nodes ?? []).filter((n) => !keep.has(n.id)).map((n) => n.id),
+      resources: [DATASET_KEY, RESULT_KEY].filter((key) => resourceKeys.includes(key) && !baseline.resources.includes(key)),
+    }
+  }
+
+  const tourCreatedNow = tour.active ? tourCreated() : null
+  const tourCanClean = Boolean(tourCreatedNow && (tourCreatedNow.nodes.length > 0 || tourCreatedNow.resources.length > 0))
+
+  function cleanTour() {
+    const created = tourCreated()
+    actionsRef.current?.removeNodes(created.nodes)
+    created.resources.forEach((key) => deleteTourResource.mutate(key))
+  }
+
+  function finishTour(cleanup: boolean) {
+    if (cleanup) cleanTour()
+    tour.goTo(TOUR_STEPS.length)
+  }
+
+  function stopTour(cleanup: boolean) {
+    if (cleanup) cleanTour()
+    tour.stop()
+  }
+
+  useEffect(() => {
+    if (tourAutoStartedRef.current || !tour.isNew || !spec || !resourcesLoaded || workspace?.role === 'viewer') return
     tourAutoStartedRef.current = true
     if (spec.nodes.length === 0 && resourceKeys.length === 0) tour.start()
   }, [tour.isNew, spec, resourcesLoaded])
@@ -504,10 +564,9 @@ export function EditorPage() {
   }
 
   const selectedNode = selectedNodeId && lockHolders[lockKey('node', selectedNodeId)] ? null : spec.nodes.find((n) => n.id === selectedNodeId) ?? null
+  const tourHidesInspector = Boolean(currentTourStep?.hideInspector || (currentTourStep?.nodeType && selectedNode?.type !== currentTourStep.nodeType))
   const selectedMeta = selectedNode ? descriptorFor.get(selectedNode.type) : undefined
-  const selectedSchema = selectedNode
-    ? resolveNodeSchema(spec, selectedNode.id, graphSchema?.nodes, selectedMeta?.descriptor?.in_ports, Boolean(selectedMeta?.descriptor?.fan_in))
-    : { schema: undefined, approximate: false }
+  const selectedSchema = selectedNode ? graphSchema?.nodes?.[selectedNode.id] : undefined
   const validationStatus: ValidationStatus = validateSpec.isPending ? 'checking' : validateSpec.isError ? 'failed' : validation ? 'ready' : 'idle'
   const saving = updateWorkspace.isPending
 
@@ -557,6 +616,14 @@ export function EditorPage() {
     { label: t('Tải .json', 'Download .json'), icon: <DownloadIcon className="w-4 h-4" />, onSelect: downloadSpecJson },
   ]
 
+  const showMetaGroup = readOnly || (!isMobile && (workspace?.role === 'member' || collab.status !== 'connecting' || (auth_enabled && workspace?.role === 'owner')))
+
+  const paneMenuItems: ContextMenuItem[] = [
+    ...(readOnly ? [] : [{ label: t('Nhập JSON', 'Import JSON'), icon: <UploadIcon />, onClick: () => importInputRef.current?.click() }]),
+    { label: t('Sao chép JSON', 'Copy JSON'), icon: <CopyIcon />, onClick: copySpecJson },
+    { label: t('Tải .json', 'Download .json'), icon: <DownloadIcon />, onClick: downloadSpecJson },
+  ]
+
   const tabs: BottomPanelTab[] = [
     {
       id: 'errors',
@@ -596,6 +663,8 @@ export function EditorPage() {
   return (
     <div className="ed">
       <TopbarPortal>
+        {showMetaGroup && (
+          <>
         <div className="tb-group">
           {!isMobile && workspace?.role === 'member' && <Badge tone="team">{t('Được chia sẻ', 'Shared')}</Badge>}
           {readOnly && <Badge tone="personal">{t('Chỉ xem', 'View only')}</Badge>}
@@ -606,9 +675,10 @@ export function EditorPage() {
               {t('Chia sẻ', 'Share')}
             </Button>
           )}
-          <ActionMenu icon={<BracesIcon className="w-3.5 h-3.5" />} label={t('Nhập, sao chép hoặc tải pipeline dạng JSON', 'Import, copy or download the pipeline as JSON')} text={isMobile ? undefined : 'JSON'} items={jsonMenuItems} />
         </div>
         <span className="topbar-sep" aria-hidden="true" />
+          </>
+        )}
         <div className="tb-group">
           {!readOnly && (
             <>
@@ -632,6 +702,7 @@ export function EditorPage() {
             items={[
               ...(auth_enabled && isMobile && workspace?.role === 'owner' ? [{ label: t('Chia sẻ', 'Share'), icon: <ShareIcon className="w-4 h-4" />, onSelect: () => setShowShare(true) }] : []),
               ...(isMobile ? [] : [{ label: t('Phím tắt', 'Shortcuts'), icon: <KeyboardIcon className="w-4 h-4" />, onSelect: () => setShowShortcuts(true) }]),
+              ...jsonMenuItems,
             ]}
           />
         </div>
@@ -666,8 +737,9 @@ export function EditorPage() {
           actionsRef={actionsRef}
           readOnly={readOnly}
           onPreviewDataset={openPreview}
+          paneMenuItems={paneMenuItems}
         />
-        {selectedNode && (inspectorOpen || tour.active) && !currentTourStep?.hideInspector && (
+        {selectedNode && (inspectorOpen || tour.active) && !tourHidesInspector && (
           <FloatingInspector
             nodeId={selectedNode.id}
             category={selectedMeta?.category}
@@ -688,8 +760,7 @@ export function EditorPage() {
               node={selectedNode}
               descriptor={selectedMeta?.descriptor}
               category={selectedMeta?.category}
-              nodeSchema={selectedSchema.schema}
-              schemaApproximate={selectedSchema.approximate}
+              nodeSchema={selectedSchema}
               schemaLoading={schemaLoading}
               readOnly={readOnly}
               nodeErrors={nodeErrors[selectedNode.id]}
@@ -711,7 +782,9 @@ export function EditorPage() {
           index={tour.stepIndex}
           ctx={{ resourceKeys, spec, validation, hasRun: activeRun !== null, runStatus, selectedNodeType: selectedNode?.type } satisfies TourContext}
           onGoTo={tour.goTo}
-          onStop={tour.stop}
+          onStop={stopTour}
+          onFinish={finishTour}
+          canClean={tourCanClean}
           onAssist={assistTour}
         />
       )}

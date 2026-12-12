@@ -515,7 +515,7 @@ function ResourceSelect({ value, onChange, ctx }: SubProps<'resource'>) {
       options={(data?.keys ?? []).map((key) => ({ value: key, label: key, icon: <TableIcon /> }))}
       onChange={onChange}
       placeholder={t('Chọn một dataset', 'Select a dataset')}
-      emptyText={t('Chưa có dataset nào — hãy nhập từ mục Tài nguyên', 'No datasets yet — import one from the Resources tab')}
+      emptyText={t('Chưa có dataset nào - hãy nhập từ mục Tài nguyên', 'No datasets yet - import one from the Resources tab')}
       loading={isLoading}
     />
   )

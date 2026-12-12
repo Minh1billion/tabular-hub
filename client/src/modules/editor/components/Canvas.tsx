@@ -45,6 +45,7 @@ const LAYOUT = { columnGap: CHAIN_SPACING, rowGap: 130, componentGap: 40 }
 type CanvasContextMenu =
   | { type: 'node'; id: string; x: number; y: number }
   | { type: 'edge'; id: string; x: number; y: number }
+  | { type: 'pane'; x: number; y: number }
 
 function datasetKeyOf(node: Node | undefined) {
   if (!node) return null
@@ -62,6 +63,7 @@ export interface CanvasActions {
   deselectElements: (targets: LockTarget[]) => void
   applyRemote: (merged: GraphSpec, previousBase: GraphSpec, remote: GraphSpec) => void
   replaceSpec: (next: GraphSpec) => void
+  removeNodes: (ids: string[]) => void
 }
 
 type LockMap = Record<string, LockHolder>
@@ -175,6 +177,7 @@ interface CanvasProps {
   actionsRef: MutableRefObject<CanvasActions | null>
   readOnly?: boolean
   onPreviewDataset: (key: string) => void
+  paneMenuItems?: ContextMenuItem[]
 }
 
 export function Canvas({
@@ -194,6 +197,7 @@ export function Canvas({
   actionsRef,
   readOnly = false,
   onPreviewDataset,
+  paneMenuItems = [],
 }: CanvasProps) {
   const isMobile = useIsMobile()
   const { t } = useLocale()
@@ -448,6 +452,14 @@ export function Canvas({
       )
       restore({ ...next, nodes: next.nodes.map((node) => ({ ...node, position: positions.get(node.id) ?? node.position })) })
       setTimeout(() => reactFlowInstance.current?.fitView({ duration: 400, padding: 0.25, maxZoom: 1.2 }), 80)
+    },
+    removeNodes: (ids) => {
+      if (readOnlyRef.current || ids.length === 0) return
+      const targets = new Set(ids)
+      pushHistory()
+      setNodes((current) => current.filter((node) => !targets.has(node.id)))
+      setEdges((current) => current.filter((edge) => !targets.has(edge.source) && !targets.has(edge.target)))
+      onSelectedNodeIdChange(null)
     },
     updateParams: (id, params) => {
       if (readOnlyRef.current) return
@@ -800,7 +812,8 @@ export function Canvas({
         onEdgeContextMenu={readOnly ? undefined : onEdgeContextMenu}
         onPaneContextMenu={(event) => {
           event.preventDefault()
-          closeMenu()
+          if (paneMenuItems.length === 0) closeMenu()
+          else setContextMenu({ type: 'pane', x: event.clientX, y: event.clientY })
         }}
         onPaneClick={() => {
           closeMenu()
@@ -816,7 +829,7 @@ export function Canvas({
         <Controls showInteractive={false} />
         {!readOnly && (
           <Panel position="top-right">
-            <Button variant="outline" size="sm" disabled={nodes.length < 2} onClick={autoArrange} title={t('Sắp xếp tự động các node từ trái sang phải', 'Arrange nodes left to right')}>
+            <Button variant="outline" size="sm" data-tour="auto-layout" disabled={nodes.length < 2} onClick={autoArrange} title={t('Sắp xếp tự động các node từ trái sang phải', 'Arrange nodes left to right')}>
               <LayoutIcon className="w-4 h-4" />
               {t('Tự căn chỉnh', 'Auto layout')}
             </Button>
@@ -861,6 +874,8 @@ export function Canvas({
       )}
 
       {contextMenu?.type === 'node' && nodeMenuItems.length > 0 && <ContextMenu x={contextMenu.x} y={contextMenu.y} onClose={closeMenu} items={nodeMenuItems} />}
+
+      {contextMenu?.type === 'pane' && paneMenuItems.length > 0 && <ContextMenu x={contextMenu.x} y={contextMenu.y} onClose={closeMenu} items={paneMenuItems} />}
 
       {contextMenu?.type === 'edge' && (
         <ContextMenu

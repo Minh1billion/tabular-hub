@@ -56,12 +56,12 @@ def test_wb_tc_66_invalid_token_revokes_nothing(db, token):
 
 
 def test_wb_tc_67_token_without_jti_revokes_nothing(db):
-    legacy = jwt.encode(
+    token = jwt.encode(
         {"sub": "u", "exp": datetime.now(timezone.utc) + timedelta(days=1)},
         settings.JWT_SECRET,
         algorithm=settings.JWT_ALGORITHM,
     )
-    service.revoke_token(db, legacy)
+    service.revoke_token(db, token)
     assert db.query(RevokedToken).count() == 0
 
 
