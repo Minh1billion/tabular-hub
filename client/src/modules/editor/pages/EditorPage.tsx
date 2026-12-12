@@ -8,7 +8,7 @@ import { tr } from '@/shared/lib/i18n'
 import { ApiError } from '@/shared/lib/api-client'
 import { Badge } from '@/shared/components/ui/Badge'
 import { Button } from '@/shared/components/ui/Button'
-import { AlertIcon, BracesIcon, CompassIcon, CopyIcon, DownloadIcon, KeyboardIcon, PlayIcon, ShareIcon, TableIcon, UploadIcon } from '@/shared/components/ui/icons'
+import { AlertIcon, CompassIcon, CopyIcon, DownloadIcon, KeyboardIcon, PlayIcon, ShareIcon, TableIcon, UploadIcon } from '@/shared/components/ui/icons'
 import { IconButton } from '@/shared/components/ui/IconButton'
 import { cn } from '@/shared/lib/cn'
 import { useUpdateWorkspace, useWorkspace, workspaceQueryKey, workspacesQueryKey } from '@/modules/workspace/hooks'
@@ -32,7 +32,8 @@ import { useTour } from '@/modules/onboarding/useTour'
 import { DATASET_KEY, PIPELINE_PARAMS, PIPELINE_TYPES, PipelineType, RESULT_KEY, SAMPLE_CSV, TOUR_STEPS, TourContext, TourStep, missingConnections, targetsOf } from '@/modules/onboarding/steps'
 import { NODE_DROP_EVENT, NODE_TILE, NODE_WIDTH, PaletteDrop } from '@/modules/editor/nodes/lib/usePaletteDrag'
 import { TopbarPortal } from '@/app/layouts/TopbarSlot'
-import { ActionMenu, ActionMenuItem } from '@/app/layouts/components/ActionMenu'
+import { ActionMenuItem } from '@/app/layouts/components/ActionMenu'
+import { ContextMenuItem } from '@/shared/components/ui/ContextMenu'
 import { HelpMenu } from '@/app/layouts/components/HelpMenu'
 import { GraphSpec } from '../types'
 import { Canvas, CanvasActions } from '../components/Canvas'
@@ -185,13 +186,20 @@ export function EditorPage() {
   const tourCreatedNow = tour.active ? tourCreated() : null
   const tourCanClean = Boolean(tourCreatedNow && (tourCreatedNow.nodes.length > 0 || tourCreatedNow.resources.length > 0))
 
+  function cleanTour() {
+    const created = tourCreated()
+    actionsRef.current?.removeNodes(created.nodes)
+    created.resources.forEach((key) => deleteTourResource.mutate(key))
+  }
+
   function finishTour(cleanup: boolean) {
-    if (cleanup) {
-      const created = tourCreated()
-      actionsRef.current?.removeNodes(created.nodes)
-      created.resources.forEach((key) => deleteTourResource.mutate(key))
-    }
+    if (cleanup) cleanTour()
     tour.goTo(TOUR_STEPS.length)
+  }
+
+  function stopTour(cleanup: boolean) {
+    if (cleanup) cleanTour()
+    tour.stop()
   }
 
   useEffect(() => {
@@ -608,6 +616,14 @@ export function EditorPage() {
     { label: t('Tải .json', 'Download .json'), icon: <DownloadIcon className="w-4 h-4" />, onSelect: downloadSpecJson },
   ]
 
+  const showMetaGroup = readOnly || (!isMobile && (workspace?.role === 'member' || collab.status !== 'connecting' || (auth_enabled && workspace?.role === 'owner')))
+
+  const paneMenuItems: ContextMenuItem[] = [
+    ...(readOnly ? [] : [{ label: t('Nhập JSON', 'Import JSON'), icon: <UploadIcon />, onClick: () => importInputRef.current?.click() }]),
+    { label: t('Sao chép JSON', 'Copy JSON'), icon: <CopyIcon />, onClick: copySpecJson },
+    { label: t('Tải .json', 'Download .json'), icon: <DownloadIcon />, onClick: downloadSpecJson },
+  ]
+
   const tabs: BottomPanelTab[] = [
     {
       id: 'errors',
@@ -647,6 +663,8 @@ export function EditorPage() {
   return (
     <div className="ed">
       <TopbarPortal>
+        {showMetaGroup && (
+          <>
         <div className="tb-group">
           {!isMobile && workspace?.role === 'member' && <Badge tone="team">{t('Được chia sẻ', 'Shared')}</Badge>}
           {readOnly && <Badge tone="personal">{t('Chỉ xem', 'View only')}</Badge>}
@@ -657,9 +675,10 @@ export function EditorPage() {
               {t('Chia sẻ', 'Share')}
             </Button>
           )}
-          <ActionMenu icon={<BracesIcon className="w-3.5 h-3.5" />} label={t('Nhập, sao chép hoặc tải pipeline dạng JSON', 'Import, copy or download the pipeline as JSON')} text={isMobile ? undefined : 'JSON'} items={jsonMenuItems} />
         </div>
         <span className="topbar-sep" aria-hidden="true" />
+          </>
+        )}
         <div className="tb-group">
           {!readOnly && (
             <>
@@ -683,6 +702,7 @@ export function EditorPage() {
             items={[
               ...(auth_enabled && isMobile && workspace?.role === 'owner' ? [{ label: t('Chia sẻ', 'Share'), icon: <ShareIcon className="w-4 h-4" />, onSelect: () => setShowShare(true) }] : []),
               ...(isMobile ? [] : [{ label: t('Phím tắt', 'Shortcuts'), icon: <KeyboardIcon className="w-4 h-4" />, onSelect: () => setShowShortcuts(true) }]),
+              ...jsonMenuItems,
             ]}
           />
         </div>
@@ -717,6 +737,7 @@ export function EditorPage() {
           actionsRef={actionsRef}
           readOnly={readOnly}
           onPreviewDataset={openPreview}
+          paneMenuItems={paneMenuItems}
         />
         {selectedNode && (inspectorOpen || tour.active) && !tourHidesInspector && (
           <FloatingInspector
@@ -761,7 +782,7 @@ export function EditorPage() {
           index={tour.stepIndex}
           ctx={{ resourceKeys, spec, validation, hasRun: activeRun !== null, runStatus, selectedNodeType: selectedNode?.type } satisfies TourContext}
           onGoTo={tour.goTo}
-          onStop={tour.stop}
+          onStop={stopTour}
           onFinish={finishTour}
           canClean={tourCanClean}
           onAssist={assistTour}

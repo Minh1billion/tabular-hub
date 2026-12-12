@@ -176,7 +176,7 @@ export function RunDetail({ workspaceId, runId, readOnly = false, live = false, 
           </div>
         )}
       </div>
-      <RunEventTimeline events={events} finished={finished} />
+      <RunEventTimeline events={events} nodes={run?.nodes} finished={finished} />
     </div>
   )
 }

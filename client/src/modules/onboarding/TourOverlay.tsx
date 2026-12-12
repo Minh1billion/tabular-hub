@@ -33,7 +33,7 @@ interface TourOverlayProps {
   index: number
   ctx: TourContext
   onGoTo: (index: number) => void
-  onStop: () => void
+  onStop: (cleanup: boolean) => void
   onAssist: (step: TourStep) => void
   onFinish: (cleanup: boolean) => void
   canClean: boolean
@@ -309,8 +309,15 @@ function hintBoxes(hint: Hint | null): Box[] {
   return Array.from({ length: parts + 1 }, (_, i) => pointBox({ x: hint.from.x + (dx * i) / parts, y: hint.from.y + (dy * i) / parts }, 56))
 }
 
+function isDock(box: Box) {
+  const dock = document.querySelector('[data-tour="dock"]')
+  if (!dock) return false
+  const rect = dock.getBoundingClientRect()
+  return Math.abs(rect.top - box.top) < 1 && Math.abs(rect.left - box.left) < 1 && Math.abs(rect.width - box.width) < 1 && Math.abs(rect.height - box.height) < 1
+}
+
 function isBig(box: Box) {
-  return box.width * box.height > window.innerWidth * window.innerHeight * 0.35
+  return box.width * box.height > window.innerWidth * window.innerHeight * 0.35 && !isDock(box)
 }
 
 function placePopover(boxes: Box[], modalOpen: boolean, height: number, avoid: Box[], anchor: Box | null): Point2 {
@@ -507,6 +514,7 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist, onFini
   const [modalOpen, setModalOpen] = useState(false)
   const [eventDone, setEventDone] = useState(false)
   const [paused, setPaused] = useState(false)
+  const [skipping, setSkipping] = useState(false)
   const [shift, setShift] = useState({ x: 0, y: 0 })
   const [inspectorBox, setInspectorBox] = useState<Box | null>(null)
   const [popHeight, setPopHeight] = useState(() => HEIGHT_CACHE.get(step.id) ?? POPOVER_H)
@@ -594,6 +602,7 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist, onFini
     setShift({ x: 0, y: 0 })
     setEventDone(false)
     setPaused(false)
+    setSkipping(false)
     scrolledRef.current = null
     focusScrolledRef.current = null
     setFocusBoxes([])
@@ -948,7 +957,7 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist, onFini
             <button type="button" className="tour-x" onClick={() => setPaused(true)}>
               {t('Tạm dừng', 'Pause')}
             </button>
-            <button type="button" className="tour-x" onClick={onStop}>
+            <button type="button" className="tour-x" onClick={() => (canClean ? setSkipping(true) : onStop(false))}>
               {t('Bỏ qua', 'Skip tour')}
             </button>
           </span>
@@ -956,6 +965,26 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist, onFini
         <div className="tour-progress">
           <i style={{ width: `${progress}%` }} />
         </div>
+        {skipping ? (
+          <>
+            <h4>{t('Bỏ qua hướng dẫn?', 'Skip the tour?')}</h4>
+            <p className="tour-tip">{t('Dọn dẹp sẽ xóa dataset mẫu và các node do hướng dẫn tạo ra. Chọn Giữ lại để tiếp tục dùng chúng.', 'Clean up removes the sample datasets and the nodes created by the tour. Choose Keep to continue working with them.')}</p>
+            <div className="tour-foot">
+              <button type="button" className="tour-back" onClick={() => setSkipping(false)}>
+                {t('Quay lại', 'Back')}
+              </button>
+              <div className="tour-finish">
+                <Button type="button" size="sm" variant="outline" onClick={() => onStop(false)}>
+                  {t('Giữ lại', 'Keep')}
+                </Button>
+                <Button type="button" size="sm" variant="primary" className="tour-cta" onClick={() => onStop(true)}>
+                  {t('Dọn dẹp', 'Clean up')}
+                </Button>
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
         <h4>{view.title}</h4>
         {!completed && view.body && <p>{renderRich(view.body)}</p>}
         {blocked && <p key={blocked.n} className="tour-warn tour-blocked" role="alert">{blocked.text}</p>}
@@ -1011,6 +1040,8 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist, onFini
           </button>
           {renderAction()}
         </div>
+          </>
+        )}
       </div>
     </div>,
     document.body,

@@ -45,6 +45,7 @@ const LAYOUT = { columnGap: CHAIN_SPACING, rowGap: 130, componentGap: 40 }
 type CanvasContextMenu =
   | { type: 'node'; id: string; x: number; y: number }
   | { type: 'edge'; id: string; x: number; y: number }
+  | { type: 'pane'; x: number; y: number }
 
 function datasetKeyOf(node: Node | undefined) {
   if (!node) return null
@@ -176,6 +177,7 @@ interface CanvasProps {
   actionsRef: MutableRefObject<CanvasActions | null>
   readOnly?: boolean
   onPreviewDataset: (key: string) => void
+  paneMenuItems?: ContextMenuItem[]
 }
 
 export function Canvas({
@@ -195,6 +197,7 @@ export function Canvas({
   actionsRef,
   readOnly = false,
   onPreviewDataset,
+  paneMenuItems = [],
 }: CanvasProps) {
   const isMobile = useIsMobile()
   const { t } = useLocale()
@@ -809,7 +812,8 @@ export function Canvas({
         onEdgeContextMenu={readOnly ? undefined : onEdgeContextMenu}
         onPaneContextMenu={(event) => {
           event.preventDefault()
-          closeMenu()
+          if (paneMenuItems.length === 0) closeMenu()
+          else setContextMenu({ type: 'pane', x: event.clientX, y: event.clientY })
         }}
         onPaneClick={() => {
           closeMenu()
@@ -870,6 +874,8 @@ export function Canvas({
       )}
 
       {contextMenu?.type === 'node' && nodeMenuItems.length > 0 && <ContextMenu x={contextMenu.x} y={contextMenu.y} onClose={closeMenu} items={nodeMenuItems} />}
+
+      {contextMenu?.type === 'pane' && paneMenuItems.length > 0 && <ContextMenu x={contextMenu.x} y={contextMenu.y} onClose={closeMenu} items={paneMenuItems} />}
 
       {contextMenu?.type === 'edge' && (
         <ContextMenu

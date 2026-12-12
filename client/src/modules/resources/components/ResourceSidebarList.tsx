@@ -191,11 +191,8 @@ export function ResourceSidebarList({ workspaceId, activeKey, readOnly = false, 
 
       {deletingKey && (
         <ConfirmDialog
-          title={t(`Xóa dataset "${deletingKey}"?`, `Delete dataset "${deletingKey}"?`)}
-          description={t(
-            `Dataset "${deletingKey}" sẽ bị xóa vĩnh viễn khỏi Workspace này. Các node trong pipeline đang tham chiếu đến nó sẽ bị ảnh hưởng. Không thể hoàn tác.`,
-            `The dataset "${deletingKey}" will be permanently removed from this workspace. Any pipeline nodes referencing it will be affected. This action cannot be undone.`,
-          )}
+          title={t(`Xóa "${deletingKey}"?`, `Delete "${deletingKey}"?`)}
+          description={t('Dataset sẽ bị xóa vĩnh viễn và không thể hoàn tác.', 'This dataset will be permanently deleted and cannot be undone.')}
           confirmLabel={t('Xóa dataset', 'Delete dataset')}
           onConfirm={handleDeleteConfirm}
           onCancel={() => !deleteResource.isPending && setDeletingKey(null)}

@@ -655,7 +655,7 @@ export const TOUR_STEPS: TourStep[] = [
     viBody: 'Nhấp vào **biểu tượng xuất file** bên cạnh tên dataset.',
     outcome: 'The file is downloading. Check your downloads folder.',
     viOutcome: 'File đang được tải xuống, hãy kiểm tra thư mục tải xuống của bạn.',
-    inModal: { body: 'Choose a format, then press **Download**.' },
+    inModal: { body: 'Choose a format, then press **Export**.' },
     viInModal: { body: 'Chọn định dạng mong muốn rồi nhấn **Tải xuống**.' },
     target: `[data-tour="resource-${RESULT_KEY}"] [data-tour="resource-export"]`,
     ensureSidebar: 'resources',
