@@ -44,7 +44,6 @@ import { useHotkeys } from '@/shared/hooks/useHotkeys'
 import { hasPendingFormula } from '../nodes/components/FormulaBuilder'
 import { NodeInspector } from '../nodes/components/NodeInspector'
 import { InspectorTitle } from '../components/InspectorTitle'
-import { resolveNodeSchema } from '../nodes/lib/schemaFallback'
 import { categoryOf } from '../nodes/category'
 import { shortErrorMessage } from '../lib/errors'
 import { groupErrors } from '../lib/errorGroups'
@@ -505,9 +504,7 @@ export function EditorPage() {
 
   const selectedNode = selectedNodeId && lockHolders[lockKey('node', selectedNodeId)] ? null : spec.nodes.find((n) => n.id === selectedNodeId) ?? null
   const selectedMeta = selectedNode ? descriptorFor.get(selectedNode.type) : undefined
-  const selectedSchema = selectedNode
-    ? resolveNodeSchema(spec, selectedNode.id, graphSchema?.nodes, selectedMeta?.descriptor?.in_ports, Boolean(selectedMeta?.descriptor?.fan_in))
-    : { schema: undefined, approximate: false }
+  const selectedSchema = selectedNode ? graphSchema?.nodes?.[selectedNode.id] : undefined
   const validationStatus: ValidationStatus = validateSpec.isPending ? 'checking' : validateSpec.isError ? 'failed' : validation ? 'ready' : 'idle'
   const saving = updateWorkspace.isPending
 
@@ -688,8 +685,7 @@ export function EditorPage() {
               node={selectedNode}
               descriptor={selectedMeta?.descriptor}
               category={selectedMeta?.category}
-              nodeSchema={selectedSchema.schema}
-              schemaApproximate={selectedSchema.approximate}
+              nodeSchema={selectedSchema}
               schemaLoading={schemaLoading}
               readOnly={readOnly}
               nodeErrors={nodeErrors[selectedNode.id]}

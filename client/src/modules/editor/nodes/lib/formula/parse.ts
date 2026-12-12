@@ -192,7 +192,6 @@ function parseTokens(tokens: Token[]): Node {
   return root
 }
 
-/** Parses the bracketed display form (`[col] * 2`, see `toDisplay`) into a tree. */
 export function parseDisplay(display: string): Node | null {
   if (display.trim() === '') return null
   const tokens = tokenize(display)

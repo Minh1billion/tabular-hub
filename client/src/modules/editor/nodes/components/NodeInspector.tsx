@@ -20,7 +20,6 @@ interface NodeInspectorProps {
   category?: string
   nodeSchema?: NodeSchema
   schemaLoading?: boolean
-  schemaApproximate?: boolean
   readOnly?: boolean
   nodeErrors?: string[]
   onChange: (params: Record<string, unknown>) => void
@@ -146,7 +145,6 @@ export function NodeInspector({
   category = 'Transform',
   nodeSchema,
   schemaLoading = false,
-  schemaApproximate = false,
   readOnly = false,
   nodeErrors,
   onChange,
@@ -292,14 +290,6 @@ export function NodeInspector({
       <div className="insp-scroll thin-scrollbar">
         {missingSchema && (
           <p className="insp-note">{t('Nối và thiết lập bước phía trước để chọn cột từ danh sách.', 'Connect and set up the previous step to pick columns from a list.')}</p>
-        )}
-        {!missingSchema && schemaApproximate && (
-          <p className="insp-note">
-            {t(
-              'Bước phía trước chưa thiết lập xong, nên danh sách cột có thể thiếu các cột mới sinh ra.',
-              'The previous step isn’t fully set up, so columns it adds may be missing.',
-            )}
-          </p>
         )}
         {!descriptor ? (
           <p className="dock-empty">{t('Loại node này hiện không khả dụng.', 'This node type is not available.')}</p>
