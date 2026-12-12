@@ -74,6 +74,7 @@ function ResourceItem({ resourceKey, active, deleting, readOnly = false, onSelec
             size="sm"
             flat
             tone="danger"
+            data-tour="resource-delete"
             tip={t('Xóa', 'Delete')}
             disabled={deleting}
             onClick={(event) => {

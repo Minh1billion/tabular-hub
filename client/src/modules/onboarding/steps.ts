@@ -56,6 +56,10 @@ export interface GuideFocus {
   warn?: string
 }
 
+export type TourLock = 'remove' | 'undo' | 'redo' | 'paste' | 'duplicate' | 'run' | 'resource-delete' | 'menu-delete'
+
+export const TOUR_LOCKS: TourLock[] = ['remove', 'undo', 'redo', 'paste', 'duplicate', 'run', 'resource-delete', 'menu-delete']
+
 export interface TourStep {
   id: string
   title: string
@@ -89,6 +93,11 @@ export interface TourStep {
   hideInspector?: boolean
   doneEvent?: string
   isDone?: (ctx: TourContext) => boolean
+  allow?: TourLock[]
+}
+
+export function locksOf(step: TourStep): TourLock[] {
+  return TOUR_LOCKS.filter((lock) => !step.allow?.includes(lock))
 }
 
 export function targetsOf(step: TourStep): string[] {
@@ -442,6 +451,7 @@ export const TOUR_STEPS: TourStep[] = [
     hideInspector: true,
     hint: 'drag',
     assist: 'drop-nodes',
+    allow: ['remove', 'menu-delete'],
     isDone: (ctx) => hasAllNodes(ctx.spec),
   },
   {
@@ -458,6 +468,7 @@ export const TOUR_STEPS: TourStep[] = [
     hideInspector: true,
     hint: 'connect',
     assist: 'connect',
+    allow: ['remove', 'menu-delete'],
     isDone: (ctx) => isChain(ctx.spec),
   },
   {
@@ -605,6 +616,7 @@ export const TOUR_STEPS: TourStep[] = [
     target: '[data-tour="run-btn"]',
     hint: 'click',
     assist: 'run',
+    allow: ['run'],
     isDone: (ctx) => ctx.hasRun,
   },
   {
@@ -641,6 +653,8 @@ export const TOUR_STEPS: TourStep[] = [
     viTitle: 'Xuất kết quả về máy',
     body: 'Click the **export icon**.',
     viBody: 'Nhấp vào **biểu tượng xuất file** bên cạnh tên dataset.',
+    outcome: 'The file is downloading. Check your downloads folder.',
+    viOutcome: 'File đang được tải xuống, hãy kiểm tra thư mục tải xuống của bạn.',
     inModal: { body: 'Choose a format, then press **Download**.' },
     viInModal: { body: 'Chọn định dạng mong muốn rồi nhấn **Tải xuống**.' },
     target: `[data-tour="resource-${RESULT_KEY}"] [data-tour="resource-export"]`,

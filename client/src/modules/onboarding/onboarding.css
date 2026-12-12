@@ -116,3 +116,12 @@ body.tour-active .sel-opt[data-tour-pick] { background: var(--brand-tint-2); out
 .tour-pop .tk-copy:hover { color: var(--ink); background: var(--brand-tint); }
 .tour-pop .tk-copy.done { color: var(--brand-hover); background: var(--brand-tint); }
 .tour-pop p.tour-warn { margin: 10px 0 0; padding: 7px 10px; font-size: 12px; line-height: 1.45; color: var(--warn); background: var(--warn-tint); border-radius: var(--r-s); }
+
+.tour-pop p.tour-blocked { animation: tour-shake 0.35s ease-in-out; }
+@keyframes tour-shake { 0%, 100% { translate: 0 0; } 20% { translate: -4px 0; } 40% { translate: 4px 0; } 60% { translate: -3px 0; } 80% { translate: 3px 0; } }
+@media (prefers-reduced-motion: reduce) { .tour-pop p.tour-blocked { animation: none; } }
+
+.tour-finish { display: flex; align-items: center; gap: 8px; }
+.tour-pop .tour-cta { box-shadow: 0 4px 12px var(--brand-tint-2), var(--shadow-pop); }
+.tour-pop p.tour-guide-link { margin: 10px 0 0; font-size: 12.5px; }
+.tour-pop p.tour-guide-link a { font-weight: 600; color: var(--brand-hover); text-decoration: underline; text-underline-offset: 2px; }

@@ -24,11 +24,12 @@ import { useCreateRun, useRun, useValidateSpec } from '@/modules/runs/hooks'
 import { ValidateResponse } from '@/modules/runs/types'
 import { NodeRunStatus } from '@/modules/runs/lib/progress'
 import { RunHistoryPanel } from '@/modules/runs/components/RunHistoryPanel'
-import { resourcesQueryKey, useImportResource, useResources } from '@/modules/resources/hooks'
+import { resourcesQueryKey, useDeleteResource, useImportResource, useResources } from '@/modules/resources/hooks'
 import { DatasetPreviewPanel } from '@/modules/resources/components/DatasetPreviewPanel'
+import { TourBaseline, clearBaseline, loadBaseline, saveBaseline } from '@/modules/onboarding/baselineStore'
 import { TourOverlay } from '@/modules/onboarding/TourOverlay'
 import { useTour } from '@/modules/onboarding/useTour'
-import { DATASET_KEY, PIPELINE_PARAMS, PIPELINE_TYPES, PipelineType, SAMPLE_CSV, TOUR_STEPS, TourContext, TourStep, missingConnections, targetsOf } from '@/modules/onboarding/steps'
+import { DATASET_KEY, PIPELINE_PARAMS, PIPELINE_TYPES, PipelineType, RESULT_KEY, SAMPLE_CSV, TOUR_STEPS, TourContext, TourStep, missingConnections, targetsOf } from '@/modules/onboarding/steps'
 import { NODE_DROP_EVENT, NODE_TILE, NODE_WIDTH, PaletteDrop } from '@/modules/editor/nodes/lib/usePaletteDrag'
 import { TopbarPortal } from '@/app/layouts/TopbarSlot'
 import { ActionMenu, ActionMenuItem } from '@/app/layouts/components/ActionMenu'
@@ -143,13 +144,58 @@ export function EditorPage() {
 
   const tourWasActiveRef = useRef(false)
 
-  useEffect(() => {
-    if (tourWasActiveRef.current && !tour.active) actionsRef.current?.deselect()
-    tourWasActiveRef.current = tour.active
-  }, [tour.active])
+  const deleteTourResource = useDeleteResource(workspaceId)
+  const tourBaselineRef = useRef<TourBaseline | null>(null)
 
   useEffect(() => {
-    if (tourAutoStartedRef.current || !tour.isNew || !spec || !resourcesLoaded) return
+    if (!tour.active || tourBaselineRef.current) return
+    const stored = loadBaseline(workspaceId)
+    if (stored) {
+      tourBaselineRef.current = stored
+      return
+    }
+    if (!spec || !resourcesLoaded) return
+    const baseline = { nodes: (latestSpecRef.current ?? spec).nodes.map((n) => n.id), resources: [...resourceKeys] }
+    tourBaselineRef.current = baseline
+    saveBaseline(workspaceId, baseline)
+  }, [tour.active, spec, resourcesLoaded, workspaceId])
+
+  useEffect(() => {
+    if (!tourWasActiveRef.current || tour.active) {
+      tourWasActiveRef.current = tour.active
+      return
+    }
+    tourWasActiveRef.current = false
+    actionsRef.current?.deselect()
+    tourBaselineRef.current = null
+    clearBaseline(workspaceId)
+  }, [tour.active])
+
+  function tourCreated() {
+    const baseline = tourBaselineRef.current
+    if (!baseline) return { nodes: [] as string[], resources: [] as string[] }
+    const keep = new Set(baseline.nodes)
+    const current = latestSpecRef.current ?? spec
+    return {
+      nodes: (current?.nodes ?? []).filter((n) => !keep.has(n.id)).map((n) => n.id),
+      resources: [DATASET_KEY, RESULT_KEY].filter((key) => resourceKeys.includes(key) && !baseline.resources.includes(key)),
+    }
+  }
+
+  const tourCreatedNow = tour.active ? tourCreated() : null
+  const tourCanClean = Boolean(tourCreatedNow && (tourCreatedNow.nodes.length > 0 || tourCreatedNow.resources.length > 0))
+
+  function finishTour(cleanup: boolean) {
+    if (cleanup) {
+      const created = tourCreated()
+      actionsRef.current?.removeNodes(created.nodes)
+      created.resources.forEach((key) => deleteTourResource.mutate(key))
+    }
+    tour.goTo(TOUR_STEPS.length)
+  }
+
+  useEffect(() => {
+    if (tourAutoStartedRef.current || !tour.isNew || !spec || !resourcesLoaded || workspace?.role === 'viewer') return
     tourAutoStartedRef.current = true
     if (spec.nodes.length === 0 && resourceKeys.length === 0) tour.start()
   }, [tour.isNew, spec, resourcesLoaded])
@@ -716,6 +762,8 @@ export function EditorPage() {
           ctx={{ resourceKeys, spec, validation, hasRun: activeRun !== null, runStatus, selectedNodeType: selectedNode?.type } satisfies TourContext}
           onGoTo={tour.goTo}
           onStop={tour.stop}
+          onFinish={finishTour}
+          canClean={tourCanClean}
           onAssist={assistTour}
         />
       )}

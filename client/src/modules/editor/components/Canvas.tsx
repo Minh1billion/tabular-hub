@@ -62,6 +62,7 @@ export interface CanvasActions {
   deselectElements: (targets: LockTarget[]) => void
   applyRemote: (merged: GraphSpec, previousBase: GraphSpec, remote: GraphSpec) => void
   replaceSpec: (next: GraphSpec) => void
+  removeNodes: (ids: string[]) => void
 }
 
 type LockMap = Record<string, LockHolder>
@@ -448,6 +449,14 @@ export function Canvas({
       )
       restore({ ...next, nodes: next.nodes.map((node) => ({ ...node, position: positions.get(node.id) ?? node.position })) })
       setTimeout(() => reactFlowInstance.current?.fitView({ duration: 400, padding: 0.25, maxZoom: 1.2 }), 80)
+    },
+    removeNodes: (ids) => {
+      if (readOnlyRef.current || ids.length === 0) return
+      const targets = new Set(ids)
+      pushHistory()
+      setNodes((current) => current.filter((node) => !targets.has(node.id)))
+      setEdges((current) => current.filter((edge) => !targets.has(edge.source) && !targets.has(edge.target)))
+      onSelectedNodeIdChange(null)
     },
     updateParams: (id, params) => {
       if (readOnlyRef.current) return
