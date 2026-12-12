@@ -88,11 +88,13 @@ export function buildGuide(t: TranslateFn): GuideContent {
             kind: 'gif',
             alt: t('Kéo một node từ thư viện thả lên canvas', 'Dragging a node from the library onto the canvas'),
             caption: t('Kéo và thả', 'Drag and drop'),
+            src: '/guide/add-nodes-drag.gif',
           },
           {
             kind: 'gif',
             alt: t('Tìm node bằng phím /', 'Searching for a node with the / key'),
             caption: t('Tìm nhanh bằng phím /', 'Quick search with the / key'),
+            src: '/guide/add-nodes-search.gif',
           },
         ],
         steps: [
@@ -116,6 +118,7 @@ export function buildGuide(t: TranslateFn): GuideContent {
             kind: 'gif',
             alt: t('Kéo từ chấm bên phải sang chấm bên trái của node kế tiếp', 'Dragging from the right dot to the left dot of the next node'),
             caption: t('Nối hai node', 'Connecting two nodes'),
+            src: '/guide/connect.gif',
           },
         ],
         steps: [
@@ -139,6 +142,7 @@ export function buildGuide(t: TranslateFn): GuideContent {
             kind: 'gif',
             alt: t('Kéo khung để chọn nhiều node', 'Drawing a box to select several nodes'),
             caption: t('Kéo khung chọn nhiều node', 'Box-select several nodes'),
+            src: '/guide/select.gif',
           },
         ],
         steps: [
@@ -161,11 +165,13 @@ export function buildGuide(t: TranslateFn): GuideContent {
             kind: 'gif',
             alt: t('Phóng to, thu nhỏ và dời vùng nhìn', 'Zooming and panning the canvas'),
             caption: t('Thu phóng và dời vùng nhìn', 'Zoom and pan'),
+            src: '/guide/navigate-zoom.gif',
           },
           {
             kind: 'gif',
             alt: t('Tự căn chỉnh các node', 'Auto layout of nodes'),
             caption: t('Tự căn chỉnh', 'Auto layout'),
+            src: '/guide/navigate-layout.gif',
           },
         ],
         steps: [
@@ -189,6 +195,7 @@ export function buildGuide(t: TranslateFn): GuideContent {
             kind: 'gif',
             alt: t('Đổi tên một node', 'Renaming a node'),
             caption: t('Đổi tên', 'Rename'),
+            src: '/guide/edit-rename.gif',
           },
           {
             kind: 'gif',
