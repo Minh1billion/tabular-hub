@@ -2,7 +2,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { GridPattern } from '@/shared/components/ui/GridPattern'
 import { PageHead } from '@/shared/components/ui/PageHead'
 import { Button } from '@/shared/components/ui/Button'
-import { AlertIcon, ArrowLeftIcon } from '@/shared/components/ui/icons'
+import { AlertIcon, ArrowLeftIcon, ChartIcon } from '@/shared/components/ui/icons'
 import { useLocale } from '@/shared/hooks/useLocale'
 import { useChangePlan, useCheckout, usePlans, usePortal, useSubscription } from '../hooks'
 import { PlanCard } from '../components/PlanCard'
@@ -10,6 +10,8 @@ import { UsageMeter } from '../components/UsageMeter'
 import { UsageStat } from '../components/UsageStat'
 import { NeedHelpCard } from '../components/NeedHelpCard'
 import { ReportIssueCard } from '../components/ReportIssueCard'
+import { BillingSkeleton } from '../components/BillingSkeleton'
+import { PanelHead } from '../components/PanelHead'
 import { formatBytes } from '../lib/format'
 import { TIER_ORDER, effectiveTier, isInGracePeriod } from '../lib/plans'
 
@@ -31,7 +33,7 @@ export function BillingPage() {
     return (
       <div className="pg">
         <GridPattern cellSize={28} className="pg-grid" />
-        <div className="pg-body bl-skel">
+        <div className="pg-body">
           <PageHead
             kicker={headKicker}
             title={headTitle}
@@ -43,20 +45,7 @@ export function BillingPage() {
               </Link>
             }
           />
-          <div className="bl-layout">
-            <div className="bl-main">
-              <div className="plans">
-                {[0, 1, 2].map((index) => (
-                  <div key={index} className="skeleton" style={{ height: 300 }} />
-                ))}
-              </div>
-              <div className="skeleton" style={{ height: 170 }} />
-            </div>
-            <div className="bl-aside">
-              <div className="skeleton" style={{ height: 260 }} />
-              <div className="skeleton" style={{ height: 140 }} />
-            </div>
-          </div>
+          <BillingSkeleton />
         </div>
       </div>
     )
@@ -144,7 +133,7 @@ export function BillingPage() {
             </div>
 
             <section className="panel usage rise">
-              <h3>{t('Mức sử dụng', 'Usage')}</h3>
+              <PanelHead icon={ChartIcon} accent="var(--accent-olive)" title={t('Mức sử dụng', 'Usage')} />
               <div className="usage-grid">
                 <UsageMeter label="Workspaces" used={subscription.workspace_count} max={subscription.max_workspaces} formatValue={(value) => String(value)} />
                 <UsageMeter label={t('Lưu trữ', 'Storage')} used={subscription.storage_used_bytes} max={subscription.max_total_storage_bytes} formatValue={formatBytes} />

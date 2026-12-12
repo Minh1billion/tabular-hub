@@ -18,6 +18,7 @@
 .tool-rail-btn:hover { color: var(--ink); background: var(--brand-tint); }
 .tool-rail-btn:active { transform: translateY(1px); }
 .tool-rail-btn.on { color: var(--on-brand); background: var(--brand); border-color: var(--outline); box-shadow: 0 2px 0 var(--outline); }
+.tool-rail-btn.on svg { fill: var(--on-solid); }
 .tool-rail-btn.on:hover { background: var(--brand-hover); }
 .tool-rail { display: flex; flex-direction: column; align-items: center; gap: 12px; flex: none; width: 56px; padding: 14px 0; background: var(--surface); border-right: var(--edge-soft); }
 .ed-tools.closed .tool-rail { border-right: 0; }

@@ -12,7 +12,6 @@ const PYTHON_KEYWORDS = new Set([
 const NAME_SRC = String.raw`[A-Za-z_][A-Za-z0-9_]*`
 const PL_COL_SRC = String.raw`pl\.col\(\s*"((?:[^"\\]|\\.)*)"\s*\)`
 
-/** How a column is written in the stored formula. */
 export function reference(name: string) {
   return SAFE_NAME.test(name) && !PYTHON_KEYWORDS.has(name) ? `df.${name}` : `pl.col("${name.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}")`
 }

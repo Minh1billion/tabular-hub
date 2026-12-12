@@ -2,14 +2,26 @@ import { AlertIcon, ArrowRightIcon } from '@/shared/components/ui/icons'
 import { useLocale } from '@/shared/hooks/useLocale'
 import { cn } from '@/shared/lib/cn'
 import { NodeProgressState, computeNodeProgress, stackOrder } from '../lib/progress'
-import { RunStreamEvent } from '../types'
+import { nodeLabel } from '@/modules/editor/nodes/lib/nodeMeta'
+import { RunNode, RunStreamEvent } from '../types'
 
 interface RunEventTimelineProps {
   events: RunStreamEvent[]
+  nodes?: RunNode[]
   finished?: boolean
 }
 
-function NodeProgressBar({ nodeId, progress, stopped }: { nodeId: string; progress: NodeProgressState; stopped: boolean }) {
+function nodeNamer(nodes: RunNode[]) {
+  const byId = new Map(nodes.map((node) => [node.id, node]))
+  const name = (id: string) => {
+    const node = byId.get(id)
+    return node ? node.name.trim() || nodeLabel(node.type) : id
+  }
+  const isSink = (id: string) => byId.get(id)?.type.startsWith('push_') ?? false
+  return { name, isSink }
+}
+
+function NodeProgressBar({ nodeId, label, progress, stopped }: { nodeId: string; label: string; progress: NodeProgressState; stopped: boolean }) {
   const { t, dateLocale } = useLocale()
   const completed = progress.status === 'completed'
   const percent = completed
@@ -22,7 +34,7 @@ function NodeProgressBar({ nodeId, progress, stopped }: { nodeId: string; progre
   if (stopped && completed) {
     return (
       <div className="tl-row">
-        <span>{nodeId}</span>
+        <span title={nodeId}>{label}</span>
         <span>{rows}</span>
       </div>
     )
@@ -31,7 +43,7 @@ function NodeProgressBar({ nodeId, progress, stopped }: { nodeId: string; progre
   return (
     <div className="tl-prog">
       <div className="tl-prog-top">
-        <span>{nodeId}</span>
+        <span title={nodeId}>{label}</span>
         <span>{[rows, percent != null ? `${percent}%` : null].filter(Boolean).join(' · ')}</span>
       </div>
       {percent != null ? (
@@ -47,8 +59,9 @@ function NodeProgressBar({ nodeId, progress, stopped }: { nodeId: string; progre
   )
 }
 
-export function RunEventTimeline({ events, finished = false }: RunEventTimelineProps) {
+export function RunEventTimeline({ events, nodes = [], finished = false }: RunEventTimelineProps) {
   const { t } = useLocale()
+  const { name: nameOf, isSink } = nodeNamer(nodes)
   const failedEvent = events.find((event) => event.event === 'failed')
   const completedEvent = events.find((event) => event.event === 'completed')
   const leaves = (completedEvent?.data?.leaves as Array<{ node_id: string; columns: string[]; history: string[] }>) ?? []
@@ -65,10 +78,10 @@ export function RunEventTimeline({ events, finished = false }: RunEventTimelineP
             <span>
               {t(
                 <>
-                  Node <code>{failedEvent.node_id as string}</code> ({failedEvent.node_type as string}) gặp lỗi: {failedEvent.error as string}
+                  Node <code>{nameOf(failedEvent.node_id as string)}</code> ({failedEvent.node_type as string}) gặp lỗi: {failedEvent.error as string}
                 </>,
                 <>
-                  Node <code>{failedEvent.node_id as string}</code> ({failedEvent.node_type as string}) failed: {failedEvent.error as string}
+                  Node <code>{nameOf(failedEvent.node_id as string)}</code> ({failedEvent.node_type as string}) failed: {failedEvent.error as string}
                 </>,
               )}
             </span>
@@ -86,7 +99,7 @@ export function RunEventTimeline({ events, finished = false }: RunEventTimelineP
               <div className="tl-scroll thin-scrollbar">
                 <div className={cn('tl-nodes', finished && 'done')}>
                   {trackedNodes.map(([nodeId, progress]) => (
-                    <NodeProgressBar key={nodeId} nodeId={nodeId} progress={progress} stopped={finished} />
+                    <NodeProgressBar key={nodeId} nodeId={nodeId} label={nameOf(nodeId)} progress={progress} stopped={finished} />
                   ))}
                 </div>
               </div>
@@ -98,7 +111,8 @@ export function RunEventTimeline({ events, finished = false }: RunEventTimelineP
               <span className="kicker">{t(`Đường đi · đã thực thi ${leaves.length}`, `Paths · ${leaves.length} executed`)}</span>
               <div className="tl-scroll thin-scrollbar">
                 {leaves.map((leaf) => {
-                  const steps = leaf.history[leaf.history.length - 1] === leaf.node_id ? leaf.history : [...leaf.history, leaf.node_id]
+                  const leafName = nameOf(leaf.node_id)
+                  const steps = !isSink(leaf.node_id) && leaf.history[leaf.history.length - 1] === leafName ? leaf.history : [...leaf.history, leafName]
                   return (
                     <div key={leaf.node_id} className="tl-leaf">
                       <div className="tl-chips">

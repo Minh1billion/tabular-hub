@@ -1,13 +1,4 @@
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
-const LEGACY_TOKEN_STORAGE_KEY = 'tabular_hub_access_token'
-
-if (typeof window !== 'undefined') {
-  try {
-    window.localStorage.removeItem(LEGACY_TOKEN_STORAGE_KEY)
-  } catch {
-    /* storage unavailable */
-  }
-}
 
 export class ApiError extends Error {
   status: number

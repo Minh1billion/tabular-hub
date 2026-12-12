@@ -2,10 +2,18 @@ import { useEffect, useRef } from 'react'
 
 export type HotkeyHandler = (event: KeyboardEvent) => boolean | void
 
+export const HOTKEY_LOCK_ATTR = 'hotkeyLock'
+export const HOTKEY_BLOCKED_EVENT = 'hotkey:blocked'
+
 export interface Hotkey {
   combo: string
   handler: HotkeyHandler
   allowInInput?: boolean
+  lock?: string
+}
+
+function lockedHotkeys(): string[] {
+  return document.body.dataset[HOTKEY_LOCK_ATTR]?.split(' ').filter(Boolean) ?? []
 }
 
 function matches(event: KeyboardEvent, combo: string) {
@@ -31,6 +39,11 @@ export function useHotkeys(hotkeys: Hotkey[]) {
       for (const hotkey of ref.current) {
         if (editable && !hotkey.allowInInput) continue
         if (!matches(event, hotkey.combo)) continue
+        if (hotkey.lock && lockedHotkeys().includes(hotkey.lock)) {
+          event.preventDefault()
+          window.dispatchEvent(new CustomEvent(HOTKEY_BLOCKED_EVENT, { detail: hotkey.lock }))
+          return
+        }
         if (hotkey.handler(event) === false) continue
         event.preventDefault()
         return

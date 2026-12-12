@@ -33,11 +33,11 @@ export function formatDuration(run: {
   cancelled_at?: string | null
 }): string {
   if (run.status === 'queued') {
-    return '—'
+    return '-'
   }
 
   const startMs = new Date(run.created_at).getTime()
-  if (isNaN(startMs)) return '—'
+  if (isNaN(startMs)) return '-'
 
   if (run.status === 'running' || run.status === 'cancelling') {
     const elapsedMs = Math.max(0, Date.now() - startMs)
@@ -49,7 +49,7 @@ export function formatDuration(run: {
   }
 
   const endMs = new Date(run.cancelled_at || run.updated_at || run.created_at).getTime()
-  if (isNaN(endMs)) return '—'
+  if (isNaN(endMs)) return '-'
 
   const diffMs = Math.max(0, endMs - startMs)
   if (diffMs < 1000) return '< 1s'

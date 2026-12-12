@@ -78,7 +78,6 @@ function emit(node: Node, literal: boolean): string | null {
   }
 }
 
-/** The engine string for a finished tree, or null while any slot is still empty or invalid. */
 export function toEngine(root: Node): string | null {
   const text = emit(root, false)
   if (text === null) return null
