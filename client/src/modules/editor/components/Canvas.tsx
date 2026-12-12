@@ -816,7 +816,7 @@ export function Canvas({
         <Controls showInteractive={false} />
         {!readOnly && (
           <Panel position="top-right">
-            <Button variant="outline" size="sm" disabled={nodes.length < 2} onClick={autoArrange} title={t('Sắp xếp tự động các node từ trái sang phải', 'Arrange nodes left to right')}>
+            <Button variant="outline" size="sm" data-tour="auto-layout" disabled={nodes.length < 2} onClick={autoArrange} title={t('Sắp xếp tự động các node từ trái sang phải', 'Arrange nodes left to right')}>
               <LayoutIcon className="w-4 h-4" />
               {t('Tự căn chỉnh', 'Auto layout')}
             </Button>

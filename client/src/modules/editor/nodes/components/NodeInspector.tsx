@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Input } from '@/shared/components/ui/Input'
 import { Toggle } from '@/shared/components/ui/Toggle'
 import { AlertIcon, CheckIcon, ChevronIcon } from '@/shared/components/ui/icons'
@@ -10,7 +10,7 @@ import { GraphNode, NodeSchema, ParamMeta } from '../../types'
 import { MetaControl, ParamContext } from './ParamControls'
 import { ExpressionField } from './ExpressionField'
 import { BinEditor } from './BinEditor'
-import { hasSchema } from '../lib/params'
+import { hasSchema, isRecord } from '../lib/params'
 import { nodeHint, orderFields, paramInfo, paramLabel, paramLevel, placeholderFor, portLabel } from '../lib/nodeMeta'
 
 interface NodeInspectorProps {
@@ -102,6 +102,35 @@ function validateText(text: string, typeName: string): string | null {
   return null
 }
 
+function trimParams(params: Record<string, unknown>, descriptor?: NodeDescriptor): Record<string, unknown> | null {
+  let changed = false
+  const next: Record<string, unknown> = {}
+  for (const [name, value] of Object.entries(params)) {
+    if (descriptor?.param_meta?.[name]?.kind === 'value') {
+      next[name] = value
+    } else if (typeof value === 'string') {
+      const trimmed = value.trim()
+      if (trimmed !== value) changed = true
+      next[name] = trimmed
+    } else if (Array.isArray(value)) {
+      const items = value.map((item) => (typeof item === 'string' ? item.trim() : item))
+      if (items.some((item, index) => item !== value[index])) changed = true
+      next[name] = items
+    } else if (isRecord(value)) {
+      const entries = Object.entries(value)
+      if (entries.some(([key]) => key.trim() !== key)) {
+        changed = true
+        next[name] = Object.fromEntries(entries.map(([key, entry]) => [key.trim(), entry]))
+      } else {
+        next[name] = value
+      }
+    } else {
+      next[name] = value
+    }
+  }
+  return changed ? next : null
+}
+
 function isSet(value: unknown) {
   if (value === undefined || value === null || value === '') return false
   if (Array.isArray(value)) return value.length > 0
@@ -109,11 +138,13 @@ function isSet(value: unknown) {
 }
 
 function FieldShell({
+  name,
   label,
   required,
   help,
   children,
 }: {
+  name: string
   label: string
   required: boolean
   help?: string
@@ -121,7 +152,7 @@ function FieldShell({
 }) {
   const { t } = useLocale()
   return (
-    <div className="field">
+    <div className="field" data-tour={`field-${name}`}>
       <label className="field-label">
         {label}
         {!required && <em>{t('tùy chọn', 'optional')}</em>}
@@ -153,6 +184,18 @@ export function NodeInspector({
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [formulaNote, setFormulaNote] = useState<string | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const latest = useRef({ params: node.params, descriptor, readOnly, onChange })
+  latest.current = { params: node.params, descriptor, readOnly, onChange }
+
+  useEffect(
+    () => () => {
+      const { params, descriptor: current, readOnly: locked, onChange: commit } = latest.current
+      if (locked) return
+      const trimmed = trimParams(params, current)
+      if (trimmed) commit(trimmed)
+    },
+    [],
+  )
 
   const fields: FieldSpec[] = descriptor
     ? orderFields(node.type, [
@@ -207,7 +250,7 @@ export function NodeInspector({
 
     if (node.type === 'bin' && name === 'breaks') {
       return (
-        <FieldShell key={name} label={title} required={required} help={info?.help}>
+        <FieldShell key={name} name={name} label={title} required={required} help={info?.help}>
           <BinEditor breaks={node.params.breaks} labels={node.params.labels} onChange={setParams} />
         </FieldShell>
       )
@@ -215,7 +258,7 @@ export function NodeInspector({
 
     if (meta) {
       return (
-        <FieldShell key={name} label={title} required={required} help={info?.help}>
+        <FieldShell key={name} name={name} label={title} required={required} help={info?.help}>
           <MetaControl
             meta={meta}
             typeName={typeName}
@@ -231,7 +274,7 @@ export function NodeInspector({
 
     if (name === 'expression' && (typeName === 'str' || typeName === 'string')) {
       return (
-        <FieldShell key={name} label={title} required={required} help={info?.help}>
+        <FieldShell key={name} name={name} label={title} required={required} help={info?.help}>
           <ExpressionField
             value={node.params[name]}
             onChange={(value) => setParam(name, value)}
@@ -245,7 +288,7 @@ export function NodeInspector({
     if (typeName === 'bool') {
       const checked = Boolean(node.params[name])
       return (
-        <div key={name} className="field field-switch">
+        <div key={name} className="field field-switch" data-tour={`field-${name}`}>
           <Toggle on={checked} onChange={(value) => setParam(name, value)} label={title} />
           {info?.help && <p className="hint insp-help m-0">{info.help}</p>}
         </div>
@@ -255,7 +298,7 @@ export function NodeInspector({
     const text = drafts[name] ?? fieldValueToText(node.params[name], typeName)
 
     return (
-      <FieldShell key={name} label={title} required={required} help={info?.help}>
+      <FieldShell key={name} name={name} label={title} required={required} help={info?.help}>
         <Input
           value={text}
           onChange={(e) => handleFieldInput(name, typeName, e.target.value)}

@@ -141,6 +141,13 @@ export function EditorPage() {
   const tourAutoStartedRef = useRef(false)
   const currentTourStep = tour.active ? TOUR_STEPS[tour.stepIndex] : undefined
 
+  const tourWasActiveRef = useRef(false)
+
+  useEffect(() => {
+    if (tourWasActiveRef.current && !tour.active) actionsRef.current?.deselect()
+    tourWasActiveRef.current = tour.active
+  }, [tour.active])
+
   useEffect(() => {
     if (tourAutoStartedRef.current || !tour.isNew || !spec || !resourcesLoaded) return
     tourAutoStartedRef.current = true

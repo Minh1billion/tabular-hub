@@ -1,9 +1,9 @@
 import { CSSProperties, Fragment, MutableRefObject, PointerEvent as ReactPointerEvent, ReactNode, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from '@/shared/components/ui/Button'
-import { CheckIcon } from '@/shared/components/ui/icons'
+import { CheckIcon, CopyIcon } from '@/shared/components/ui/icons'
 import { useLocale } from '@/shared/hooks/useLocale'
-import { ChainItem, ChecklistItem, SAMPLE_CSV, StepView, TOUR_STEPS, TourContext, TourRow, TourStep, chainItems, missingConnections, nodeChecklist, stepModalView, stepOutcome, stepView, targetsOf } from './steps'
+import { ChainItem, ChecklistItem, SAMPLE_CSV, StepView, TOUR_STEPS, TourContext, TourRow, TourStep, chainItems, guideOf, missingConnections, nodeChecklist, stepModalView, stepOutcome, stepView, targetsOf } from './steps'
 
 const POPOVER_W = 340
 const POPOVER_H = 190
@@ -152,7 +152,9 @@ function centerOf(el: Element): Point {
 function computeHint(step: TourStep, view: StepView, ctx: TourContext): Hint | null {
   if (!step.hint || view.hideHint) return null
   if (step.hint === 'click') {
-    const el = view.targets[0] ? document.querySelector(view.targets[0]) : null
+    if (view.focusOption && document.querySelector(`.sel-menu [data-value="${view.focusOption}"]`)) return null
+    const selector = view.focus ?? view.targets[0]
+    const el = selector ? document.querySelector(selector) : null
     return el ? { kind: 'click', from: centerOf(el) } : null
   }
   if (step.hint === 'drag') {
@@ -182,13 +184,71 @@ function revealNodeItem(selector: string | undefined, scrolled: MutableRefObject
   el.scrollIntoView({ block: 'center', behavior: 'smooth' })
 }
 
+function copyText(text: string) {
+  if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(text)
+  return new Promise<void>((resolve, reject) => {
+    const area = document.createElement('textarea')
+    area.value = text
+    area.style.position = 'fixed'
+    area.style.opacity = '0'
+    document.body.appendChild(area)
+    area.select()
+    const ok = document.execCommand('copy')
+    area.remove()
+    if (ok) resolve()
+    else reject(new Error('copy failed'))
+  })
+}
+
+function CopyChip({ text }: { text: string }) {
+  const { t } = useLocale()
+  const [copied, setCopied] = useState(false)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(
+    () => () => {
+      if (timerRef.current) clearTimeout(timerRef.current)
+    },
+    [],
+  )
+
+  async function copy() {
+    try {
+      await copyText(text)
+    } catch {
+      return
+    }
+    setCopied(true)
+    if (timerRef.current) clearTimeout(timerRef.current)
+    timerRef.current = setTimeout(() => setCopied(false), 1400)
+  }
+
+  return (
+    <span className="tk-type">
+      <code>{text}</code>
+      <button type="button" className={copied ? 'tk-copy done' : 'tk-copy'} title={copied ? t('Đã sao chép', 'Copied') : t('Sao chép', 'Copy')} aria-label={t(`Sao chép ${text}`, `Copy ${text}`)} onClick={copy}>
+        {copied ? <CheckIcon /> : <CopyIcon />}
+      </button>
+    </span>
+  )
+}
+
 function renderRich(text: string): ReactNode[] {
   return text
-    .split(/(\*\*[^*]+\*\*|`[^`]+`)/g)
+    .split(/(\*\*[^*]+\*\*|`[^`]+`|\{[^}]+\}|\[[^\]]+\])/g)
     .filter(Boolean)
     .map((part, i) => {
-      if (part.startsWith('**')) return <strong key={i}>{part.slice(2, -2)}</strong>
-      if (part.startsWith('`')) return <code key={i}>{part.slice(1, -1)}</code>
+      if (part.startsWith('**')) return <strong key={i} className="tk-ui">{part.slice(2, -2)}</strong>
+      if (part.startsWith('`')) return <CopyChip key={i} text={part.slice(1, -1)} />
+      if (part.startsWith('{')) return <span key={i} className="tk-pick">{part.slice(1, -1)}</span>
+      if (part.startsWith('[')) {
+        return (
+          <span key={i} className="tk-col">
+            <span className="tk-glyph" aria-hidden="true">▦</span>
+            {part.slice(1, -1)}
+          </span>
+        )
+      }
       return <Fragment key={i}>{part}</Fragment>
     })
 }
@@ -385,6 +445,8 @@ function HintLayer({ hint, once = false }: { hint: Hint; once?: boolean }) {
 export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: TourOverlayProps) {
   const { t } = useLocale()
   const [boxes, setBoxes] = useState<Box[]>([])
+  const [focusBoxes, setFocusBoxes] = useState<Box[]>([])
+  const [, setGuideKey] = useState('')
   const [hint, setHint] = useState<Hint | null>(null)
   const [demo, setDemo] = useState<Hint | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
@@ -399,6 +461,7 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
   const onAssistRef = useRef(onAssist)
   const demoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const scrolledRef = useRef<string | null>(null)
+  const focusScrolledRef = useRef<string | null>(null)
   const baselineRef = useRef<{ id: string; done: boolean } | null>(null)
   const viewRef = useRef<StepView>({ title: '', body: '', targets: [] })
   ctxRef.current = ctx
@@ -414,7 +477,7 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
   const outcomeCopy = stepOutcome(step)
   const baseView: StepView = modalOpen && modalCopy ? { ...stepBase, body: modalCopy.body, rows: modalCopy.rows, layout: undefined } : stepBase
   const view: StepView = completed
-    ? { ...baseView, hideHint: true, targets: step.focusAfter ? [step.focusAfter] : baseView.targets }
+    ? { ...baseView, hideHint: true, focus: undefined, focusOption: undefined, targets: step.focusAfter ? [step.focusAfter] : baseView.targets }
     : baseView
   viewRef.current = view
   const total = TOUR_STEPS.length
@@ -444,6 +507,8 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
     setEventDone(false)
     setPaused(false)
     scrolledRef.current = null
+    focusScrolledRef.current = null
+    setFocusBoxes([])
     if (!step.doneEvent) return
     const handler = () => setEventDone(true)
     window.addEventListener(step.doneEvent, handler)
@@ -527,6 +592,22 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
             .map((el) => toBox(el.getBoundingClientRect()))
             .filter((box) => box.width > 0 && box.height > 0)
       setBoxes((prev) => (sameBoxes(prev, next) ? prev : next))
+      const focusEl = currentView.focus ? document.querySelector(currentView.focus) : null
+      const focusNext = focusEl && !modalEl ? [toBox(focusEl.getBoundingClientRect())].filter((box) => box.width > 0 && box.height > 0) : []
+      setFocusBoxes((prev) => (sameBoxes(prev, focusNext) ? prev : focusNext))
+      if (focusEl && currentView.focus && focusScrolledRef.current !== currentView.focus) {
+        focusScrolledRef.current = currentView.focus
+        focusEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+      }
+      const pick = currentView.focusOption ? document.querySelector(`.sel-menu [data-value="${currentView.focusOption}"]`) : null
+      document.querySelectorAll('[data-tour-pick]').forEach((el) => {
+        if (el !== pick) el.removeAttribute('data-tour-pick')
+      })
+      if (pick && !pick.hasAttribute('data-tour-pick')) pick.setAttribute('data-tour-pick', '')
+      if (full && step.guideFocus) {
+        const key = JSON.stringify(guideOf(step, ctxRef.current) ?? null)
+        setGuideKey((prev) => (prev === key ? prev : key))
+      }
       const inspectorEl = document.querySelector('.fi')
       const inspectorNext = inspectorEl ? toBox(inspectorEl.getBoundingClientRect()) : null
       setInspectorBox((prev) => ((prev && inspectorNext ? sameBoxes([prev], [inspectorNext]) : prev === inspectorNext) ? prev : inspectorNext))
@@ -542,7 +623,10 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
       frame = requestAnimationFrame(loop)
     }
     loop()
-    return () => cancelAnimationFrame(frame)
+    return () => {
+      cancelAnimationFrame(frame)
+      document.querySelectorAll('[data-tour-pick]').forEach((el) => el.removeAttribute('data-tour-pick'))
+    }
   }, [step])
 
   useEffect(() => {
@@ -557,13 +641,38 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
   useEffect(() => {
     if (!step.advanceOnClick || targets.length === 0) return
     const selector = targets[0]
+    let timer: ReturnType<typeof setTimeout> | null = null
     function onClick(event: MouseEvent) {
       const target = event.target as Element | null
-      if (target?.closest(selector)) setTimeout(() => setEventDone(true), 150)
+      if (target?.closest(selector)) timer = setTimeout(() => setEventDone(true), 150)
     }
     document.addEventListener('click', onClick, true)
-    return () => document.removeEventListener('click', onClick, true)
+    return () => {
+      document.removeEventListener('click', onClick, true)
+      if (timer) clearTimeout(timer)
+    }
   }, [step])
+
+  useEffect(() => {
+    const rails = (): HTMLButtonElement[] => Array.from(document.querySelectorAll<HTMLButtonElement>('[data-tour^="rail-"]'))
+    const isOn = (el: Element) => el.getAttribute('aria-pressed') === 'true'
+    const railAtStart = rails().find(isOn)?.getAttribute('data-tour') ?? null
+    const dockAtStart = document.querySelector('[data-tour^="dock-"].on')?.getAttribute('data-tour') ?? null
+    const previewAtStart = Boolean(document.querySelector('[data-tour="dsp-close"]'))
+    return () => {
+      if (railAtStart) {
+        const rail = rails().find((el) => el.getAttribute('data-tour') === railAtStart)
+        if (rail && !isOn(rail)) rail.click()
+      } else {
+        rails().filter(isOn).forEach((el) => el.click())
+      }
+      if (dockAtStart) {
+        const tab = document.querySelector<HTMLButtonElement>(`[data-tour="${dockAtStart}"]`)
+        if (tab && !tab.classList.contains('on')) tab.click()
+      }
+      if (!previewAtStart) document.querySelector<HTMLButtonElement>('[data-tour="dsp-close"]')?.click()
+    }
+  }, [])
 
   function startDrag(event: ReactPointerEvent<HTMLDivElement>) {
     if ((event.target as HTMLElement).closest('button')) return
@@ -590,6 +699,7 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
   const waiting = !centered && boxes.length === 0
   const manual = !step.isDone && !step.advanceOnClick && !step.doneEvent
   const spots = useSmoothSpots(mergeSpots(boxes))
+  const focusSpots = useSmoothSpots(mergeSpots(focusBoxes))
   const pos = placePopover(centered && !modalOpen ? [] : boxes, modalOpen, popHeight, inspectorBox)
   placeRef.current = { left: pos.left, top: pos.top, height: popHeight }
   const shown = clampShift(shift, pos, popHeight)
@@ -671,6 +781,10 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
         </>
       )}
 
+      {!modalOpen && focusSpots.map((spot, i) => (
+        <div key={`focus-${i}`} className="tour-spot focus" style={{ top: spot.top, left: spot.left, width: spot.width, height: spot.height }} />
+      ))}
+
       {!modalOpen && (demo ? <HintLayer key="demo" hint={demo} once /> : hint ? <HintLayer hint={hint} /> : null)}
 
       <div ref={popRef} className="tour-pop" style={popStyle} role="dialog" aria-label={t('Hướng dẫn từng bước', 'Guided tour')}>
@@ -692,11 +806,14 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
         {view.body && <p>{renderRich(view.body)}</p>}
         {!completed && view.guide && (
           <ol className="tour-guide">
-            {view.guide.map((line) => (
-              <li key={line}>{renderRich(line)}</li>
+            {view.guide.map((line, i) => (
+              <li key={line} className={view.guideIndex === undefined ? undefined : i < view.guideIndex ? 'done' : i === view.guideIndex ? 'now' : undefined}>
+                {renderRich(line)}
+              </li>
             ))}
           </ol>
         )}
+        {!completed && view.guideWarn && <p className="tour-warn">{renderRich(view.guideWarn)}</p>}
         {!completed && view.tip && <p className="tour-tip">{renderRich(view.tip)}</p>}
         {view.layout === 'checklist' && <Checklist items={nodeChecklist(ctx.spec)} />}
         {view.layout === 'chain' && <Chain items={chainItems(ctx.spec)} />}
