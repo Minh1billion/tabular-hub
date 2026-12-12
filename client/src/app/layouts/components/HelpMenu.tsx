@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { BookIcon, GitHubIcon, HelpIcon } from '@/shared/components/ui/icons'
 import { useLocale } from '@/shared/hooks/useLocale'
 import { ActionMenu, ActionMenuItem } from './ActionMenu'
@@ -17,6 +18,10 @@ export function HelpMenu({ items = [] }: HelpMenuProps) {
 
   return (
     <ActionMenu icon={<HelpIcon className="w-4 h-4" />} label={t('Trợ giúp & tài liệu', 'Help & resources')} items={items}>
+      <Link role="menuitem" to="/guide" target="_blank">
+        <BookIcon className="w-4 h-4" />
+        {t('Hướng dẫn sử dụng', 'User guide')}
+      </Link>
       <a role="menuitem" href={DOCS_URL} target="_blank" rel="noreferrer">
         <BookIcon className="w-4 h-4" />
         {t('Tài liệu hướng dẫn', 'Documentation')}

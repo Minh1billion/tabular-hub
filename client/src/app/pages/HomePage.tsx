@@ -170,6 +170,10 @@ export function HomePage() {
                 Workspaces
               </button>
             )}
+            <Link to="/guide">
+              <BookIcon className="w-4 h-4" />
+              {t('Hướng dẫn', 'Guide')}
+            </Link>
             <a href={DOCS_URL} target="_blank" rel="noreferrer">
               <BookIcon className="w-4 h-4" />
               {t('Tài liệu', 'Docs')}
