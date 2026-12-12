@@ -503,6 +503,7 @@ export function EditorPage() {
   }
 
   const selectedNode = selectedNodeId && lockHolders[lockKey('node', selectedNodeId)] ? null : spec.nodes.find((n) => n.id === selectedNodeId) ?? null
+  const tourHidesInspector = Boolean(currentTourStep?.hideInspector || (currentTourStep?.nodeType && selectedNode?.type !== currentTourStep.nodeType))
   const selectedMeta = selectedNode ? descriptorFor.get(selectedNode.type) : undefined
   const selectedSchema = selectedNode ? graphSchema?.nodes?.[selectedNode.id] : undefined
   const validationStatus: ValidationStatus = validateSpec.isPending ? 'checking' : validateSpec.isError ? 'failed' : validation ? 'ready' : 'idle'
@@ -664,7 +665,7 @@ export function EditorPage() {
           readOnly={readOnly}
           onPreviewDataset={openPreview}
         />
-        {selectedNode && (inspectorOpen || tour.active) && !currentTourStep?.hideInspector && (
+        {selectedNode && (inspectorOpen || tour.active) && !tourHidesInspector && (
           <FloatingInspector
             nodeId={selectedNode.id}
             category={selectedMeta?.category}

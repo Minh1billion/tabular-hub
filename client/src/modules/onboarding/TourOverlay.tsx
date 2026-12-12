@@ -15,7 +15,8 @@ const EDGE_MARGIN = 3
 const DEMO_MS = 950
 const AVOID_GAP = 14
 const PEEK = 56
-const OBSTACLES = '.fi, .ri, .modal'
+const DRAG_MARGIN = 8
+const OBSTACLES = '.ri, .modal'
 const MASK_ID = 'tour-mask'
 const ARROW_ID = 'tour-arrow'
 
@@ -38,6 +39,11 @@ interface Box {
 interface Point {
   x: number
   y: number
+}
+
+interface Point2 {
+  left: number
+  top: number
 }
 
 type Hint = { kind: 'click'; from: Point } | { kind: 'drag' | 'connect'; from: Point; to: Point }
@@ -82,6 +88,16 @@ function intersects(a: Box, b: Box) {
 function currentTranslate(el: Element): Point {
   const [x, y] = getComputedStyle(el).translate.split(' ').map(parseFloat)
   return { x: Number.isFinite(x) ? x : 0, y: Number.isFinite(y) ? y : 0 }
+}
+
+function clampShift(next: Point, base: { left: number; top: number }, height: number): Point {
+  const width = Math.min(POPOVER_W, window.innerWidth - 24)
+  const maxX = window.innerWidth - width - DRAG_MARGIN - base.left
+  const maxY = window.innerHeight - height - DRAG_MARGIN - base.top
+  return {
+    x: Math.max(DRAG_MARGIN - base.left, Math.min(maxX, next.x)),
+    y: Math.max(DRAG_MARGIN - base.top, Math.min(maxY, next.y)),
+  }
 }
 
 function findFreeOffset(rect: Box, blockers: Box[]): Point | null {
@@ -200,13 +216,22 @@ function downloadSample() {
   URL.revokeObjectURL(url)
 }
 
-function placePopover(boxes: Box[], modalOpen: boolean, height: number): { left: number; top: number } {
+function placePopover(boxes: Box[], modalOpen: boolean, height: number, avoid: Box | null): { left: number; top: number } {
   const vw = window.innerWidth
   const vh = window.innerHeight
   const width = Math.min(POPOVER_W, vw - 24)
   const clampTop = (top: number) => Math.min(Math.max(12, top), Math.max(12, vh - height - 12))
   const clampLeft = (left: number) => Math.min(Math.max(12, left), Math.max(12, vw - width - 12))
-  if (boxes.length === 0) return { left: clampLeft((vw - width) / 2), top: clampTop((vh - height) / 2) }
+  const blocked = avoid && { top: avoid.top - AVOID_GAP, left: avoid.left - AVOID_GAP, width: avoid.width + AVOID_GAP * 2, height: avoid.height + AVOID_GAP * 2 }
+  const clear = (spot: Point2) => !blocked || !intersects({ left: spot.left, top: spot.top, width, height }, blocked)
+  const pick = (spots: Point2[]) => spots.find(clear) ?? spots[0]
+  const corners: Point2[] = [
+    { left: clampLeft(vw - width - 16), top: 68 },
+    { left: clampLeft(16), top: 68 },
+    { left: clampLeft(vw - width - 16), top: clampTop(vh - height - 16) },
+    { left: clampLeft(16), top: clampTop(vh - height - 16) },
+  ]
+  if (boxes.length === 0) return pick([{ left: clampLeft((vw - width) / 2), top: clampTop((vh - height) / 2) }, ...corners])
 
   const [box] = boxes
   if (modalOpen) {
@@ -215,16 +240,16 @@ function placePopover(boxes: Box[], modalOpen: boolean, height: number): { left:
     return { left: clampLeft(vw - width - 20), top: clampTop(vh - height - 20) }
   }
   const big = boxes.length > 1 || box.width * box.height > vw * vh * 0.35
-  if (big) return { left: clampLeft(vw - width - 16), top: 68 }
+  if (big) return pick(corners)
 
   const centerY = box.top + box.height / 2 - height / 2
   const centerX = box.left + box.width / 2 - width / 2
-
-  if (box.left + box.width + GAP + width <= vw) return { left: box.left + box.width + GAP, top: clampTop(centerY) }
-  if (box.left - GAP - width >= 0) return { left: box.left - GAP - width, top: clampTop(centerY) }
-  if (box.top + box.height + GAP + height <= vh) return { left: clampLeft(centerX), top: box.top + box.height + GAP }
-  if (box.top - GAP - height >= 0) return { left: clampLeft(centerX), top: box.top - GAP - height }
-  return { left: clampLeft(vw - width - 16), top: 68 }
+  const spots: Point2[] = []
+  if (box.left + box.width + GAP + width <= vw) spots.push({ left: box.left + box.width + GAP, top: clampTop(centerY) })
+  if (box.left - GAP - width >= 0) spots.push({ left: box.left - GAP - width, top: clampTop(centerY) })
+  if (box.top + box.height + GAP + height <= vh) spots.push({ left: clampLeft(centerX), top: box.top + box.height + GAP })
+  if (box.top - GAP - height >= 0) spots.push({ left: clampLeft(centerX), top: box.top - GAP - height })
+  return pick([...spots, ...corners])
 }
 
 function useSmoothSpots(target: Box[]): Box[] {
@@ -277,7 +302,7 @@ function Rows({ rows }: { rows: TourRow[] }) {
   return (
     <dl className="tour-rows">
       {rows.map((row) => (
-        <div key={row.label}>
+        <div key={`${row.label}-${row.value}`}>
           <dt>{row.label}</dt>
           <dd>{row.value}</dd>
         </div>
@@ -366,8 +391,10 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
   const [eventDone, setEventDone] = useState(false)
   const [paused, setPaused] = useState(false)
   const [shift, setShift] = useState({ x: 0, y: 0 })
+  const [inspectorBox, setInspectorBox] = useState<Box | null>(null)
   const [popHeight, setPopHeight] = useState(POPOVER_H)
   const popRef = useRef<HTMLDivElement>(null)
+  const placeRef = useRef({ left: 0, top: 0, height: POPOVER_H })
   const ctxRef = useRef(ctx)
   const onAssistRef = useRef(onAssist)
   const demoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -500,6 +527,9 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
             .map((el) => toBox(el.getBoundingClientRect()))
             .filter((box) => box.width > 0 && box.height > 0)
       setBoxes((prev) => (sameBoxes(prev, next) ? prev : next))
+      const inspectorEl = document.querySelector('.fi')
+      const inspectorNext = inspectorEl ? toBox(inspectorEl.getBoundingClientRect()) : null
+      setInspectorBox((prev) => ((prev && inspectorNext ? sameBoxes([prev], [inspectorNext]) : prev === inspectorNext) ? prev : inspectorNext))
       if (!full) return
       const nextHint = computeHint(step, currentView, ctxRef.current)
       setHint((prev) => (JSON.stringify(prev) === JSON.stringify(nextHint) ? prev : nextHint))
@@ -540,24 +570,30 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
     event.preventDefault()
     const startX = event.clientX
     const startY = event.clientY
-    const start = shift
+    const start = clampShift(shift, placeRef.current, placeRef.current.height)
     function onMove(move: PointerEvent) {
-      setShift({ x: start.x + move.clientX - startX, y: start.y + move.clientY - startY })
+      setShift(clampShift({ x: start.x + move.clientX - startX, y: start.y + move.clientY - startY }, placeRef.current, placeRef.current.height))
     }
-    function onUp() {
+    function onEnd() {
       window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointerup', onEnd)
+      window.removeEventListener('pointercancel', onEnd)
+      window.removeEventListener('blur', onEnd)
     }
     window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointerup', onEnd)
+    window.addEventListener('pointercancel', onEnd)
+    window.addEventListener('blur', onEnd)
   }
 
   const centered = view.targets.length === 0
   const waiting = !centered && boxes.length === 0
   const manual = !step.isDone && !step.advanceOnClick && !step.doneEvent
   const spots = useSmoothSpots(mergeSpots(boxes))
-  const pos = placePopover(centered && !modalOpen ? [] : boxes, modalOpen, popHeight)
-  const popStyle = { left: pos.left, top: pos.top, translate: `${shift.x}px ${shift.y}px` } as CSSProperties
+  const pos = placePopover(centered && !modalOpen ? [] : boxes, modalOpen, popHeight, inspectorBox)
+  placeRef.current = { left: pos.left, top: pos.top, height: popHeight }
+  const shown = clampShift(shift, pos, popHeight)
+  const popStyle = { left: pos.left, top: pos.top, translate: `${shown.x}px ${shown.y}px` } as CSSProperties
 
   function runAssist() {
     if (demo) return
@@ -638,7 +674,7 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
       {!modalOpen && (demo ? <HintLayer key="demo" hint={demo} once /> : hint ? <HintLayer hint={hint} /> : null)}
 
       <div ref={popRef} className="tour-pop" style={popStyle} role="dialog" aria-label={t('Hướng dẫn từng bước', 'Guided tour')}>
-        <div className="tour-top" onPointerDown={startDrag} title={t('Kéo để di chuyển', 'Drag to move')}>
+        <div className="tour-top" onPointerDown={startDrag} onDoubleClick={() => setShift({ x: 0, y: 0 })} title={t('Kéo để di chuyển, nhấp đúp để đặt lại', 'Drag to move, double-click to reset')}>
           <span className="tour-count">{label}</span>
           <span className="tour-tools">
             <button type="button" className="tour-x" onClick={() => setPaused(true)}>
@@ -654,6 +690,14 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist }: Tour
         </div>
         <h4>{view.title}</h4>
         {view.body && <p>{renderRich(view.body)}</p>}
+        {!completed && view.guide && (
+          <ol className="tour-guide">
+            {view.guide.map((line) => (
+              <li key={line}>{renderRich(line)}</li>
+            ))}
+          </ol>
+        )}
+        {!completed && view.tip && <p className="tour-tip">{renderRich(view.tip)}</p>}
         {view.layout === 'checklist' && <Checklist items={nodeChecklist(ctx.spec)} />}
         {view.layout === 'chain' && <Chain items={chainItems(ctx.spec)} />}
         {view.rows && <Rows rows={view.rows} />}

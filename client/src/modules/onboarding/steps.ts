@@ -57,6 +57,10 @@ export interface TourStep {
   viBody: string
   rows?: TourRow[]
   viRows?: TourRow[]
+  guide?: string[]
+  viGuide?: string[]
+  tip?: string
+  viTip?: string
   layout?: TourLayout
   inModal?: { body: string; rows?: TourRow[] }
   viInModal?: { body: string; rows?: TourRow[] }
@@ -88,6 +92,8 @@ export interface StepView {
   title: string
   body: string
   rows?: TourRow[]
+  guide?: string[]
+  tip?: string
   layout?: TourLayout
   targets: string[]
   from?: string
@@ -170,7 +176,7 @@ export function stepView(step: TourStep, ctx: TourContext): StepView {
         targets: [node],
       }
     }
-    return { ...base, targets: ['.fi', node], hideHint: true }
+    return { ...base, guide: vi ? step.viGuide : step.guide, tip: vi ? step.viTip : step.tip, targets: ['.fi', node], hideHint: true }
   }
   if (step.id === 'watch' && (ctx.runStatus === 'failed' || ctx.runStatus === 'cancelled')) {
     const statusText = ctx.runStatus === 'failed' ? tr('thất bại', 'failed') : tr('đã hủy', 'cancelled')
@@ -222,17 +228,21 @@ export function isChain(spec: GraphSpec) {
   return types.length === expected.length && types.every((type, index) => type === expected[index])
 }
 
-function isFilled(value: unknown) {
-  if (value === undefined || value === null || value === '') return false
-  if (Array.isArray(value)) return value.length > 0
-  if (typeof value === 'object') return Object.keys(value as object).length > 0
-  return true
+function sameValue(expected: unknown, actual: unknown): boolean {
+  if (typeof expected === 'string') return typeof actual === 'string' && actual.replace(/\s+/g, '') === expected.replace(/\s+/g, '')
+  if (Array.isArray(expected)) return Array.isArray(actual) && actual.length === expected.length && expected.every((item, index) => sameValue(item, actual[index]))
+  if (expected && typeof expected === 'object') {
+    if (!actual || typeof actual !== 'object') return false
+    const entries = Object.entries(expected)
+    return entries.length === Object.keys(actual).length && entries.every(([key, value]) => sameValue(value, (actual as Record<string, unknown>)[key]))
+  }
+  return expected === actual
 }
 
 function nodeConfigured(type: PipelineType) {
   return (ctx: TourContext) => {
     const node = ctx.spec.nodes.find((n) => n.type === type)
-    return Boolean(node) && Object.keys(PIPELINE_PARAMS[type]).every((key) => isFilled(node?.params?.[key]))
+    return Boolean(node) && Object.entries(PIPELINE_PARAMS[type]).every(([key, value]) => sameValue(value, node?.params?.[key]))
   }
 }
 
@@ -363,16 +373,20 @@ export const TOUR_STEPS: TourStep[] = [
     viTitle: 'Thiết lập Lọc dòng',
     body: '',
     viBody: '',
-    rows: [
-      { label: 'Column', value: 'rating' },
-      { label: 'Operator', value: '≥' },
-      { label: 'Value', value: '4.5' },
+    guide: [
+      'Click the empty box under **Condition** and choose **comparison**.',
+      'In the first slot pick the column **rating**.',
+      'Set the middle word to **is at least**.',
+      'In the last slot choose **a number** and type **4.5**.',
     ],
-    viRows: [
-      { label: 'Cột', value: 'rating' },
-      { label: 'Phép so sánh', value: '≥' },
-      { label: 'Giá trị', value: '4.5' },
+    viGuide: [
+      'Nhấp vào ô trống dưới **Điều kiện lọc** rồi chọn **so sánh**.',
+      'Ở ô đầu tiên, chọn cột **rating**.',
+      'Đổi từ ở giữa thành **từ** (tức là ≥).',
+      'Ở ô cuối, chọn **một số** rồi gõ **4.5**.',
     ],
+    tip: 'Faster: click the **</>** button, type `rating >= 4.5` and press Enter.',
+    viTip: 'Nhanh hơn: nhấp nút **</>**, gõ `rating >= 4.5` rồi nhấn Enter.',
     nodeType: 'filter',
     hint: 'click',
     assist: 'fill-node',
@@ -384,14 +398,20 @@ export const TOUR_STEPS: TourStep[] = [
     viTitle: 'Thiết lập Công thức',
     body: '',
     viBody: '',
-    rows: [
-      { label: 'New column name', value: 'inventory_value' },
-      { label: 'Formula', value: 'price × stock' },
+    guide: [
+      'Type `inventory_value` in **New column name**.',
+      'Click the empty box under **Formula** and choose **calculation**.',
+      'First slot: pick **price**. The operator is already **×**.',
+      'Last slot: pick **stock**.',
     ],
-    viRows: [
-      { label: 'Tên cột mới', value: 'inventory_value' },
-      { label: 'Công thức', value: 'price × stock' },
+    viGuide: [
+      'Gõ `inventory_value` vào ô **Tên cột mới**.',
+      'Nhấp vào ô trống dưới **Công thức** rồi chọn **phép tính**.',
+      'Ô đầu tiên: chọn **price**. Phép tính đã là **×** sẵn.',
+      'Ô cuối: chọn **stock**.',
     ],
+    tip: 'Faster: click the **</>** button, type `price * stock` and press Enter.',
+    viTip: 'Nhanh hơn: nhấp nút **</>**, gõ `price * stock` rồi nhấn Enter.',
     outcome: 'The new column is available to every node after this one.',
     viOutcome: 'Cột mới tạo sẽ có sẵn cho mọi node đứng sau bước này.',
     nodeType: 'derive',
@@ -405,15 +425,15 @@ export const TOUR_STEPS: TourStep[] = [
     viTitle: 'Thiết lập Nhóm dữ liệu',
     body: '',
     viBody: '',
-    rows: [
-      { label: 'Group by', value: 'category' },
-      { label: 'Sum', value: 'inventory_value' },
-      { label: 'Average', value: 'rating' },
+    guide: [
+      'Under **Group by**, open the list and pick **category**.',
+      'Click **+ Add calculation**, pick **inventory_value** and set the function to **Sum**.',
+      'Click **+ Add calculation** again, pick **rating** and set the function to **Average**.',
     ],
-    viRows: [
-      { label: 'Nhóm theo', value: 'category' },
-      { label: 'Tổng (Sum)', value: 'inventory_value' },
-      { label: 'Trung bình (Mean)', value: 'rating' },
+    viGuide: [
+      'Ở mục **Nhóm theo**, mở danh sách và chọn **category**.',
+      'Nhấp **+ Thêm phép tính**, chọn cột **inventory_value** và đặt hàm là **Tổng (Sum)**.',
+      'Nhấp **+ Thêm phép tính** lần nữa, chọn **rating** và đặt hàm là **Trung bình (Mean)**.',
     ],
     outcome: 'One row per category, with its total inventory value and average rating.',
     viOutcome: 'Mỗi danh mục sẽ gom thành một dòng kèm tổng giá trị tồn kho và điểm đánh giá trung bình.',
@@ -428,13 +448,13 @@ export const TOUR_STEPS: TourStep[] = [
     viTitle: 'Thiết lập Sắp xếp',
     body: '',
     viBody: '',
-    rows: [
-      { label: 'Sort by', value: 'inventory_value' },
-      { label: 'Largest first', value: 'On' },
+    guide: [
+      'Under **Sort by**, pick **inventory_value**.',
+      'Turn on **Largest first**.',
     ],
-    viRows: [
-      { label: 'Sắp xếp theo', value: 'inventory_value' },
-      { label: 'Từ lớn đến nhỏ', value: 'Bật' },
+    viGuide: [
+      'Ở mục **Sắp xếp theo**, chọn **inventory_value**.',
+      'Bật **Từ lớn đến nhỏ**.',
     ],
     nodeType: 'sort',
     hint: 'click',
@@ -447,12 +467,8 @@ export const TOUR_STEPS: TourStep[] = [
     viTitle: 'Thiết lập Đầu ra',
     body: '',
     viBody: '',
-    rows: [
-      { label: 'Dataset name', value: RESULT_KEY },
-    ],
-    viRows: [
-      { label: 'Tên Dataset', value: RESULT_KEY },
-    ],
+    guide: ['Type `category_summary` in **Dataset name**.'],
+    viGuide: ['Gõ `category_summary` vào ô **Tên Dataset**.'],
     nodeType: 'push_internal',
     hint: 'click',
     assist: 'fill-node',
