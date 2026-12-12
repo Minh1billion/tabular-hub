@@ -353,7 +353,7 @@ export const TOUR_STEPS: TourStep[] = [
     title: 'Find what is missing',
     viTitle: 'Kiểm tra các mục còn thiếu',
     body: 'Nodes marked **!** still need settings. The **Errors** tab lists them; click one to jump to its node.',
-    viBody: 'Các node có dấu **!** vẫn cần thiết lập tham số. Tab **Lỗi** liệt kê đầy đủ — nhấp vào một thẻ để nhảy thẳng tới node đó.',
+    viBody: 'Các node có dấu **!** vẫn cần thiết lập tham số. Tab **Lỗi** liệt kê đầy đủ - nhấp vào một thẻ để nhảy thẳng tới node đó.',
     target: '[data-tour="dock"]',
     ensureDock: 'errors',
   },

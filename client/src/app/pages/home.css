@@ -10,6 +10,10 @@
 .hm-mask { -webkit-mask-image: radial-gradient(ellipse 60% 70% at 25% 25%, #000, transparent); mask-image: radial-gradient(ellipse 60% 70% at 25% 25%, #000, transparent); }
 .hm h1 { max-width: 16ch; margin: 0 0 18px; font-size: clamp(2rem, 4.2vw, 2.9rem); font-weight: 700; line-height: 1.08; letter-spacing: -0.03em; }
 .hm h1 mark { padding: 0 6px; margin: 0 -2px; color: inherit; background: var(--brand-tint-2); border-radius: 6px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.hm h1 mark.drag-mark { display: inline-block; cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; transition: transform 0.55s var(--ease-spring), box-shadow 0.2s var(--ease-out), background-color 0.2s; }
+.hm h1 mark.drag-mark:hover { transform: translate(-1px, -1px); background: var(--brand); box-shadow: 3px 3px 0 var(--outline); }
+.hm h1 mark.drag-mark.dragging { cursor: grabbing; background: var(--brand); box-shadow: 5px 5px 0 var(--outline); transition: box-shadow 0.2s var(--ease-out), background-color 0.2s; }
+@media (prefers-reduced-motion: reduce) { .hm h1 mark.drag-mark { transition: none; } }
 .hm-lead { max-width: 52ch; margin: 0 0 28px; font-size: 15px; line-height: 1.7; color: var(--slate); }
 .hm-lead a:not([class]) { font-weight: 600; color: var(--ink); text-decoration: underline; text-decoration-color: var(--brand); text-underline-offset: 3px; }
 .hm-lead a:not([class]):hover { color: var(--brand-hover); }

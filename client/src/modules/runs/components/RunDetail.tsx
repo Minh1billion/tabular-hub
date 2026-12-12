@@ -165,7 +165,7 @@ export function RunDetail({ workspaceId, runId, readOnly = false, live = false, 
             </div>
             <div>
               <dt>{t('Tiến trình', 'Execution')}</dt>
-              <dd title={run.execution_id ?? t('Không có', 'None')}>{run.execution_id ?? '—'}</dd>
+              <dd title={run.execution_id ?? t('Không có', 'None')}>{run.execution_id ?? '-'}</dd>
             </div>
           </dl>
         </details>

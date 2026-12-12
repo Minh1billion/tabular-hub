@@ -26,7 +26,7 @@
 .plan .btn { width: 100%; }
 
 .usage { padding: 20px; }
-.usage h3 { margin: 0 0 16px; font-size: 15px; font-weight: 700; }
+.usage .bl-head { margin-bottom: 16px; }
 .usage-grid { display: grid; gap: 22px 32px; }
 @media (min-width: 640px) { .usage-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .um-sub { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--slate); }
@@ -40,10 +40,9 @@
 .um-meter.low i.on { background: var(--warn); border-color: var(--warn); }
 
 .faq { padding: 6px 20px; }
-.faq-head { display: flex; align-items: center; gap: 10px; padding: 14px 0 6px; }
-.faq-head h3 { margin: 0; font-size: 15px; font-weight: 700; }
+.faq .bl-head { padding: 14px 0 6px; }
 .faq details { border-top: var(--edge-soft); }
-.faq-head + details { border-top: 0; }
+.faq .bl-head + details { border-top: 0; }
 .faq summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; font-size: 13.5px; font-weight: 600; cursor: pointer; list-style: none; transition: color 0.15s; }
 .faq summary::-webkit-details-marker { display: none; }
 .faq summary:hover { color: var(--brand-hover); }
@@ -52,10 +51,16 @@
 .faq details p { margin: 0 0 14px; font-size: 13px; line-height: 1.6; color: var(--slate); animation: rise-in 0.25s var(--ease-out); }
 
 .report { display: flex; flex-direction: column; gap: 10px; padding: 20px; background: var(--brand-tint); }
-.report h3 { margin: 0; font-size: 15px; font-weight: 700; }
 .report p { margin: 0; font-size: 13.5px; color: var(--slate); }
 .report .btn { align-self: flex-start; }
-.bl-skel .skeleton { border: var(--edge-thin); border-radius: var(--r-l); }
+.bl-head { display: flex; align-items: center; gap: 10px; min-height: 30px; }
+.bl-head h3 { margin: 0; font-size: 15px; font-weight: 700; }
+.bl-ico { display: grid; place-items: center; flex: none; width: 30px; height: 30px; background: color-mix(in srgb, var(--accent, var(--brand)) 22%, var(--white)); border: var(--edge-thin); border-radius: 9px; }
+.bl-ico svg { width: 16px; height: 16px; }
+.bl-ico.skeleton, .plan-ico.skeleton { background: linear-gradient(110deg, var(--surface-2) 30%, var(--white) 50%, var(--surface-2) 70%) 0 0 / 200% 100%; }
+.sk { display: block; max-width: 100%; }
+.faq-skel { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 0; border-top: var(--edge-soft); }
+.faq .bl-head + .faq-skel { border-top: 0; }
 .upgrade-hint { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: 13px; font-weight: 500; line-height: 1.45; color: var(--ink); }
 .upgrade-hint svg { flex: none; width: 14px; height: 14px; margin-top: 2px; color: var(--brand-hover); }
 .upgrade-hint a { font-weight: 700; text-decoration: underline; white-space: nowrap; }

@@ -14,6 +14,7 @@ import { useLoginModal } from '@/modules/auth/components/LoginModal'
 import { consumeLoginIntent } from '@/modules/auth/login-intent'
 import { TechIcon } from './tech-icons'
 import { PipelineCarousel } from './PipelineCarousel'
+import { DragMark } from './DragMark'
 import { useLocale } from '@/shared/hooks/useLocale'
 import { useReveal } from '@/shared/hooks/useReveal'
 import { useSeo } from '@/shared/hooks/useSeo'
@@ -136,10 +137,10 @@ export function HomePage() {
             <h1>
               {t(
                 <>
-                  Bớt viết script, <mark>Kéo thả nhiều hơn</mark>
+                  Script chi, <DragMark>Kéo thả đi!</DragMark>
                 </>,
                 <>
-                  Script Less, <mark>Drag More</mark>
+                  Script Less, <DragMark>Drag More</DragMark>
                 </>,
               )}
             </h1>
@@ -323,9 +324,9 @@ export function HomePage() {
 
       <Section>
         <div className="hm-os">
-          <span className="kicker">{t('Đám mây hoặc tự triển khai', 'Hosted or self-hosted')}</span>
+          <span className="kicker">{t('Dùng ngay hoặc tự vận hành', 'Hosted or self-hosted')}</span>
           <h2 className="hm-h2" style={{ maxWidth: '28ch' }}>
-            {t('Dùng ngay trên đám mây, hoặc tự vận hành', 'Use it as a service, or run it yourself')}
+            {t('Dùng ngay dịch vụ, hoặc tự vận hành', 'Use it as a service, or run it yourself')}
           </h2>
           <p>
             {t(
