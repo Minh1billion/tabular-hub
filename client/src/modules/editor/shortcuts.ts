@@ -69,7 +69,7 @@ export const MOUSE_HINTS: { label: string; viLabel: string; icon: IconType; keys
 ]
 
 export function bind(id: ShortcutId, handler: HotkeyHandler, allowInInput = false): Hotkey[] {
-  return SHORTCUTS[id].combos.map((combo) => ({ combo, handler, allowInInput }))
+  return SHORTCUTS[id].combos.map((combo) => ({ combo, handler, allowInInput, lock: id }))
 }
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)

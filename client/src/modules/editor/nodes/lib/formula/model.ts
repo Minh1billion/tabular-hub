@@ -8,7 +8,6 @@ export type Want = 'value' | 'cond'
 
 export const EMPTY: Node = { k: 'empty' }
 
-/** Kinds the builder can place in a slot, in menu order. */
 export const VALUE_KINDS: Kind[] = ['col', 'num', 'str', 'bool', 'bin', 'when', 'agg', 'cmp', 'logic', 'not']
 export const COND_KINDS: Kind[] = ['cmp', 'logic', 'not', 'col', 'bool']
 
@@ -116,7 +115,6 @@ export function fits(node: Node, want: Want): boolean {
 
 export type Loaded = { model: Node } | { unsupported: string }
 
-/** Reads a stored engine string into the builder, or says it cannot be drawn as blocks. */
 export function load(stored: string, want: Want): Loaded {
   if (stored.trim() === '') return { model: EMPTY }
   const display = toDisplay(stored)
@@ -125,7 +123,6 @@ export function load(stored: string, want: Want): Loaded {
   return model && fits(model, want) ? { model } : { unsupported: display }
 }
 
-/** The string to store: empty while the formula is incomplete. */
 export function toStored(model: Node): string {
   return toEngine(model) ?? ''
 }

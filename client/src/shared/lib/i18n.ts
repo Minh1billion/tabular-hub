@@ -35,7 +35,6 @@ export function setLocale(next: Locale) {
   try {
     localStorage.setItem(STORAGE_KEY, next)
   } catch {
-    // Ignore storage errors in restricted environments
   } finally {
     apply()
     notify()

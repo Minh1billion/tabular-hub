@@ -4,6 +4,7 @@ import { EditorPage } from '@/modules/editor/pages/EditorPage'
 import { BillingPage } from '@/modules/billing/pages/BillingPage'
 import { useFeatures } from '@/modules/features/hooks'
 import { WorkspacesPage } from '@/modules/workspace/pages/WorkspacesPage'
+import { GuidePage } from '@/modules/guide/pages/GuidePage'
 import { HomePage } from './pages/HomePage'
 import { NotFoundPage } from './pages/NotFoundPage'
 
@@ -19,6 +20,7 @@ function BillingRoute() {
 
 export const router = createBrowserRouter([
   { path: '/', element: <HomePage /> },
+  { path: '/guide', element: <GuidePage /> },
   {
     element: <AppLayout />,
     children: [

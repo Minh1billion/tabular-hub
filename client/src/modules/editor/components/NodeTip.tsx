@@ -217,7 +217,7 @@ export function NodeTip({ rect, prefer = 'below', label, nodeType, category, des
               {errorMessages.length > 2 && <small>{t(`+${errorMessages.length - 2} lỗi khác trong tab Lỗi`, `+${errorMessages.length - 2} more in the Errors tab`)}</small>}
             </>
           ) : (
-            t('Cần kiểm tra — xem chi tiết ở tab Lỗi.', 'Needs attention — see the Errors tab.')
+            t('Cần kiểm tra - xem chi tiết ở tab Lỗi.', 'Needs attention - see the Errors tab.')
           )}
         </div>
       )}

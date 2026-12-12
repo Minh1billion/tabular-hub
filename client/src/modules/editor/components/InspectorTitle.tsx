@@ -56,7 +56,7 @@ export function InspectorTitle({ node, category, readOnly, onRename }: Inspector
           <span className="fi-namebar">
             <strong
               className="fi-name"
-              title={readOnly ? node.name : t(`${node.name} — nhấp đúp để đổi tên`, `${node.name} — double-click to rename`)}
+              title={readOnly ? node.name : t(`${node.name} - nhấp đúp để đổi tên`, `${node.name} - double-click to rename`)}
               onDoubleClick={startEditing}
             >
               {node.name}

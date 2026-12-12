@@ -1,7 +1,9 @@
 import { Link, useLocation } from 'react-router-dom'
+import { CardIcon, GridIcon } from '@/shared/components/ui/icons'
 import { LanguageToggle } from '@/shared/components/ui/LanguageToggle'
 import { ThemeToggle } from '@/shared/components/ui/ThemeToggle'
 import { useIsMobile } from '@/shared/hooks/useIsMobile'
+import { cn } from '@/shared/lib/cn'
 import { useLocale } from '@/shared/hooks/useLocale'
 import { useFeatures } from '@/modules/features/hooks'
 import { UsageTracker } from '@/modules/billing/components/UsageTracker'
@@ -21,24 +23,25 @@ export function AppHeader({ slotRef }: AppHeaderProps) {
   const { t } = useLocale()
   const inWorkspaceEditor = pathname.startsWith('/app/')
   const inWorkspaces = pathname === '/app'
+  const inBilling = pathname.startsWith('/billing')
+  const plansLabel = t('Gói', 'Plans')
 
   return (
-    <header className="topbar">
-      <nav className="crumbs" aria-label={t('Điều hướng', 'Breadcrumb')}>
-        <Brand />
+    <header className={cn('topbar', inWorkspaceEditor && 'wide')}>
+      <Brand />
 
-        {inWorkspaceEditor ? (
-          <>
-            <Link to="/app" className="topbar-crumb">
-              Workspaces
-            </Link>
-            <WorkspaceSwitcher />
-          </>
-        ) : inWorkspaces ? (
-          <h1 className="topbar-title">Workspaces</h1>
-        ) : (
-          <h1 className="topbar-title">{t('Gói & Thanh toán', 'Plan & Billing')}</h1>
+      <nav className="nav-links" aria-label={t('Điều hướng', 'Navigation')}>
+        <Link to="/app" aria-label="Workspaces" aria-current={inWorkspaces ? 'page' : undefined}>
+          <GridIcon className="w-4 h-4" />
+          <span className="nav-label">Workspaces</span>
+        </Link>
+        {billing_enabled && !inWorkspaceEditor && (
+          <Link to="/billing" aria-label={plansLabel} aria-current={inBilling ? 'page' : undefined}>
+            <CardIcon className="w-4 h-4" />
+            <span className="nav-label">{plansLabel}</span>
+          </Link>
         )}
+        {inWorkspaceEditor && <WorkspaceSwitcher />}
       </nav>
 
       <div className="topbar-spacer" />

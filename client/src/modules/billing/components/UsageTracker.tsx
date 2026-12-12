@@ -60,7 +60,7 @@ export function UsageTracker() {
     <Link
       to="/billing"
       className={cn('usage-chip tip-host', near && 'warn')}
-      data-tip={near ? t('Sắp hết hạn mức — xem các gói', 'Near your limit — view plans') : t('Hạn mức & gói', 'Usage & plan')}
+      data-tip={near ? t('Sắp hết hạn mức - xem các gói', 'Near your limit - view plans') : t('Hạn mức & gói', 'Usage & plan')}
       data-side="bottom"
       aria-label={summary}
     >

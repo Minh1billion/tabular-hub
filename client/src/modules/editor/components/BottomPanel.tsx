@@ -4,7 +4,7 @@ import { IconButton } from '@/shared/components/ui/IconButton'
 import { ChevronIcon } from '@/shared/components/ui/icons'
 import { useLocale } from '@/shared/hooks/useLocale'
 
-const STORAGE_KEY_HEIGHT = 'bottomPanel.height.v2'
+const STORAGE_KEY_HEIGHT = 'bottomPanel.height'
 const MIN_HEIGHT = 180
 const MAX_HEIGHT = 720
 const DEFAULT_MIN = 340

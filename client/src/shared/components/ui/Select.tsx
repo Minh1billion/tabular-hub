@@ -207,6 +207,7 @@ export function Select({ value, options, onChange, placeholder, emptyText, searc
                     role="option"
                     aria-selected={option.value === value}
                     data-index={index}
+                    data-value={option.value.replace('\u0000', '@')}
                     className={cn('sel-opt', index === active && 'active', option.value === value && 'on')}
                     onMouseMove={() => active !== index && setActive(index)}
                     onClick={() => choose(option)}

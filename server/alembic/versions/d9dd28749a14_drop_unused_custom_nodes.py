@@ -3,7 +3,7 @@
 Custom node definitions are persisted entirely by the tabular-manner engine's
 NodeLibraryRepository (local filesystem or S3, depending on ENGINE_BACKEND),
 keyed by workspace bucket. This table was created in a3d1f6c9e210 but no
-SQLAlchemy model or app code ever reads/writes it — it has been dead since
+SQLAlchemy model or app code ever reads/writes it - it has been dead since
 introduction. See app/nodes/service.py and the engine's
 application/nodes/custom_node_service.py for the actual storage path.
 

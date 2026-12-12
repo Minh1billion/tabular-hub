@@ -49,6 +49,17 @@ export interface TourRow {
 
 export type TourLayout = 'checklist' | 'chain'
 
+export interface GuideFocus {
+  index: number
+  focus?: string
+  option?: string
+  warn?: string
+}
+
+export type TourLock = 'remove' | 'undo' | 'redo' | 'paste' | 'duplicate' | 'run' | 'resource-delete' | 'menu-delete'
+
+export const TOUR_LOCKS: TourLock[] = ['remove', 'undo', 'redo', 'paste', 'duplicate', 'run', 'resource-delete', 'menu-delete']
+
 export interface TourStep {
   id: string
   title: string
@@ -57,6 +68,11 @@ export interface TourStep {
   viBody: string
   rows?: TourRow[]
   viRows?: TourRow[]
+  guide?: string[]
+  viGuide?: string[]
+  tip?: string
+  viTip?: string
+  guideFocus?: (params: Record<string, unknown>) => GuideFocus
   layout?: TourLayout
   inModal?: { body: string; rows?: TourRow[] }
   viInModal?: { body: string; rows?: TourRow[] }
@@ -77,6 +93,11 @@ export interface TourStep {
   hideInspector?: boolean
   doneEvent?: string
   isDone?: (ctx: TourContext) => boolean
+  allow?: TourLock[]
+}
+
+export function locksOf(step: TourStep): TourLock[] {
+  return TOUR_LOCKS.filter((lock) => !step.allow?.includes(lock))
 }
 
 export function targetsOf(step: TourStep): string[] {
@@ -88,10 +109,16 @@ export interface StepView {
   title: string
   body: string
   rows?: TourRow[]
+  guide?: string[]
+  tip?: string
   layout?: TourLayout
   targets: string[]
   from?: string
   hideHint?: boolean
+  focus?: string
+  focusOption?: string
+  guideIndex?: number
+  guideWarn?: string
 }
 
 export function nextNodeType(spec: GraphSpec) {
@@ -147,6 +174,12 @@ export function chainItems(spec: GraphSpec): ChainItem[] {
   })
 }
 
+export function guideOf(step: TourStep, ctx: TourContext): GuideFocus | undefined {
+  if (!step.guideFocus || !step.nodeType) return undefined
+  const node = ctx.spec.nodes.find((item) => item.type === step.nodeType)
+  return step.guideFocus(node?.params ?? {})
+}
+
 export function stepOutcome(step: TourStep): string | undefined {
   return getLocale() === 'vi' ? (step.viOutcome ?? step.outcome) : step.outcome
 }
@@ -170,7 +203,18 @@ export function stepView(step: TourStep, ctx: TourContext): StepView {
         targets: [node],
       }
     }
-    return { ...base, targets: ['.fi', node], hideHint: true }
+    const guided = guideOf(step, ctx)
+    return {
+      ...base,
+      guide: vi ? step.viGuide : step.guide,
+      tip: vi ? step.viTip : step.tip,
+      targets: ['.fi', node],
+      focus: guided?.focus,
+      focusOption: guided?.option,
+      guideIndex: guided?.index,
+      guideWarn: guided?.warn,
+      hideHint: !guided?.focus,
+    }
   }
   if (step.id === 'watch' && (ctx.runStatus === 'failed' || ctx.runStatus === 'cancelled')) {
     const statusText = ctx.runStatus === 'failed' ? tr('thất bại', 'failed') : tr('đã hủy', 'cancelled')
@@ -222,18 +266,95 @@ export function isChain(spec: GraphSpec) {
   return types.length === expected.length && types.every((type, index) => type === expected[index])
 }
 
-function isFilled(value: unknown) {
-  if (value === undefined || value === null || value === '') return false
-  if (Array.isArray(value)) return value.length > 0
-  if (typeof value === 'object') return Object.keys(value as object).length > 0
-  return true
+function sameValue(expected: unknown, actual: unknown): boolean {
+  if (typeof expected === 'string') return typeof actual === 'string' && actual === actual.trim() && actual.replace(/\s+/g, '') === expected.replace(/\s+/g, '')
+  if (Array.isArray(expected)) return Array.isArray(actual) && actual.length === expected.length && expected.every((item, index) => sameValue(item, actual[index]))
+  if (expected && typeof expected === 'object') {
+    if (!actual || typeof actual !== 'object') return false
+    const entries = Object.entries(expected)
+    return entries.length === Object.keys(actual).length && entries.every(([key, value]) => sameValue(value, (actual as Record<string, unknown>)[key]))
+  }
+  return expected === actual
 }
 
 function nodeConfigured(type: PipelineType) {
   return (ctx: TourContext) => {
     const node = ctx.spec.nodes.find((n) => n.type === type)
-    return Boolean(node) && Object.keys(PIPELINE_PARAMS[type]).every((key) => isFilled(node?.params?.[key]))
+    return Boolean(node) && Object.entries(PIPELINE_PARAMS[type]).every(([key, value]) => sameValue(value, node?.params?.[key]))
   }
+}
+
+const field = (name: string) => `[data-tour="field-${name}"]`
+const slotSel = (path: string) => `[data-tour="fx-slot-${path}"]`
+const aggField = field('aggregations')
+
+const padded = (value: unknown, expected: string) => typeof value === 'string' && value !== expected && value.trim() === expected
+const paddedIn = (value: unknown, expected: string) => Array.isArray(value) && value.some((item) => padded(item, expected))
+const spaceWarn = (expected: string) =>
+  tr(`Có khoảng trắng thừa ở đầu hoặc cuối. Hãy xóa để chỉ còn \`${expected}\`.`, `There is extra space at the start or end. Remove it so only \`${expected}\` remains.`)
+
+function slotState(path: string) {
+  const el = document.querySelector<HTMLElement>(slotSel(path))
+  return { kind: el?.dataset.kind, val: el?.dataset.val }
+}
+
+function filterFocus(): GuideFocus {
+  const root = slotState('root')
+  if (!root.kind) return { index: 0, focus: field('expression') }
+  if (root.kind !== 'cmp') return { index: 0, focus: `${slotSel('root')} > .tk`, option: '@cmp' }
+  const first = slotState('0')
+  if (first.kind !== 'col' || first.val !== 'rating') return { index: 1, focus: slotSel('0'), option: 'rating' }
+  if (root.val !== '>=') return { index: 2, focus: `${slotSel('root')} > .fx-line > .tk-op`, option: '>=' }
+  const last = slotState('1')
+  if (last.kind !== 'num' || last.val !== '4.5') return { index: 3, focus: slotSel('1'), option: last.kind === 'num' ? undefined : '@num' }
+  return { index: 3, focus: slotSel('1') }
+}
+
+function deriveFocus(params: Record<string, unknown>): GuideFocus {
+  if (padded(params.column, 'inventory_value')) return { index: 0, focus: field('column'), warn: spaceWarn('inventory_value') }
+  if (params.column !== 'inventory_value') return { index: 0, focus: field('column') }
+  const root = slotState('root')
+  if (!root.kind) return { index: 1, focus: field('expression') }
+  if (root.kind !== 'bin') return { index: 1, focus: `${slotSel('root')} > .tk`, option: '@bin' }
+  const first = slotState('0')
+  if (first.kind !== 'col' || first.val !== 'price') return { index: 2, focus: slotSel('0'), option: 'price' }
+  const last = slotState('1')
+  return { index: 3, focus: slotSel('1'), option: last.kind === 'col' && last.val === 'stock' ? undefined : 'stock' }
+}
+
+function groupFocus(params: Record<string, unknown>): GuideFocus {
+  if (paddedIn(params.by, 'category')) return { index: 0, focus: field('by'), warn: spaceWarn('category') }
+  if (!sameValue(PIPELINE_PARAMS.group_by.by, params.by)) return { index: 0, focus: field('by'), option: 'category' }
+  const aggs = params.aggregations && typeof params.aggregations === 'object' ? (params.aggregations as Record<string, unknown>) : {}
+  const keys = Object.keys(aggs)
+  const rows = document.querySelectorAll(`${aggField} .kv-row`).length
+  const row = (position: number) => `${aggField} .kv-row:nth-child(${position + 1})`
+  const wanted: [string, string][] = [
+    ['inventory_value', 'sum'],
+    ['rating', 'mean'],
+  ]
+  for (let i = 0; i < wanted.length; i++) {
+    const [column, fn] = wanted[i]
+    if (aggs[column] === fn) continue
+    const spaced = keys.findIndex((key) => padded(key, column))
+    if (spaced >= 0) return { index: i + 1, focus: `${row(spaced)} > :nth-child(1)`, warn: spaceWarn(column) }
+    const at = keys.indexOf(column)
+    if (at >= 0) return { index: i + 1, focus: `${row(at)} > :nth-child(2)`, option: fn }
+    if (rows > keys.length) return { index: i + 1, focus: `${row(rows - 1)} > :nth-child(1)`, option: column }
+    return { index: i + 1, focus: `${aggField} .kv-add` }
+  }
+  return { index: wanted.length, focus: aggField }
+}
+
+function sortFocus(params: Record<string, unknown>): GuideFocus {
+  if (paddedIn(params.by, 'inventory_value')) return { index: 0, focus: field('by'), warn: spaceWarn('inventory_value') }
+  if (!sameValue(PIPELINE_PARAMS.sort.by, params.by)) return { index: 0, focus: field('by'), option: 'inventory_value' }
+  return { index: 1, focus: field('descending') }
+}
+
+function outputFocus(params: Record<string, unknown>): GuideFocus {
+  if (padded(params.key, RESULT_KEY)) return { index: 0, focus: field('key'), warn: spaceWarn(RESULT_KEY) }
+  return { index: 0, focus: field('key') }
 }
 
 export const TOUR_STEPS: TourStep[] = [
@@ -330,6 +451,7 @@ export const TOUR_STEPS: TourStep[] = [
     hideInspector: true,
     hint: 'drag',
     assist: 'drop-nodes',
+    allow: ['remove', 'menu-delete'],
     isDone: (ctx) => hasAllNodes(ctx.spec),
   },
   {
@@ -346,14 +468,30 @@ export const TOUR_STEPS: TourStep[] = [
     hideInspector: true,
     hint: 'connect',
     assist: 'connect',
+    allow: ['remove', 'menu-delete'],
     isDone: (ctx) => isChain(ctx.spec),
+  },
+  {
+    id: 'layout',
+    title: 'Tidy the canvas',
+    viTitle: 'Sắp xếp gọn canvas',
+    body: 'Click **Auto layout** to line the nodes up from left to right.',
+    viBody: 'Nhấp **Tự căn chỉnh** để tự động xếp các node thẳng hàng từ trái sang phải.',
+    outcome: 'Use it any time the canvas gets messy.',
+    viOutcome: 'Bạn có thể dùng nút này bất cứ lúc nào khi canvas trở nên lộn xộn.',
+    target: '[data-tour="auto-layout"]',
+    closeInspectors: true,
+    hideInspector: true,
+    advanceOnClick: true,
+    hint: 'click',
+    assist: 'click',
   },
   {
     id: 'errors',
     title: 'Find what is missing',
     viTitle: 'Kiểm tra các mục còn thiếu',
     body: 'Nodes marked **!** still need settings. The **Errors** tab lists them; click one to jump to its node.',
-    viBody: 'Các node có dấu **!** vẫn cần thiết lập tham số. Tab **Lỗi** liệt kê đầy đủ — nhấp vào một thẻ để nhảy thẳng tới node đó.',
+    viBody: 'Các node có dấu **!** vẫn cần thiết lập tham số. Tab **Lỗi** liệt kê đầy đủ - nhấp vào một thẻ để nhảy thẳng tới node đó.',
     target: '[data-tour="dock"]',
     ensureDock: 'errors',
   },
@@ -363,17 +501,22 @@ export const TOUR_STEPS: TourStep[] = [
     viTitle: 'Thiết lập Lọc dòng',
     body: '',
     viBody: '',
-    rows: [
-      { label: 'Column', value: 'rating' },
-      { label: 'Operator', value: '≥' },
-      { label: 'Value', value: '4.5' },
+    guide: [
+      'Click the empty box under **Condition** and choose {comparison}.',
+      'In the first slot pick the column [rating].',
+      'Set the middle word to {is at least}.',
+      'In the last slot choose {a number} and type `4.5`.',
     ],
-    viRows: [
-      { label: 'Cột', value: 'rating' },
-      { label: 'Phép so sánh', value: '≥' },
-      { label: 'Giá trị', value: '4.5' },
+    viGuide: [
+      'Nhấp vào ô trống dưới **Điều kiện lọc** rồi chọn {so sánh}.',
+      'Ở ô đầu tiên, chọn cột [rating].',
+      'Đổi từ ở giữa thành {từ} (tức là ≥).',
+      'Ở ô cuối, chọn {một số} rồi gõ `4.5`.',
     ],
+    tip: 'Faster: click the **</>** button, type `rating >= 4.5` and press Enter.',
+    viTip: 'Nhanh hơn: nhấp nút **</>**, gõ `rating >= 4.5` rồi nhấn Enter.',
     nodeType: 'filter',
+    guideFocus: filterFocus,
     hint: 'click',
     assist: 'fill-node',
     isDone: nodeConfigured('filter'),
@@ -384,17 +527,24 @@ export const TOUR_STEPS: TourStep[] = [
     viTitle: 'Thiết lập Công thức',
     body: '',
     viBody: '',
-    rows: [
-      { label: 'New column name', value: 'inventory_value' },
-      { label: 'Formula', value: 'price × stock' },
+    guide: [
+      'Type `inventory_value` in **New column name**.',
+      'Click the empty box under **Formula** and choose {calculation}.',
+      'First slot: pick [price]. The operator is already {×}.',
+      'Last slot: pick [stock].',
     ],
-    viRows: [
-      { label: 'Tên cột mới', value: 'inventory_value' },
-      { label: 'Công thức', value: 'price × stock' },
+    viGuide: [
+      'Gõ `inventory_value` vào ô **Tên cột mới**.',
+      'Nhấp vào ô trống dưới **Công thức** rồi chọn {phép tính}.',
+      'Ô đầu tiên: chọn [price]. Phép tính đã là {×} sẵn.',
+      'Ô cuối: chọn [stock].',
     ],
+    tip: 'Faster: click the **</>** button, type `price * stock` and press Enter.',
+    viTip: 'Nhanh hơn: nhấp nút **</>**, gõ `price * stock` rồi nhấn Enter.',
     outcome: 'The new column is available to every node after this one.',
     viOutcome: 'Cột mới tạo sẽ có sẵn cho mọi node đứng sau bước này.',
     nodeType: 'derive',
+    guideFocus: deriveFocus,
     hint: 'click',
     assist: 'fill-node',
     isDone: nodeConfigured('derive'),
@@ -405,19 +555,20 @@ export const TOUR_STEPS: TourStep[] = [
     viTitle: 'Thiết lập Nhóm dữ liệu',
     body: '',
     viBody: '',
-    rows: [
-      { label: 'Group by', value: 'category' },
-      { label: 'Sum', value: 'inventory_value' },
-      { label: 'Average', value: 'rating' },
+    guide: [
+      'Under **Group by**, open the list and pick [category].',
+      'Click **+ Add calculation**, pick [inventory_value] and set the function to {Sum}.',
+      'Click **+ Add calculation** again, pick [rating] and set the function to {Average}.',
     ],
-    viRows: [
-      { label: 'Nhóm theo', value: 'category' },
-      { label: 'Tổng (Sum)', value: 'inventory_value' },
-      { label: 'Trung bình (Mean)', value: 'rating' },
+    viGuide: [
+      'Ở mục **Nhóm theo**, mở danh sách và chọn [category].',
+      'Nhấp **+ Thêm phép tính**, chọn cột [inventory_value] và đặt hàm là {Tổng (Sum)}.',
+      'Nhấp **+ Thêm phép tính** lần nữa, chọn [rating] và đặt hàm là {Trung bình (Mean)}.',
     ],
     outcome: 'One row per category, with its total inventory value and average rating.',
     viOutcome: 'Mỗi danh mục sẽ gom thành một dòng kèm tổng giá trị tồn kho và điểm đánh giá trung bình.',
     nodeType: 'group_by',
+    guideFocus: groupFocus,
     hint: 'click',
     assist: 'fill-node',
     isDone: nodeConfigured('group_by'),
@@ -428,15 +579,16 @@ export const TOUR_STEPS: TourStep[] = [
     viTitle: 'Thiết lập Sắp xếp',
     body: '',
     viBody: '',
-    rows: [
-      { label: 'Sort by', value: 'inventory_value' },
-      { label: 'Largest first', value: 'On' },
+    guide: [
+      'Under **Sort by**, pick [inventory_value].',
+      'Turn on **Largest first**.',
     ],
-    viRows: [
-      { label: 'Sắp xếp theo', value: 'inventory_value' },
-      { label: 'Từ lớn đến nhỏ', value: 'Bật' },
+    viGuide: [
+      'Ở mục **Sắp xếp theo**, chọn [inventory_value].',
+      'Bật **Từ lớn đến nhỏ**.',
     ],
     nodeType: 'sort',
+    guideFocus: sortFocus,
     hint: 'click',
     assist: 'fill-node',
     isDone: nodeConfigured('sort'),
@@ -447,13 +599,10 @@ export const TOUR_STEPS: TourStep[] = [
     viTitle: 'Thiết lập Đầu ra',
     body: '',
     viBody: '',
-    rows: [
-      { label: 'Dataset name', value: RESULT_KEY },
-    ],
-    viRows: [
-      { label: 'Tên Dataset', value: RESULT_KEY },
-    ],
+    guide: ['Type `category_summary` in **Dataset name**.'],
+    viGuide: ['Gõ `category_summary` vào ô **Tên Dataset**.'],
     nodeType: 'push_internal',
+    guideFocus: outputFocus,
     hint: 'click',
     assist: 'fill-node',
     isDone: nodeConfigured('push_internal'),
@@ -467,6 +616,7 @@ export const TOUR_STEPS: TourStep[] = [
     target: '[data-tour="run-btn"]',
     hint: 'click',
     assist: 'run',
+    allow: ['run'],
     isDone: (ctx) => ctx.hasRun,
   },
   {
@@ -503,7 +653,9 @@ export const TOUR_STEPS: TourStep[] = [
     viTitle: 'Xuất kết quả về máy',
     body: 'Click the **export icon**.',
     viBody: 'Nhấp vào **biểu tượng xuất file** bên cạnh tên dataset.',
-    inModal: { body: 'Choose a format, then press **Download**.' },
+    outcome: 'The file is downloading. Check your downloads folder.',
+    viOutcome: 'File đang được tải xuống, hãy kiểm tra thư mục tải xuống của bạn.',
+    inModal: { body: 'Choose a format, then press **Export**.' },
     viInModal: { body: 'Chọn định dạng mong muốn rồi nhấn **Tải xuống**.' },
     target: `[data-tour="resource-${RESULT_KEY}"] [data-tour="resource-export"]`,
     ensureSidebar: 'resources',

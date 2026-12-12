@@ -27,6 +27,24 @@ export interface SlotProps {
   onFocusPath: (path: number[]) => void
 }
 
+function slotValue(node: Node): string {
+  switch (node.k) {
+    case 'col':
+      return node.name
+    case 'num':
+    case 'str':
+      return node.value
+    case 'bool':
+      return String(node.value)
+    case 'bin':
+      return node.op
+    case 'cmp':
+      return node.ops[0]
+    default:
+      return ''
+  }
+}
+
 const isBlock = (node: Node) => anyNode(node, (item) => item.k === 'when' || item.k === 'logic')
 
 export function FormulaSlot(props: SlotProps) {
@@ -35,7 +53,14 @@ export function FormulaSlot(props: SlotProps) {
     props.onFocusPath(props.path)
   }
   return (
-    <div className={props.picked === props.path.join('.') ? 'fx-node on' : 'fx-node'} onClick={focus} onFocus={focus}>
+    <div
+      className={props.picked === props.path.join('.') ? 'fx-node on' : 'fx-node'}
+      data-tour={`fx-slot-${props.path.length > 0 ? props.path.join('-') : 'root'}`}
+      data-kind={props.node.k}
+      data-val={slotValue(props.node)}
+      onClick={focus}
+      onFocus={focus}
+    >
       <SlotBody {...props} />
     </div>
   )
