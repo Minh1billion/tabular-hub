@@ -47,6 +47,8 @@
 .gd-media figcaption { margin-top: 8px; font-size: 12.5px; color: var(--slate); }
 
 .gd-steps { max-width: 68ch; margin: 0 0 20px; padding-left: 22px; font-size: 14.5px; line-height: 1.65; }
+ul.gd-steps { list-style: disc; }
+ol.gd-steps { list-style: decimal; }
 .gd-steps li { padding-left: 4px; }
 .gd-steps li + li { margin-top: 8px; }
 .gd-steps li::marker { color: var(--brand-hover); font-weight: 700; }
