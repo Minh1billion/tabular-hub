@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import logo from '@/assets/logo.svg'
+import { Wordmark } from './Wordmark'
 
 export function Brand() {
   return (
@@ -7,9 +8,7 @@ export function Brand() {
       <span className="brand-mark">
         <img src={logo} alt="" />
       </span>
-      <span className="brand-name">
-        Tabular<b>Hub</b>
-      </span>
+      <Wordmark className="brand-name" />
     </Link>
   )
 }

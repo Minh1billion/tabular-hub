@@ -83,6 +83,17 @@ export const CompassIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="m15.5 8.5-2 5-5 2 2-5 5-2Z" />
   </Icon>
 )
+export const CubeIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z" />
+    <path d="m4 7.5 8 4.5 8-4.5M12 12v9" />
+  </Icon>
+)
+export const ExternalIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M7 17 17 7M8 7h9v9" />
+  </Icon>
+)
 export const BracesIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}>
     <path d="M8 4C6 4 5 5 5 7v2c0 1.5-.8 2.6-2 3 1.2.4 2 1.5 2 3v2c0 2 1 3 3 3M16 4c2 0 3 1 3 3v2c0 1.5.8 2.6 2 3-1.2.4-2 1.5-2 3v2c0 2-1 3-3 3" />

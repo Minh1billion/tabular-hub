@@ -1,13 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import logo from '@/assets/logo.svg'
-import { Brand } from '@/app/layouts/components/Brand'
 import { GridPattern } from '@/shared/components/ui/GridPattern'
-import { LanguageToggle } from '@/shared/components/ui/LanguageToggle'
-import { ThemeToggle } from '@/shared/components/ui/ThemeToggle'
-import { ArrowRightIcon, BookIcon, GitHubIcon, GridIcon } from '@/shared/components/ui/icons'
+import { ArrowRightIcon } from '@/shared/components/ui/icons'
+import { PublicHeader } from '@/app/layouts/components/PublicHeader'
+import { PublicFooter } from '@/app/layouts/components/PublicFooter'
 import { IconType, SHORTCUTS } from '@/modules/editor/shortcuts'
-import { useIsMobile } from '@/shared/hooks/useIsMobile'
 import { useLocale } from '@/shared/hooks/useLocale'
 import { useSeo } from '@/shared/hooks/useSeo'
 import { cn } from '@/shared/lib/cn'
@@ -17,9 +13,6 @@ import { GuideToc, TocEntry } from '../components/GuideToc'
 import { KeyAlternatives } from '../components/KeyCaps'
 import { buildGuide } from '../lib/content'
 import { GuideCategory, GuideMediaItem, GuideSectionData } from '../lib/types'
-
-const DOCS_URL = 'https://minh1billion.github.io/tabular-manner/'
-const HUB_REPO_URL = 'https://github.com/Minh1billion/tabular-hub'
 
 interface SectionHeadProps {
   title: string
@@ -102,7 +95,6 @@ function StepSection({ data }: { data: GuideSectionData }) {
 
 export function GuidePage() {
   const { t } = useLocale()
-  const isMobile = useIsMobile()
   useSeo({ title: t('Hướng dẫn sử dụng | Tabular Hub', 'User guide | Tabular Hub') })
 
   const guide = useMemo(() => buildGuide(t), [t])
@@ -133,33 +125,7 @@ export function GuidePage() {
 
   return (
     <div className="hm gd">
-      <header className="hm-nav">
-        <div className="hm-nav-in">
-          <Brand />
-          <nav>
-            <Link to="/app">
-              <GridIcon className="w-4 h-4" />
-              Workspaces
-            </Link>
-            <a href={DOCS_URL} target="_blank" rel="noreferrer">
-              <BookIcon className="w-4 h-4" />
-              {t('Tài liệu', 'Docs')}
-            </a>
-            <a href={HUB_REPO_URL} target="_blank" rel="noreferrer">
-              <GitHubIcon className="w-4 h-4" />
-              GitHub
-            </a>
-          </nav>
-          <div className="hm-nav-end">
-            <LanguageToggle compact={isMobile} />
-            <ThemeToggle compact={isMobile} />
-            <Link to="/app" className="btn btn-primary btn-md">
-              {t('Mở ứng dụng', 'Open the app')}
-              <ArrowRightIcon className="w-4 h-4" />
-            </Link>
-          </div>
-        </div>
-      </header>
+      <PublicHeader current="guide" />
 
       <div className="gd-hero">
         <GridPattern cellSize={28} className="hm-mask opacity-70" />
@@ -207,23 +173,7 @@ export function GuidePage() {
         </main>
       </div>
 
-      <footer className="hm-foot">
-        <div className="hm-foot-in">
-          <div className="hm-foot-brand">
-            <img src={logo} alt="" />
-            <strong>Tabular Hub</strong>
-          </div>
-          <nav>
-            <Link to="/">{t('Trang chủ', 'Home')}</Link>
-            <a href={DOCS_URL} target="_blank" rel="noreferrer">
-              {t('Tài liệu', 'Docs')}
-            </a>
-            <a href={`${HUB_REPO_URL}/issues`} target="_blank" rel="noreferrer">
-              {t('Báo lỗi', 'Report an issue')}
-            </a>
-          </nav>
-        </div>
-      </footer>
+      <PublicFooter current="guide" />
     </div>
   )
 }

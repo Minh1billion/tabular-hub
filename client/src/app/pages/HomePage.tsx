@@ -1,29 +1,23 @@
 import { PropsWithChildren, ReactNode, useEffect } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import logo from '@/assets/logo.svg'
-import { Brand } from '@/app/layouts/components/Brand'
 import { GridPattern } from '@/shared/components/ui/GridPattern'
 import { NodeOverlay } from '@/shared/components/ui/NodeOverlay'
 import { Badge } from '@/shared/components/ui/Badge'
-import { LanguageToggle } from '@/shared/components/ui/LanguageToggle'
-import { ThemeToggle } from '@/shared/components/ui/ThemeToggle'
-import { ArrowRightIcon, BookIcon, GitHubIcon, GridIcon } from '@/shared/components/ui/icons'
+import { BookIcon, GitHubIcon } from '@/shared/components/ui/icons'
+import { PublicHeader } from '@/app/layouts/components/PublicHeader'
+import { PublicFooter } from '@/app/layouts/components/PublicFooter'
+import { EntryAction } from '@/app/layouts/components/EntryAction'
+import { HUB_REPO_URL, SELF_HOST_URL } from '@/app/lib/links'
+import { EngineLink } from './EngineLink'
 import { useCurrentUser } from '@/modules/auth/hooks'
 import { useLoginModal } from '@/modules/auth/components/LoginModal'
 import { consumeLoginIntent } from '@/modules/auth/login-intent'
-import { UserMenu } from '@/app/layouts/components/UserMenu'
 import { TechIcon } from './tech-icons'
 import { PipelineCarousel } from './PipelineCarousel'
-import { useIsMobile } from '@/shared/hooks/useIsMobile'
 import { useLocale } from '@/shared/hooks/useLocale'
 import { useReveal } from '@/shared/hooks/useReveal'
 import { useSeo } from '@/shared/hooks/useSeo'
 import { cn } from '@/shared/lib/cn'
-
-const ENGINE_REPO_URL = 'https://github.com/Minh1billion/tabular-manner'
-const HUB_REPO_URL = 'https://github.com/Minh1billion/tabular-hub'
-const DOCS_URL = 'https://minh1billion.github.io/tabular-manner/'
-const SELF_HOST_URL = `${HUB_REPO_URL}/blob/main/docs/self-hosting.md`
 
 function Section({ className, children }: PropsWithChildren<{ className?: string }>) {
   const ref = useReveal<HTMLElement>()
@@ -97,33 +91,9 @@ function Option({
 
 const FEATURE_ICON = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
-function EntryAction({ size, label }: { size: 'md' | 'lg'; label: string }) {
-  const { t } = useLocale()
-  const { data: user } = useCurrentUser({ silent: true })
-  const { open } = useLoginModal()
-  const cls = `btn btn-primary btn-${size}`
-
-  if (user) {
-    return (
-      <Link to="/app" className={cls}>
-        {t('Mở Workspaces', 'Open workspaces')}
-        <ArrowRightIcon className="w-4 h-4" />
-      </Link>
-    )
-  }
-
-  return (
-    <button type="button" className={cls} onClick={open}>
-      {label}
-      <ArrowRightIcon className="w-4 h-4" />
-    </button>
-  )
-}
-
 export function HomePage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const isMobile = useIsMobile()
   const { t } = useLocale()
   const { data: user, isLoading } = useCurrentUser({ silent: true })
   const { open } = useLoginModal()
@@ -155,41 +125,7 @@ export function HomePage() {
 
   return (
     <div className="hm">
-      <header className="hm-nav">
-        <div className="hm-nav-in">
-          <Brand />
-          <nav>
-            {user ? (
-              <Link to="/app">
-                <GridIcon className="w-4 h-4" />
-                Workspaces
-              </Link>
-            ) : (
-              <button type="button" onClick={open}>
-                <GridIcon className="w-4 h-4" />
-                Workspaces
-              </button>
-            )}
-            <Link to="/guide">
-              <BookIcon className="w-4 h-4" />
-              {t('Hướng dẫn', 'Guide')}
-            </Link>
-            <a href={DOCS_URL} target="_blank" rel="noreferrer">
-              <BookIcon className="w-4 h-4" />
-              {t('Tài liệu', 'Docs')}
-            </a>
-            <a href={HUB_REPO_URL} target="_blank" rel="noreferrer">
-              <GitHubIcon className="w-4 h-4" />
-              GitHub
-            </a>
-          </nav>
-          <div className="hm-nav-end">
-            <LanguageToggle compact={isMobile} />
-            <ThemeToggle compact={isMobile} />
-            {user ? <UserMenu /> : <EntryAction size="md" label={t('Đăng nhập', 'Sign in')} />}
-          </div>
-        </div>
-      </header>
+      <PublicHeader current="home" />
 
       <section className="hm-sec hm-hero">
         <GridPattern cellSize={28} className="hm-mask opacity-70" />
@@ -218,17 +154,16 @@ export function HomePage() {
                   real data - filtering, joins, and aggregations included. Powered by{' '}
                 </>,
               )}
-              <a href={ENGINE_REPO_URL} target="_blank" rel="noreferrer">
-                Tabular Manner
-              </a>
+              <EngineLink />
               .
             </p>
 
             <div className="hm-cta">
               <EntryAction size="lg" label={t('Bắt đầu ngay', 'Get started')} />
-              <a href={DOCS_URL} target="_blank" rel="noreferrer" className="btn btn-outline btn-lg">
-                {t('Xem tài liệu', 'Read the docs')}
-              </a>
+              <Link to="/guide" className="btn btn-outline btn-lg">
+                <BookIcon className="w-4 h-4" />
+                {t('Khám phá hướng dẫn', 'Explore the guide')}
+              </Link>
             </div>
 
             <div>
@@ -403,9 +338,7 @@ export function HomePage() {
                 public and MIT licensed too, together with its engine,{' '}
               </>,
             )}
-            <a href={ENGINE_REPO_URL} target="_blank" rel="noreferrer">
-              Tabular Manner
-            </a>
+            <EngineLink />
             {t(
               ', để bạn có thể tự triển khai bản riêng. Khi tự host, bạn có thể tắt đăng nhập và thanh toán: ứng dụng mở thẳng vào Workspaces và sử dụng toàn bộ phần cứng máy chủ của bạn mà không bị giới hạn theo gói.',
               ', so you can run your own copy. On a self-hosted instance, sign-in and payments are switches you can turn off: it then opens straight to your workspaces and runs on your own hardware instead of plan quotas.',
@@ -453,33 +386,7 @@ export function HomePage() {
         </div>
       </Section>
 
-      <footer className="hm-foot">
-        <div className="hm-foot-in">
-          <div className="hm-foot-brand">
-            <img src={logo} alt="" />
-            <strong>Tabular Hub</strong>
-            <small>{t('Giấy phép MIT', 'MIT licensed')}</small>
-          </div>
-          <nav>
-            <a href={DOCS_URL} target="_blank" rel="noreferrer">
-              {t('Tài liệu', 'Documentation')}
-            </a>
-            <a href={ENGINE_REPO_URL} target="_blank" rel="noreferrer">
-              {t('Thư viện lõi', 'Core library')}
-            </a>
-            <a href={HUB_REPO_URL} target="_blank" rel="noreferrer">
-              {t('Ứng dụng', 'Application')}
-            </a>
-            {user ? (
-              <Link to="/app">{t('Mở Workspaces', 'Open workspaces')}</Link>
-            ) : (
-              <button type="button" onClick={open}>
-                {t('Đăng nhập', 'Sign in')}
-              </button>
-            )}
-          </nav>
-        </div>
-      </footer>
+      <PublicFooter current="home" />
     </div>
   )
 }
