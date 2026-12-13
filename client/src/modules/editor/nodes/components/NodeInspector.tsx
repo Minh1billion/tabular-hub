@@ -10,6 +10,7 @@ import { GraphNode, NodeSchema, ParamMeta } from '../../types'
 import { MetaControl, ParamContext } from './ParamControls'
 import { ExpressionField } from './ExpressionField'
 import { BinEditor } from './BinEditor'
+import { SchemaDiff } from './SchemaDiff'
 import { hasSchema, isRecord } from '../lib/params'
 import { nodeHint, orderFields, paramInfo, paramLabel, paramLevel, placeholderFor, portLabel } from '../lib/nodeMeta'
 
@@ -20,6 +21,7 @@ interface NodeInspectorProps {
   category?: string
   nodeSchema?: NodeSchema
   schemaLoading?: boolean
+  schemaStale?: boolean
   readOnly?: boolean
   nodeErrors?: string[]
   onChange: (params: Record<string, unknown>) => void
@@ -176,6 +178,7 @@ export function NodeInspector({
   category = 'Transform',
   nodeSchema,
   schemaLoading = false,
+  schemaStale = false,
   readOnly = false,
   nodeErrors,
   onChange,
@@ -352,6 +355,15 @@ export function NodeInspector({
               </div>
             )}
           </fieldset>
+        )}
+        {descriptor && (
+          <SchemaDiff
+            schema={nodeSchema}
+            inPorts={descriptor.in_ports}
+            failed={Boolean(nodeErrors?.length)}
+            loading={schemaLoading}
+            stale={schemaStale}
+          />
         )}
       </div>
 

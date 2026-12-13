@@ -54,6 +54,10 @@
 .user-list button:hover, .user-list a:hover { background: var(--brand-tint); }
 .user-list button:disabled { opacity: 0.5; cursor: not-allowed; background: none; }
 .help-list { width: 220px; }
+.user-prefs { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 5px; padding: 8px 10px; border-bottom: var(--edge-soft); }
+.user-list .user-prefs .segmented button { display: grid; place-items: center; width: auto; margin: 0; padding: 0; text-align: center; }
+.user-list .user-prefs .theme-seg button { width: 30px; height: 24px; }
+.user-list .user-prefs .lang-seg button { min-width: 30px; height: 24px; padding: 0 7px; font-family: var(--font-mono); font-size: 11px; font-weight: 700; }
 .help-list > :first-child { margin-top: 0; }
 .menu-sep { height: 1px; margin: 5px 4px 0; background: var(--line); }
 
@@ -84,20 +88,26 @@
 @media (max-width: 700px) {
   .topbar { gap: 6px; }
   .topbar.wide { padding: 0 10px; }
+  .topbar .btn-sm { padding-left: 10px; padding-right: 10px; }
+  .tb-group { gap: 6px; }
+  .tb-group.tight { gap: 2px; }
   .topbar > .nav-links { margin-left: 0; }
   .topbar > * { min-width: 0; }
   .brand-name { display: none; }
   .brand-mark { width: 34px; }
-  .nav-links { flex: 0 1 auto; gap: 14px; }
+  .nav-links { flex: 0 1 auto; gap: 12px; }
   .nav-links .nav-label { display: none; }
   .ws-menu { flex: 0 1 auto; min-width: 0; }
   .ws-list { position: fixed; top: calc(var(--bar-h) + 6px); left: 10px; right: 10px; width: auto; max-height: 60dvh; }
-  .ws-trigger { max-width: 120px; }
+  .ws-trigger { max-width: 110px; gap: 0; }
+  .ws-trigger .avatar { display: none; }
+  .ws-trigger span.name { margin-right: 4px; }
   .topbar-spacer { flex: 1 1 0; min-width: 0; }
   .topbar-slot { flex: none; gap: 6px; }
   .topbar-sep { display: none; }
   .usage-chip .uc-item, .usage-chip .uc-go { display: none; }
   .usage-chip { padding: 0 9px; }
+  .topbar-slot { gap: 4px; }
 }
 @media (max-width: 560px) { .topbar { padding: 0 14px; } }
 
@@ -131,4 +141,4 @@
 .hm-foot nav a:hover, .hm-foot nav button:hover { color: var(--ink); }
 .hm-foot nav a:hover::after, .hm-foot nav button:hover::after { transform: scaleX(1); }
 .hm-nav-end { display: flex; align-items: center; gap: 10px; }
-@media (max-width: 560px) { .hm-nav-end { margin-left: auto; } }
+@media (max-width: 560px) { .hm-nav-end { gap: 6px; margin-left: auto; } .hm-nav-in { gap: 8px; } .hm-nav-end .btn { padding-left: 12px; padding-right: 12px; font-size: 13px; } }

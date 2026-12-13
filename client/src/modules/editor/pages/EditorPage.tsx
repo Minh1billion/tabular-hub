@@ -8,7 +8,7 @@ import { tr } from '@/shared/lib/i18n'
 import { ApiError } from '@/shared/lib/api-client'
 import { Badge } from '@/shared/components/ui/Badge'
 import { Button } from '@/shared/components/ui/Button'
-import { AlertIcon, CompassIcon, CopyIcon, DownloadIcon, KeyboardIcon, PlayIcon, ShareIcon, TableIcon, UploadIcon } from '@/shared/components/ui/icons'
+import { AlertIcon, BracesIcon, CompassIcon, CopyIcon, DownloadIcon, KeyboardIcon, PlayIcon, ShareIcon, TableIcon, UploadIcon } from '@/shared/components/ui/icons'
 import { IconButton } from '@/shared/components/ui/IconButton'
 import { cn } from '@/shared/lib/cn'
 import { useUpdateWorkspace, useWorkspace, workspaceQueryKey, workspacesQueryKey } from '@/modules/workspace/hooks'
@@ -32,7 +32,7 @@ import { useTour } from '@/modules/onboarding/useTour'
 import { DATASET_KEY, PIPELINE_PARAMS, PIPELINE_TYPES, PipelineType, RESULT_KEY, SAMPLE_CSV, TOUR_STEPS, TourContext, TourStep, missingConnections, targetsOf } from '@/modules/onboarding/steps'
 import { NODE_DROP_EVENT, NODE_TILE, NODE_WIDTH, PaletteDrop } from '@/modules/editor/nodes/lib/usePaletteDrag'
 import { TopbarPortal } from '@/app/layouts/TopbarSlot'
-import { ActionMenuItem } from '@/app/layouts/components/ActionMenu'
+import { ActionMenu, ActionMenuItem } from '@/app/layouts/components/ActionMenu'
 import { ContextMenuItem } from '@/shared/components/ui/ContextMenu'
 import { HelpMenu } from '@/app/layouts/components/HelpMenu'
 import { GraphSpec } from '../types'
@@ -467,7 +467,7 @@ export function EditorPage() {
 
   const readOnly = workspace?.role === 'viewer'
   const debouncedSpec = useDebounce(spec, 500)
-  const { data: graphSchema, isLoading: schemaLoading } = useGraphSchema(workspaceId, debouncedSpec)
+  const { data: graphSchema, isLoading: schemaLoading, isPlaceholderData: schemaStale } = useGraphSchema(workspaceId, debouncedSpec)
 
   useEffect(() => {
     if (readOnly) return
@@ -695,14 +695,17 @@ export function EditorPage() {
         </div>
         <span className="topbar-sep" aria-hidden="true" />
         <div className="tb-group tight">
-          <IconButton size="sm" className="help-btn" active={tour.active} tip={t('Hướng dẫn nhanh', 'Product tour')} tipSide="bottom" onClick={tour.start}>
-            <CompassIcon className="w-4 h-4" />
-          </IconButton>
+          {!isMobile && (
+            <IconButton size="sm" className="help-btn" active={tour.active} tip={t('Hướng dẫn nhanh', 'Product tour')} tipSide="bottom" onClick={tour.start}>
+              <CompassIcon className="w-4 h-4" />
+            </IconButton>
+          )}
+          <ActionMenu icon={<BracesIcon className="w-4 h-4" />} label="Advance" items={jsonMenuItems} />
           <HelpMenu
             items={[
+              ...(isMobile ? [{ label: t('Hướng dẫn nhanh', 'Product tour'), icon: <CompassIcon className="w-4 h-4" />, onSelect: tour.start }] : []),
               ...(auth_enabled && isMobile && workspace?.role === 'owner' ? [{ label: t('Chia sẻ', 'Share'), icon: <ShareIcon className="w-4 h-4" />, onSelect: () => setShowShare(true) }] : []),
               ...(isMobile ? [] : [{ label: t('Phím tắt', 'Shortcuts'), icon: <KeyboardIcon className="w-4 h-4" />, onSelect: () => setShowShortcuts(true) }]),
-              ...jsonMenuItems,
             ]}
           />
         </div>
@@ -762,6 +765,7 @@ export function EditorPage() {
               category={selectedMeta?.category}
               nodeSchema={selectedSchema}
               schemaLoading={schemaLoading}
+              schemaStale={schemaStale}
               readOnly={readOnly}
               nodeErrors={nodeErrors[selectedNode.id]}
               onChange={(params) => !readOnly && actionsRef.current?.updateParams(selectedNode.id, params)}

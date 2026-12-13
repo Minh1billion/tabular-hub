@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom'
-import { CardIcon, GridIcon } from '@/shared/components/ui/icons'
+import { BookIcon, CardIcon, GridIcon } from '@/shared/components/ui/icons'
 import { LanguageToggle } from '@/shared/components/ui/LanguageToggle'
 import { ThemeToggle } from '@/shared/components/ui/ThemeToggle'
 import { useIsMobile } from '@/shared/hooks/useIsMobile'
@@ -18,13 +18,22 @@ interface AppHeaderProps {
 
 export function AppHeader({ slotRef }: AppHeaderProps) {
   const { pathname } = useLocation()
-  const { billing_enabled } = useFeatures()
+  const { auth_enabled, billing_enabled } = useFeatures()
   const isMobile = useIsMobile()
   const { t } = useLocale()
   const inWorkspaceEditor = pathname.startsWith('/app/')
   const inWorkspaces = pathname === '/app'
   const inBilling = pathname.startsWith('/billing')
   const plansLabel = t('Gói', 'Plans')
+  const guideLabel = t('Hướng dẫn', 'Guide')
+  const hasUserMenu = auth_enabled || billing_enabled
+  const inlinePrefs = !isMobile || !hasUserMenu
+  const prefs = (
+    <>
+      <LanguageToggle compact={inlinePrefs && isMobile} />
+      <ThemeToggle compact={inlinePrefs && isMobile} />
+    </>
+  )
 
   return (
     <header className={cn('topbar', inWorkspaceEditor && 'wide')}>
@@ -35,10 +44,16 @@ export function AppHeader({ slotRef }: AppHeaderProps) {
           <GridIcon className="w-4 h-4" />
           <span className="nav-label">Workspaces</span>
         </Link>
-        {billing_enabled && !inWorkspaceEditor && (
+        {billing_enabled && (
           <Link to="/billing" aria-label={plansLabel} aria-current={inBilling ? 'page' : undefined}>
             <CardIcon className="w-4 h-4" />
             <span className="nav-label">{plansLabel}</span>
+          </Link>
+        )}
+        {inWorkspaces && (
+          <Link to="/guide" aria-label={guideLabel}>
+            <BookIcon className="w-4 h-4" />
+            <span className="nav-label">{guideLabel}</span>
           </Link>
         )}
         {inWorkspaceEditor && <WorkspaceSwitcher />}
@@ -51,11 +66,10 @@ export function AppHeader({ slotRef }: AppHeaderProps) {
       {inWorkspaceEditor && <span className="topbar-sep" aria-hidden="true" />}
 
       {!inWorkspaceEditor && <HelpMenu />}
-      {billing_enabled && <UsageTracker />}
-      <LanguageToggle compact={isMobile} />
-      <ThemeToggle compact={isMobile} />
+      {billing_enabled && !(isMobile && inWorkspaceEditor) && <UsageTracker />}
+      {inlinePrefs && prefs}
 
-      <UserMenu />
+      <UserMenu preferences={isMobile ? prefs : undefined} />
     </header>
   )
 }
