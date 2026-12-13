@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/shared/components/ui/Button'
 import { CheckIcon, CloseIcon, CopyIcon } from '@/shared/components/ui/icons'
@@ -8,7 +8,6 @@ import { resourcesQueryKey } from '@/modules/resources/hooks'
 import { workspacesQueryKey } from '@/modules/workspace/hooks'
 import { useRunEvents } from '../hooks-events'
 import { useCancelRun, useRun } from '../hooks'
-import { NodeRunStatus, computeNodeProgress } from '../lib/progress'
 import { TERMINAL_RUN_EVENTS } from '../types'
 import { QueuePosition } from './QueuePosition'
 import { RunBadge } from './RunBadge'
@@ -36,10 +35,9 @@ interface RunDetailProps {
   readOnly?: boolean
   live?: boolean
   onBack: () => void
-  onNodeStates?: (states: Record<string, NodeRunStatus>) => void
 }
 
-export function RunDetail({ workspaceId, runId, readOnly = false, live = false, onBack, onNodeStates }: RunDetailProps) {
+export function RunDetail({ workspaceId, runId, readOnly = false, live = false, onBack }: RunDetailProps) {
   const { t, dateLocale } = useLocale()
   const queryClient = useQueryClient()
   const { data: run, isLoading, isError, error } = useRun(workspaceId, runId)
@@ -89,14 +87,6 @@ export function RunDetail({ workspaceId, runId, readOnly = false, live = false, 
     const timers = [1000, 3000, 6000].map((delay) => setTimeout(invalidate, delay))
     return () => timers.forEach(clearTimeout)
   }, [status, live, workspaceId, runId, queryClient])
-
-  const nodeStates = useMemo(
-    () => Object.fromEntries(Object.entries(computeNodeProgress(events, finished)).map(([id, item]) => [id, item.status])) as Record<string, NodeRunStatus>,
-    [events, finished],
-  )
-
-  useEffect(() => onNodeStates?.(nodeStates), [nodeStates, onNodeStates])
-  useEffect(() => () => onNodeStates?.({}), [onNodeStates])
 
   async function handleCopyId() {
     if (!run?.id) return

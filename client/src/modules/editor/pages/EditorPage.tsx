@@ -8,7 +8,7 @@ import { tr } from '@/shared/lib/i18n'
 import { ApiError } from '@/shared/lib/api-client'
 import { Badge } from '@/shared/components/ui/Badge'
 import { Button } from '@/shared/components/ui/Button'
-import { AlertIcon, CompassIcon, CopyIcon, DownloadIcon, KeyboardIcon, PlayIcon, ShareIcon, TableIcon, UploadIcon } from '@/shared/components/ui/icons'
+import { AlertIcon, BracesIcon, CompassIcon, CopyIcon, DownloadIcon, KeyboardIcon, PlayIcon, ShareIcon, TableIcon, UploadIcon } from '@/shared/components/ui/icons'
 import { IconButton } from '@/shared/components/ui/IconButton'
 import { cn } from '@/shared/lib/cn'
 import { useUpdateWorkspace, useWorkspace, workspaceQueryKey, workspacesQueryKey } from '@/modules/workspace/hooks'
@@ -22,7 +22,8 @@ import { ShareDialog } from '@/modules/workspace/components/ShareDialog'
 import { useGraphSchema, useNodeLibrary } from '@/modules/editor/nodes/hooks'
 import { useCreateRun, useRun, useValidateSpec } from '@/modules/runs/hooks'
 import { ValidateResponse } from '@/modules/runs/types'
-import { NodeRunStatus } from '@/modules/runs/lib/progress'
+import { useRunOverlay } from '@/modules/runs/hooks-overlay'
+import { RunOverlayChip } from '@/modules/runs/components/RunOverlayChip'
 import { RunHistoryPanel } from '@/modules/runs/components/RunHistoryPanel'
 import { resourcesQueryKey, useDeleteResource, useImportResource, useResources } from '@/modules/resources/hooks'
 import { DatasetPreviewPanel } from '@/modules/resources/components/DatasetPreviewPanel'
@@ -32,7 +33,7 @@ import { useTour } from '@/modules/onboarding/useTour'
 import { DATASET_KEY, PIPELINE_PARAMS, PIPELINE_TYPES, PipelineType, RESULT_KEY, SAMPLE_CSV, TOUR_STEPS, TourContext, TourStep, missingConnections, targetsOf } from '@/modules/onboarding/steps'
 import { NODE_DROP_EVENT, NODE_TILE, NODE_WIDTH, PaletteDrop } from '@/modules/editor/nodes/lib/usePaletteDrag'
 import { TopbarPortal } from '@/app/layouts/TopbarSlot'
-import { ActionMenuItem } from '@/app/layouts/components/ActionMenu'
+import { ActionMenu, ActionMenuItem } from '@/app/layouts/components/ActionMenu'
 import { ContextMenuItem } from '@/shared/components/ui/ContextMenu'
 import { HelpMenu } from '@/app/layouts/components/HelpMenu'
 import { GraphSpec } from '../types'
@@ -95,10 +96,18 @@ export function EditorPage() {
   const [validation, setValidation] = useState<ValidateResponse | null>(null)
   const validationSeqRef = useRef(0)
   const createRun = useCreateRun(workspaceId)
-  const [activeRun, setActiveRun] = useState<{ id: string; status: string } | null>(null)
-  const [runStates, setRunStates] = useState<Record<string, NodeRunStatus>>({})
+  const [activeRun, setActiveRun] = useState<{ id: string; status: string; baseline: GraphSpec } | null>(null)
+  const [dismissedRunId, setDismissedRunId] = useState<string | null>(null)
   const { data: polledActiveRun } = useRun(workspaceId, activeRun?.id)
   const runStatus = polledActiveRun?.id === activeRun?.id ? polledActiveRun?.status ?? activeRun?.status : activeRun?.status
+  const overlay = useRunOverlay(
+    workspaceId,
+    activeRun && activeRun.id !== dismissedRunId ? activeRun.id : undefined,
+    runStatus,
+    polledActiveRun,
+    activeRun?.baseline ?? null,
+    spec,
+  )
   const runLockRef = useRef(false)
   const runBlocked =
     createRun.isPending || (runStatus !== undefined && ['queued', 'running', 'cancelling', 'pending_upload'].includes(runStatus))
@@ -329,7 +338,7 @@ export function EditorPage() {
         return
       }
       const run = await createRun.mutateAsync(spec)
-      setActiveRun({ id: run.id, status: run.status })
+      setActiveRun({ id: run.id, status: run.status, baseline: spec })
       openTab('run')
     } catch (error) {
       if (error instanceof ApiError && error.status === 429) showNotice(error.message)
@@ -467,7 +476,7 @@ export function EditorPage() {
 
   const readOnly = workspace?.role === 'viewer'
   const debouncedSpec = useDebounce(spec, 500)
-  const { data: graphSchema, isLoading: schemaLoading } = useGraphSchema(workspaceId, debouncedSpec)
+  const { data: graphSchema, isLoading: schemaLoading, isPlaceholderData: schemaStale } = useGraphSchema(workspaceId, debouncedSpec)
 
   useEffect(() => {
     if (readOnly) return
@@ -650,7 +659,7 @@ export function EditorPage() {
       id: 'run',
       label: t('Chạy', 'Run'),
       icon: <PlayIcon />,
-      content: <RunHistoryPanel key={workspaceId} workspaceId={workspaceId} readOnly={readOnly} focusRunId={activeRun?.id ?? null} onNodeStates={setRunStates} />,
+      content: <RunHistoryPanel key={workspaceId} workspaceId={workspaceId} readOnly={readOnly} focusRunId={activeRun?.id ?? null} />,
     },
     {
       id: 'preview',
@@ -695,14 +704,17 @@ export function EditorPage() {
         </div>
         <span className="topbar-sep" aria-hidden="true" />
         <div className="tb-group tight">
-          <IconButton size="sm" className="help-btn" active={tour.active} tip={t('Hướng dẫn nhanh', 'Product tour')} tipSide="bottom" onClick={tour.start}>
-            <CompassIcon className="w-4 h-4" />
-          </IconButton>
+          {!isMobile && (
+            <IconButton size="sm" className="help-btn" active={tour.active} tip={t('Hướng dẫn nhanh', 'Product tour')} tipSide="bottom" onClick={tour.start}>
+              <CompassIcon className="w-4 h-4" />
+            </IconButton>
+          )}
+          <ActionMenu icon={<BracesIcon className="w-4 h-4" />} label="Advance" items={jsonMenuItems} />
           <HelpMenu
             items={[
+              ...(isMobile ? [{ label: t('Hướng dẫn nhanh', 'Product tour'), icon: <CompassIcon className="w-4 h-4" />, onSelect: tour.start }] : []),
               ...(auth_enabled && isMobile && workspace?.role === 'owner' ? [{ label: t('Chia sẻ', 'Share'), icon: <ShareIcon className="w-4 h-4" />, onSelect: () => setShowShare(true) }] : []),
               ...(isMobile ? [] : [{ label: t('Phím tắt', 'Shortcuts'), icon: <KeyboardIcon className="w-4 h-4" />, onSelect: () => setShowShortcuts(true) }]),
-              ...jsonMenuItems,
             ]}
           />
         </div>
@@ -724,7 +736,16 @@ export function EditorPage() {
           nodeErrors={nodeErrors}
           focusNodeId={focusNodeId}
           highlightNodeId={hoverNodeId}
-          runStates={runStates}
+          runInfo={overlay.nodes}
+          runChip={
+            overlay.summary && (
+              <RunOverlayChip
+                summary={overlay.summary}
+                onOpen={() => openTab('run')}
+                onClear={overlay.summary.phase === 'queued' || overlay.summary.phase === 'running' ? undefined : () => setDismissedRunId(activeRun?.id ?? null)}
+              />
+            )
+          }
           selectedNodeId={selectedNodeId}
           onSelectedNodeIdChange={(id) => {
             setSelectedNodeId(id)
@@ -762,6 +783,7 @@ export function EditorPage() {
               category={selectedMeta?.category}
               nodeSchema={selectedSchema}
               schemaLoading={schemaLoading}
+              schemaStale={schemaStale}
               readOnly={readOnly}
               nodeErrors={nodeErrors[selectedNode.id]}
               onChange={(params) => !readOnly && actionsRef.current?.updateParams(selectedNode.id, params)}

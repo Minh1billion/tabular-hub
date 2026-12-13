@@ -1,6 +1,6 @@
 import { RunStreamEvent, TERMINAL_RUN_EVENTS } from '../types'
 
-export type NodeRunStatus = 'running' | 'completed' | 'failed' | 'stopped'
+export type NodeRunStatus = 'pending' | 'running' | 'completed' | 'failed' | 'stopped'
 
 export interface NodeProgressState {
   status: NodeRunStatus
