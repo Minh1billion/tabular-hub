@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { GridPattern } from '@/shared/components/ui/GridPattern'
 import { ArrowRightIcon } from '@/shared/components/ui/icons'
-import { PublicHeader } from '@/app/layouts/components/PublicHeader'
 import { PublicFooter } from '@/app/layouts/components/PublicFooter'
 import { IconType, SHORTCUTS } from '@/modules/editor/shortcuts'
 import { useLocale } from '@/shared/hooks/useLocale'
@@ -125,8 +124,6 @@ export function GuidePage() {
 
   return (
     <div className="hm gd">
-      <PublicHeader current="guide" />
-
       <div className="gd-hero">
         <GridPattern cellSize={28} className="hm-mask opacity-70" />
         <div className="gd-hero-in">

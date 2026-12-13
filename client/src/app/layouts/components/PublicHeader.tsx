@@ -37,7 +37,7 @@ export function PublicHeader({ current }: { current: PublicPage }) {
               Workspaces
             </button>
           )}
-          {current === 'home' && billing_enabled && (
+          {billing_enabled && (
             <Link to="/billing">
               <CardIcon className="w-4 h-4" />
               {t('Gói', 'Plans')}
