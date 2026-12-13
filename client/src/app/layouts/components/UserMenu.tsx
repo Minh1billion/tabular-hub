@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { ReactNode, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Avatar } from '@/shared/components/ui/Avatar'
 import { ConfirmDialog } from '@/shared/components/ui/ConfirmDialog'
@@ -8,7 +8,7 @@ import { useLocale } from '@/shared/hooks/useLocale'
 import { useCurrentUser, useLogout } from '@/modules/auth/hooks'
 import { useFeatures } from '@/modules/features/hooks'
 
-export function UserMenu() {
+export function UserMenu({ preferences }: { preferences?: ReactNode }) {
   const navigate = useNavigate()
   const { t } = useLocale()
   const { auth_enabled, billing_enabled } = useFeatures()
@@ -45,6 +45,7 @@ export function UserMenu() {
             <strong>{user?.display_name ?? t('Tài khoản', 'Account')}</strong>
             <small>{user?.email}</small>
           </div>
+          {preferences && <div className="user-prefs">{preferences}</div>}
           {billing_enabled && (
             <Link to="/billing" role="menuitem" onClick={() => setOpen(false)}>
               <CardIcon className="w-4 h-4" />

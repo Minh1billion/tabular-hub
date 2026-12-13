@@ -4,7 +4,6 @@ import { GridPattern } from '@/shared/components/ui/GridPattern'
 import { NodeOverlay } from '@/shared/components/ui/NodeOverlay'
 import { Badge } from '@/shared/components/ui/Badge'
 import { BookIcon, GitHubIcon } from '@/shared/components/ui/icons'
-import { PublicHeader } from '@/app/layouts/components/PublicHeader'
 import { PublicFooter } from '@/app/layouts/components/PublicFooter'
 import { EntryAction } from '@/app/layouts/components/EntryAction'
 import { HUB_REPO_URL, SELF_HOST_URL } from '@/app/lib/links'
@@ -126,8 +125,6 @@ export function HomePage() {
 
   return (
     <div className="hm">
-      <PublicHeader current="home" />
-
       <section className="hm-sec hm-hero">
         <GridPattern cellSize={28} className="hm-mask opacity-70" />
         <NodeOverlay className="opacity-60" />

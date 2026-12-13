@@ -1,4 +1,4 @@
-import { MutableRefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { MutableRefObject, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   addEdge,
   Background,
@@ -33,7 +33,7 @@ import { bind } from '../shortcuts'
 import { LayoutIcon, PencilIcon, TableIcon, TrashIcon, UnlinkIcon } from '@/shared/components/ui/icons'
 import { autoLayout } from '../lib/autoLayout'
 import { nodeLabel } from '../nodes/lib/nodeMeta'
-import { NodeRunStatus } from '@/modules/runs/lib/progress'
+import { NodeRunInfo } from '@/modules/runs/lib/overlay'
 import { PipelineNode, PipelineNodeData } from './PipelineNode'
 import { CanvasHints } from './CanvasHints'
 
@@ -167,7 +167,8 @@ interface CanvasProps {
   nodeErrors?: Record<string, string[]>
   focusNodeId?: string | null
   highlightNodeId?: string | null
-  runStates?: Record<string, NodeRunStatus>
+  runInfo?: Record<string, NodeRunInfo>
+  runChip?: ReactNode
   selectedNodeId: string | null
   onSelectedNodeIdChange: (id: string | null) => void
   onNodeOpen: (id: string) => void
@@ -187,7 +188,8 @@ export function Canvas({
   nodeErrors,
   focusNodeId,
   highlightNodeId,
-  runStates,
+  runInfo,
+  runChip,
   selectedNodeId,
   onSelectedNodeIdChange,
   onNodeOpen,
@@ -727,8 +729,18 @@ export function Canvas({
   }, [nodes, edges, readOnly])
 
   const displayNodes = useMemo(
-    () => nodes.map((node) => (runStates?.[node.id] ? { ...node, data: { ...node.data, runStatus: runStates[node.id] } } : node)),
-    [nodes, runStates],
+    () =>
+      nodes.map((node) => {
+        const info = runInfo?.[node.id]
+        if (!info) return node
+        return { ...node, data: { ...node.data, runStatus: info.status, runProcessed: info.processed, runTotal: info.total, runStale: info.stale } }
+      }),
+    [nodes, runInfo],
+  )
+
+  const displayEdges = useMemo(
+    () => (runInfo ? edges.map((edge) => (runInfo[edge.target]?.status === 'running' ? { ...edge, animated: true, className: 'run-active' } : edge)) : edges),
+    [edges, runInfo],
   )
 
   const selectedCount = useMemo(() => nodes.filter((node) => node.selected).length, [nodes])
@@ -765,7 +777,7 @@ export function Canvas({
     >
       <ReactFlow
         nodes={displayNodes}
-        edges={edges}
+        edges={displayEdges}
         onNodesChange={guardedNodesChange}
         onEdgesChange={guardedEdgesChange}
         onConnect={readOnly ? undefined : onConnect}
@@ -840,6 +852,8 @@ export function Canvas({
         )}
         <MiniMap pannable zoomable nodeStrokeWidth={2} nodeStrokeColor="var(--ink)" />
       </ReactFlow>
+
+      {runChip}
 
       {nodes.length === 0 && (
         <div className="empty-canvas">

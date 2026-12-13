@@ -81,3 +81,17 @@
   .rh { flex-direction: column; }
   .rh-side { width: 100%; max-height: 40%; border-right: 0; border-bottom: var(--edge-soft); }
 }
+
+.run-chip-wrap { position: absolute; top: 12px; left: 0; right: 0; z-index: 6; display: flex; justify-content: center; pointer-events: none; }
+.run-chip { display: inline-flex; align-items: center; gap: 2px; max-width: calc(100% - 24px); padding: 3px; background: var(--white); border: var(--edge-soft); border-radius: 999px; box-shadow: var(--shadow-1); pointer-events: auto; animation: rise-in 0.2s var(--ease-out); }
+.run-chip-main { display: inline-flex; align-items: center; gap: 12px; padding: 4px 10px; font: inherit; font-size: 12px; font-weight: 600; color: var(--ink); cursor: pointer; background: none; border: 0; border-radius: 999px; transition: background-color 0.15s; }
+.run-chip-main:hover { background: var(--brand-tint); }
+.run-chip-part { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.run-chip-part svg { flex: none; width: 13px; height: 13px; }
+.run-chip-part em { font-style: normal; font-weight: 500; color: var(--muted); }
+.run-chip-part.edited { color: var(--accent-gold); }
+.run-chip.running .run-chip-state, .run-chip.completed .run-chip-state { color: var(--run); }
+.run-chip.failed .run-chip-state { color: var(--warn); }
+.run-chip.stopped .run-chip-state, .run-chip.queued .run-chip-state { color: var(--slate); }
+.run-chip.running .run-chip-state svg { animation: nx-spin 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .run-chip.running .run-chip-state svg { animation: none; } }
