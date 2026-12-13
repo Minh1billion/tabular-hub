@@ -7,6 +7,7 @@ from botocore.client import Config
 from botocore.exceptions import ClientError
 
 from app.config import settings
+from app.core.paths import staging_root
 
 _client = boto3.client(
     "s3",
@@ -32,10 +33,11 @@ def is_local() -> bool:
 
 
 def local_path(key: str) -> Path:
-    p = Path(key)
-    if p.is_absolute():
-        return p
-    return Path(settings.ENGINE_STORAGE_ROOT) / ".staging" / key
+    root = staging_root()
+    candidate = (root / key).resolve()
+    if root not in candidate.parents:
+        raise ValueError(f"Invalid staging key '{key}'")
+    return candidate
 
 
 def new_key(workspace_id: str, filename: str) -> str:
