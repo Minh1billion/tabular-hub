@@ -7,6 +7,12 @@ from tabular_manner.engine.bootstrap import Engine
 from tabular_manner.engine.lifecycle import EngineLifecycle, EngineSettings
 
 from app.config import settings
+from app.core.paths import staging_root
+
+def _allowed_roots() -> tuple[str, ...]:
+    if settings.ENGINE_BACKEND == "local":
+        return (str(staging_root()),)
+    return ()
 
 def _build_engine_settings() -> EngineSettings:
     return EngineSettings(
@@ -20,6 +26,7 @@ def _build_engine_settings() -> EngineSettings:
         s3_secret_access_key=settings.ENGINE_S3_SECRET_ACCESS_KEY,
         s3_allow_http=settings.ENGINE_S3_ALLOW_HTTP,
         max_cached_graphs=settings.ENGINE_MAX_CACHED_GRAPHS,
+        allowed_roots=_allowed_roots(),
         bucket_idle_ttl=(
             timedelta(seconds=settings.ENGINE_BUCKET_IDLE_TTL_SECONDS)
             if settings.ENGINE_BUCKET_IDLE_TTL_SECONDS is not None

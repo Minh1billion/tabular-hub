@@ -106,7 +106,10 @@ staging_router = APIRouter(prefix="/staging", tags=["staging"])
 async def post_staging_file(staging_key: str, file: UploadFile = File(...)):
     if not staging.is_local():
         raise HTTPException(status_code=404, detail="Local staging disabled")
-    dest = staging.local_path(staging_key)
+    try:
+        dest = staging.local_path(staging_key)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Staging file not found")
     dest.parent.mkdir(parents=True, exist_ok=True)
     with dest.open("wb") as f:
         while chunk := await file.read(1024 * 1024):
@@ -117,7 +120,10 @@ async def post_staging_file(staging_key: str, file: UploadFile = File(...)):
 def download_staging_file(staging_key: str, filename: str | None = Query(None)):
     if not staging.is_local():
         raise HTTPException(status_code=404, detail="Local staging disabled")
-    target = staging.local_path(staging_key)
+    try:
+        target = staging.local_path(staging_key)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Staging file not found")
     if not target.is_file():
         raise HTTPException(status_code=404, detail="Staging file not found")
     return FileResponse(path=target, filename=filename or target.name, media_type="application/octet-stream")
