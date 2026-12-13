@@ -37,16 +37,16 @@ export function PublicHeader({ current }: { current: PublicPage }) {
               Workspaces
             </button>
           )}
-          <Link to="/guide" aria-current={current === 'guide' ? 'page' : undefined}>
-            <BookIcon className="w-4 h-4" />
-            {t('Hướng dẫn', 'Guide')}
-          </Link>
-          {current === 'home' && billing_enabled && (
+          {billing_enabled && (
             <Link to="/billing">
               <CardIcon className="w-4 h-4" />
               {t('Gói', 'Plans')}
             </Link>
           )}
+          <Link to="/guide" aria-current={current === 'guide' ? 'page' : undefined}>
+            <BookIcon className="w-4 h-4" />
+            {t('Hướng dẫn', 'Guide')}
+          </Link>
           <a href={HUB_REPO_URL} target="_blank" rel="noreferrer">
             <GitHubIcon className="w-4 h-4" />
             GitHub

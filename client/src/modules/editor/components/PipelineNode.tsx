@@ -5,7 +5,7 @@ import { Avatar } from '@/shared/components/ui/Avatar'
 import { LockHolder } from '@/modules/collab/types'
 import { NodeDescriptor } from '@/modules/editor/types'
 import { NodeRunStatus } from '@/modules/runs/lib/progress'
-import { CheckIcon, SyncIcon } from '@/shared/components/ui/icons'
+import { CheckIcon, SyncIcon, TableIcon } from '@/shared/components/ui/icons'
 import { NodeIcon } from '../nodes/icons'
 import { NodeTip, countMissingParams, useHoverRect } from './NodeTip'
 import { isMobileViewport } from '@/shared/hooks/useIsMobile'
@@ -22,6 +22,9 @@ export interface PipelineNodeData {
   errorMessages?: string[]
   highlighted?: boolean
   runStatus?: NodeRunStatus
+  runProcessed?: number
+  runTotal?: number
+  runStale?: boolean
   armed?: boolean
   lockedBy?: LockHolder | null
   onRename?: (name: string) => void
@@ -31,9 +34,9 @@ export interface PipelineNodeData {
 }
 
 export function PipelineNode({ id, data, selected, dragging }: NodeProps) {
-  const { t } = useLocale()
+  const { t, dateLocale } = useLocale()
   const nodeData = data as PipelineNodeData
-  const { label, nodeType, category = 'Transform', params, descriptor, hasError, errorMessages, highlighted, armed, lockedBy, onRename, renameSignal, readOnly, runStatus } = nodeData
+  const { label, nodeType, category = 'Transform', params, descriptor, hasError, errorMessages, highlighted, armed, lockedBy, onRename, renameSignal, readOnly, runStatus, runProcessed, runTotal, runStale } = nodeData
   const locked = Boolean(lockedBy) || Boolean(readOnly)
   const { rect, show, hide } = useHoverRect()
   const [isEditing, setIsEditing] = useState(false)
@@ -64,6 +67,17 @@ export function PipelineNode({ id, data, selected, dragging }: NodeProps) {
     else setDraft(label)
   }
 
+  const runLabels: Record<NodeRunStatus, string> = {
+    pending: t('Chờ chạy', 'Pending'),
+    running: t('Đang chạy', 'Running'),
+    completed: t('Hoàn tất', 'Completed'),
+    failed: t('Lỗi', 'Failed'),
+    stopped: t('Đã dừng', 'Stopped'),
+  }
+  const runLabel = runStatus ? `${runLabels[runStatus]}${runStale ? ` (${t('đã sửa sau lần chạy', 'edited since the run')})` : ''}` : undefined
+  const percent = runProcessed != null && runTotal ? Math.min(100, Math.round((runProcessed / runTotal) * 100)) : null
+  const showProgress = runStatus === 'running' || ((runStatus === 'completed' || runStatus === 'failed' || runStatus === 'stopped') && runProcessed != null)
+  const rows = runProcessed != null ? new Intl.NumberFormat(dateLocale, { notation: 'compact', maximumFractionDigits: 1 }).format(runProcessed) : null
   const inPorts = descriptor?.fan_in ? descriptor.in_ports ?? [] : []
   const outPorts = descriptor && descriptor.ports_out.length > 1 ? descriptor.ports_out : []
   const needsSetup = !hasError && countMissingParams(descriptor, params) > 0
@@ -76,7 +90,7 @@ export function PipelineNode({ id, data, selected, dragging }: NodeProps) {
 
   return (
     <div
-      className={cn('nx', selected && 'selected', hasError && 'error', needsSetup && 'setup', highlighted && 'hl', Boolean(lockedBy) && 'locked', runStatus && `run-${runStatus}`)}
+      className={cn('nx', selected && 'selected', hasError && 'error', needsSetup && 'setup', highlighted && 'hl', Boolean(lockedBy) && 'locked', runStatus && `run-${runStatus}`, runStale && 'run-stale')}
       style={lockedBy ? ({ '--lock': lockedBy.color } as CSSProperties) : undefined}
       data-cat={category}
       data-tour={`canvas-node-${nodeType}`}
@@ -102,9 +116,9 @@ export function PipelineNode({ id, data, selected, dragging }: NodeProps) {
             <CheckIcon />
           </span>
         )}
-        {(runStatus === 'running' || runStatus === 'failed') && (
-          <span className={`nx-run ${runStatus}`} role="status" aria-label={`Step ${runStatus}`}>
-            {runStatus === 'failed' ? '✕' : <SyncIcon />}
+        {runStatus && runStatus !== 'pending' && (
+          <span className={cn('nx-run', runStatus, runStale && 'stale')} role="status" aria-label={runLabel}>
+            {runStatus === 'failed' ? '✕' : runStatus === 'running' ? <SyncIcon /> : runStatus === 'completed' ? <CheckIcon /> : '■'}
           </span>
         )}
 
@@ -159,6 +173,23 @@ export function PipelineNode({ id, data, selected, dragging }: NodeProps) {
         )}
       </div>
       {category !== 'Custom' && nodeLabel(nodeType) !== label && <small className="nx-type">{nodeLabel(nodeType)}</small>}
+      {showProgress && (
+        <div className={cn('nx-prog', runStatus, runStale && 'stale')}>
+          {runStatus === 'running' && (
+            <i className={cn('nx-bar', percent === null && 'indet')}>
+              <b style={percent === null ? undefined : { width: `${percent}%` }} />
+            </i>
+          )}
+          {rows && (
+            <span className="nx-rows">
+              <TableIcon />
+              {rows}
+              <em>{t('dòng', 'rows')}</em>
+            </span>
+          )}
+          {runStatus === 'running' && percent !== null && <span>{percent}%</span>}
+        </div>
+      )}
 
       {rect && !isEditing && !dragging && !armed && (
         <NodeTip rect={rect} label={label} nodeType={nodeType} category={category} descriptor={descriptor} params={params} hasError={hasError} errorMessages={errorMessages} />

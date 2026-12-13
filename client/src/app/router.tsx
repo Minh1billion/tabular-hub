@@ -1,5 +1,6 @@
 import { Navigate, createBrowserRouter, useParams } from 'react-router-dom'
 import { AppLayout } from './layouts/AppLayout'
+import { PublicLayout } from './layouts/PublicLayout'
 import { EditorPage } from '@/modules/editor/pages/EditorPage'
 import { BillingPage } from '@/modules/billing/pages/BillingPage'
 import { useFeatures } from '@/modules/features/hooks'
@@ -19,8 +20,13 @@ function BillingRoute() {
 }
 
 export const router = createBrowserRouter([
-  { path: '/', element: <HomePage /> },
-  { path: '/guide', element: <GuidePage /> },
+  {
+    element: <PublicLayout />,
+    children: [
+      { path: '/', element: <HomePage /> },
+      { path: '/guide', element: <GuidePage /> },
+    ],
+  },
   {
     element: <AppLayout />,
     children: [
