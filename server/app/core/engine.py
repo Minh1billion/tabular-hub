@@ -14,6 +14,10 @@ def _allowed_roots() -> tuple[str, ...]:
         return (str(staging_root()),)
     return ()
 
+def _cleanup_interval() -> timedelta | None:
+    seconds = settings.ENGINE_CLEANUP_INTERVAL_SECONDS
+    return timedelta(seconds=seconds) if seconds > 0 else None
+
 def _build_engine_settings() -> EngineSettings:
     return EngineSettings(
         backend=settings.ENGINE_BACKEND,
@@ -32,6 +36,8 @@ def _build_engine_settings() -> EngineSettings:
             if settings.ENGINE_BUCKET_IDLE_TTL_SECONDS is not None
             else None
         ),
+        cleanup_interval=_cleanup_interval(),
+        cleanup_min_age=timedelta(seconds=settings.ENGINE_CLEANUP_MIN_AGE_SECONDS),
     )
 
 engine_lifecycle = EngineLifecycle(_build_engine_settings())
