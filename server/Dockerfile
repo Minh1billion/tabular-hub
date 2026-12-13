@@ -4,15 +4,14 @@ WORKDIR /code
 
 RUN pip install --no-cache-dir uv
 
-RUN python -m venv /opt/venv
-ENV PATH="/opt/venv/bin:${PATH}"
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_LINK_MODE=copy \
+    UV_NO_CACHE=1
 
-COPY pyproject.toml ./
-COPY app ./app
-COPY alembic ./alembic
-COPY alembic.ini ./
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-dev --no-install-project
 
-RUN uv pip install --no-cache --python /opt/venv/bin/python .
+RUN /opt/venv/bin/python -c "import importlib.metadata as m; print('tabular-manner', m.version('tabular-manner'))"
 
 FROM python:3.11-slim
 

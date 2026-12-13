@@ -58,8 +58,15 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install uv
-          uv venv .venv
-          uv pip install --python .venv/bin/python . pytest fakeredis pytest-cov
+
+          uv sync --locked --no-dev --no-install-project
+          uv pip install --python .venv/bin/python pytest fakeredis pytest-cov
+
+      - name: Show tabular-manner engine version
+        run: |
+          version="$(.venv/bin/python -c "import importlib.metadata as m; print(m.version('tabular-manner'))")"
+          echo "tabular-manner ${version}"
+          echo "tabular-manner engine: \`${version}\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Syntax check & FastAPI app import
         run: |

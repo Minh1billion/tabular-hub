@@ -18,7 +18,7 @@ dependencies = [
     "python-multipart",
     "boto3",
     "stripe",
-    "tabular-manner>=0.5.1",
+    "tabular-manner>=0.5.2",
 ]
 
 [build-system]
