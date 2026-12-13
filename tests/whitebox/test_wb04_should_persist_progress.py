@@ -81,3 +81,15 @@ def test_wb_tc_33_total_zero_gives_unknown_percent(clock):
 def test_wb_tc_34_current_percent_unknown_with_known_last(clock):
     state = {NODE: (99.5, 10.0)}
     assert processor._should_persist_progress(state, ev()) is False
+
+
+def test_wb_tc_35_unknown_total_short_elapsed_not_persisted(clock):
+    state = {NODE: (99.5, None)}
+    assert processor._should_persist_progress(state, ev(5_000)) is False
+    assert state[NODE] == (99.5, None)
+
+
+def test_wb_tc_36_unknown_total_elapsed_reaches_interval(clock):
+    state = {NODE: (98.0, None)}
+    assert processor._should_persist_progress(state, ev(5_000)) is True
+    assert state[NODE] == (100.0, None)

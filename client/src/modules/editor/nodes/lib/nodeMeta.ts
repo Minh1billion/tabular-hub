@@ -114,6 +114,7 @@ const PARAMS: Record<string, Record<string, ParamInfo>> = {
     key: { label: 'Dataset name', viLabel: 'Tên Dataset', help: 'The result is saved in this workspace under this name.', viHelp: 'Kết quả sẽ được lưu trong Workspace này dưới tên đã đặt.' },
     chunk_rows: { label: 'Rows per batch', viLabel: 'Số dòng mỗi lô', level: 'hidden' },
     progress_threshold_rows: { label: 'Progress threshold', viLabel: 'Ngưỡng tiến độ', level: 'hidden' },
+    progress: { label: 'Progress mode', viLabel: 'Chế độ tiến độ', level: 'hidden' },
   },
   select: {
     columns: {
