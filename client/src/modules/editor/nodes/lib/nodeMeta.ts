@@ -283,8 +283,8 @@ const PARAMS: Record<string, Record<string, ParamInfo>> = {
     index: {
       label: 'Keep as columns',
       viLabel: 'Giữ nguyên làm cột',
-      help: 'These columns stay as they are.',
-      viHelp: 'Các cột này được giữ nguyên.',
+      help: 'These columns stay as they are. Leave empty to keep none.',
+      viHelp: 'Các cột này được giữ nguyên. Để trống để không giữ cột nào.',
       display: 'ordered',
     },
     on: {
