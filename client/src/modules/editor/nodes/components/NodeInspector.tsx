@@ -213,12 +213,29 @@ export function NodeInspector({
   const moreFields = onlyAdvanced ? [] : advancedFields
   const moreInUse = moreFields.filter((field) => isSet(node.params[field.name])).length
   const [moreOpen, setMoreOpen] = useState(moreInUse > 0)
+  const [footOpen, setFootOpen] = useState(false)
   const ports = descriptor?.in_ports && descriptor.in_ports.length > 1 ? descriptor.in_ports : null
   const missing = fields.filter((field) => field.required && !isSet(node.params[field.name])).map((field) => paramLabel(node.type, field.name))
 
   const needsColumns = Object.values(descriptor?.param_meta ?? {}).some(usesColumns)
   const missingSchema = needsColumns && !schemaLoading && !hasSchema(nodeSchema)
   const hint = nodeHint(node.type)
+
+  const errorList = nodeErrors ?? []
+  const missingShort = missing.length > 2 ? `${missing.slice(0, 2).join(', ')}…` : missing.join(', ')
+  const status = formulaNote
+    ? { warn: true, short: t('Lỗi công thức', 'Formula error'), full: t('Công thức đang có lỗi', 'The formula has an error'), extra: 0 }
+    : missing.length > 0
+      ? {
+          warn: true,
+          short: t(`Thiếu: ${missingShort}`, `Missing: ${missingShort}`),
+          full: missing.length > 2 ? t(`Còn thiếu: ${missing.join(', ')}`, `Missing: ${missing.join(', ')}`) : t(`Thiếu: ${missingShort}`, `Missing: ${missingShort}`),
+          extra: 0,
+        }
+      : errorList.length > 0
+        ? { warn: true, short: errorList[0], full: errorList.join('; '), extra: errorList.length - 1 }
+        : { warn: false, short: t('Đã thiết lập đủ', 'All set'), full: '', extra: 0 }
+  const expandable = status.warn && (status.full !== status.short || status.extra > 0 || status.short.length > 34)
 
   function setParam(fieldName: string, value: unknown) {
     onChange({ ...node.params, [fieldName]: value })
@@ -361,6 +378,7 @@ export function NodeInspector({
             schema={nodeSchema}
             inPorts={descriptor.in_ports}
             failed={Boolean(nodeErrors?.length)}
+            blocked={missing.length > 0 || Boolean(formulaNote)}
             loading={schemaLoading}
             stale={schemaStale}
           />
@@ -368,27 +386,16 @@ export function NodeInspector({
       </div>
 
       {descriptor && fields.length > 0 && (
-        <div className={cn('insp-foot', (Boolean(formulaNote) || missing.length > 0 || Boolean(nodeErrors?.length)) && 'warn')} role="status">
-          {formulaNote ? (
-            <>
-              <AlertIcon />
-              <span>{t('Công thức đang có lỗi', 'The formula has an error')}</span>
-            </>
-          ) : missing.length > 0 ? (
-            <>
-              <AlertIcon />
-              <span>{t(`Còn thiếu: ${missing.join(', ')}`, `Missing: ${missing.join(', ')}`)}</span>
-            </>
-          ) : nodeErrors && nodeErrors.length > 0 ? (
-            <>
-              <AlertIcon />
-              <span>{nodeErrors.join(' · ')}</span>
-            </>
+        <div className={cn('insp-foot', status.warn && 'warn')} role="status">
+          {status.warn ? <AlertIcon /> : <CheckIcon />}
+          {expandable ? (
+            <button type="button" className="insp-foot-btn tip-host" data-tip={footOpen ? undefined : status.full} data-side="top" aria-expanded={footOpen} onClick={() => setFootOpen((value) => !value)}>
+              <span className={cn('insp-foot-text', footOpen && 'open')}>{footOpen ? status.full : status.short}</span>
+              {!footOpen && status.extra > 0 && <b className="insp-foot-more">+{status.extra}</b>}
+              <ChevronIcon className={cn('insp-foot-chev', footOpen && 'open')} />
+            </button>
           ) : (
-            <>
-              <CheckIcon />
-              <span>{t('Đã thiết lập đủ', 'All set')}</span>
-            </>
+            <span className="insp-foot-text">{status.short}</span>
           )}
         </div>
       )}

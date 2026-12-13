@@ -5,7 +5,6 @@ import { useLocale } from '@/shared/hooks/useLocale'
 import { cn } from '@/shared/lib/cn'
 import { DockState } from '@/modules/editor/components/DockState'
 import { useRuns } from '../hooks'
-import { NodeRunStatus } from '../lib/progress'
 import { ACTIVE_STATUSES, KindBadge, RunDetail } from './RunDetail'
 import { formatDuration, formatRelativeTime } from '../lib/format'
 
@@ -15,10 +14,9 @@ interface RunHistoryPanelProps {
   workspaceId: string
   readOnly?: boolean
   focusRunId?: string | null
-  onNodeStates?: (states: Record<string, NodeRunStatus>) => void
 }
 
-export function RunHistoryPanel({ workspaceId, readOnly = false, focusRunId = null, onNodeStates }: RunHistoryPanelProps) {
+export function RunHistoryPanel({ workspaceId, readOnly = false, focusRunId = null }: RunHistoryPanelProps) {
   const { t, dateLocale } = useLocale()
   const [runId, setRunId] = useState<string | null>(focusRunId)
   const [limit, setLimit] = useState(PAGE_SIZE)
@@ -142,7 +140,6 @@ export function RunHistoryPanel({ workspaceId, readOnly = false, focusRunId = nu
             readOnly={readOnly}
             live={runId === focusRunId}
             onBack={() => setRunId(null)}
-            onNodeStates={onNodeStates}
           />
         ) : (
           <div className="rh-placeholder">{t('Chọn một lượt chạy để xem chi tiết tiến độ.', 'Select a run to see its progress.')}</div>
