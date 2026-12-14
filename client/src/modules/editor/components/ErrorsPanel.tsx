@@ -1,6 +1,6 @@
 import { KeyboardEvent, MouseEvent } from 'react'
 import { Button } from '@/shared/components/ui/Button'
-import { AlertIcon, CheckIcon, PlayIcon } from '@/shared/components/ui/icons'
+import { AlertIcon, CheckIcon, PlayOutlineIcon } from '@/shared/components/ui/icons'
 import { useLocale } from '@/shared/hooks/useLocale'
 import { getLocale } from '@/shared/lib/i18n'
 import { cn } from '@/shared/lib/cn'
@@ -123,11 +123,11 @@ export function ErrorsPanel({ status, valid, hasNodes, groups, categoryFor, onRe
       )
     }
     return hasNodes ? (
-      <DockState icon={<PlayIcon />} title={t('Chưa kiểm tra', 'Not checked yet')}>
+      <DockState icon={<PlayOutlineIcon />} title={t('Chưa kiểm tra', 'Not checked yet')}>
         {t('Các lỗi cấu hình sẽ hiển thị tại đây trong quá trình bạn thiết kế.', 'Problems will show up here as you build.')}
       </DockState>
     ) : (
-      <DockState icon={<PlayIcon />} title={t('Chưa có node để kiểm tra', 'Nothing to check yet')}>
+      <DockState icon={<PlayOutlineIcon />} title={t('Chưa có node để kiểm tra', 'Nothing to check yet')}>
         {t('Hãy kéo một node lên canvas, mọi lỗi cấu hình sẽ hiển thị tại đây.', 'Add a step to the canvas and problems will show up here.')}
       </DockState>
     )

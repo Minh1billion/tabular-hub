@@ -13,9 +13,12 @@ import {
   ArrowRightIcon,
   CloseIcon,
   MoreIcon,
+  PencilIcon,
   PlusIcon,
   SearchIcon,
+  ShareIcon,
   TableIcon,
+  TrashIcon,
 } from '@/shared/components/ui/icons'
 import { RunBadge } from '@/modules/runs/components/RunBadge'
 import { useDeleteWorkspace, useWorkspaces } from '../hooks'
@@ -328,13 +331,14 @@ export function WorkspacesPage() {
           onClose={() => setMenu(null)}
           ignoreOutside={(target) => target instanceof Element && Boolean(target.closest('[data-card-menu-trigger]'))}
           items={[
-            { label: t('Mở trong trình sửa', 'Open in editor'), onClick: () => openWorkspace(menu.workspace.id) },
+            { label: t('Mở trong trình sửa', 'Open in editor'), icon: <ArrowRightIcon />, onClick: () => openWorkspace(menu.workspace.id) },
             ...(menu.workspace.role === 'owner'
               ? [
-                  { label: t('Đổi tên', 'Rename'), onClick: () => setRenaming(menu.workspace) },
-                  ...(auth_enabled ? [{ label: t('Chia sẻ', 'Share'), onClick: () => setSharing(menu.workspace) }] : []),
+                  { label: t('Đổi tên', 'Rename'), icon: <PencilIcon />, onClick: () => setRenaming(menu.workspace) },
+                  ...(auth_enabled ? [{ label: t('Chia sẻ', 'Share'), icon: <ShareIcon />, onClick: () => setSharing(menu.workspace) }] : []),
                   {
                     label: t('Xóa', 'Delete'),
+                    icon: <TrashIcon />,
                     destructive: true,
                     onClick: () => {
                       setDeleteError(null)

@@ -1,4 +1,4 @@
-import { CSSProperties, useEffect, useState } from 'react'
+import { CSSProperties, memo, useEffect, useState } from 'react'
 import { Handle, NodeProps, Position, useUpdateNodeInternals } from '@xyflow/react'
 import { cn } from '@/shared/lib/cn'
 import { Avatar } from '@/shared/components/ui/Avatar'
@@ -34,7 +34,7 @@ export interface PipelineNodeData {
   [key: string]: unknown
 }
 
-export function PipelineNode({ id, data, selected, dragging }: NodeProps) {
+function PipelineNodeView({ id, data, selected, dragging }: NodeProps) {
   const { t, dateLocale } = useLocale()
   const nodeData = data as PipelineNodeData
   const { label, nodeType, category = 'Transform', params, descriptor, hasError, blocked, errorMessages, highlighted, armed, lockedBy, onRename, renameSignal, readOnly, runStatus, runProcessed, runTotal, runStale } = nodeData
@@ -198,3 +198,5 @@ export function PipelineNode({ id, data, selected, dragging }: NodeProps) {
     </div>
   )
 }
+
+export const PipelineNode = memo(PipelineNodeView)

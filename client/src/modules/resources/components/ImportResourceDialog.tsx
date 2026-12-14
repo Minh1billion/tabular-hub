@@ -156,7 +156,7 @@ async function validateDatasetFile(file: File, targetFormat: string, ext?: strin
 interface ImportResourceDialogProps {
   workspaceId: string
   onClose: () => void
-  onImported: () => void
+  onImported: (key: string) => void
 }
 
 export function ImportResourceDialog({ workspaceId, onClose, onImported }: ImportResourceDialogProps) {
@@ -202,9 +202,9 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
   useEffect(() => {
     if (completed && !notifiedRef.current) {
       notifiedRef.current = true
-      onImported()
+      onImported(trimmedKey)
     }
-  }, [completed, onImported])
+  }, [completed, onImported, trimmedKey])
 
   useEffect(() => {
     if (!completed) return

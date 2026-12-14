@@ -2,13 +2,14 @@ import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from '
 import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useDebounce } from '@/shared/hooks/useDebounce'
+import { useHold } from '@/shared/hooks/useHold'
 import { useIsMobile } from '@/shared/hooks/useIsMobile'
 import { useLocale } from '@/shared/hooks/useLocale'
 import { tr } from '@/shared/lib/i18n'
 import { ApiError } from '@/shared/lib/api-client'
 import { Badge } from '@/shared/components/ui/Badge'
 import { Button } from '@/shared/components/ui/Button'
-import { AlertIcon, BracesIcon, CompassIcon, CopyIcon, DownloadIcon, KeyboardIcon, PlayIcon, ShareIcon, TableIcon, UploadIcon } from '@/shared/components/ui/icons'
+import { AlertIcon, BracesIcon, CompassIcon, CopyIcon, DownloadIcon, KeyboardIcon, PlayIcon, PlayOutlineIcon, ShareIcon, TableIcon, UploadIcon } from '@/shared/components/ui/icons'
 import { IconButton } from '@/shared/components/ui/IconButton'
 import { cn } from '@/shared/lib/cn'
 import { useUpdateWorkspace, useWorkspace, workspaceQueryKey, workspacesQueryKey } from '@/modules/workspace/hooks'
@@ -78,6 +79,7 @@ export function EditorPage() {
   const { t } = useLocale()
   const { data: workspace, isLoading, isError: workspaceFailed, error: workspaceError } = useWorkspace(workspaceId)
   const updateWorkspace = useUpdateWorkspace(workspaceId)
+  const saving = useHold(updateWorkspace.isPending, 600)
   const { data: nodeLibrary, isPending: libraryPending } = useNodeLibrary(workspaceId)
 
   const queryClient = useQueryClient()
@@ -588,7 +590,6 @@ export function EditorPage() {
   )
   const inspectorLocked = readOnly || upstreamBlocked
   const validationStatus: ValidationStatus = validateSpec.isPending ? 'checking' : validateSpec.isError ? 'failed' : validation ? 'ready' : 'idle'
-  const saving = updateWorkspace.isPending
 
   async function copySpecJson() {
     if (!spec) return
@@ -669,7 +670,7 @@ export function EditorPage() {
     {
       id: 'run',
       label: t('Chạy', 'Run'),
-      icon: <PlayIcon />,
+      icon: <PlayOutlineIcon />,
       content: <RunHistoryPanel key={workspaceId} workspaceId={workspaceId} readOnly={readOnly} focusRunId={activeRun?.id ?? null} />,
     },
     {

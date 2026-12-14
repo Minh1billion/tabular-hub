@@ -59,7 +59,7 @@ export function FloatingInspector({ nodeId, children, title, category, onClose }
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if (event.key !== 'Escape') return
-      if ((event.target as HTMLElement).closest('input, select, textarea')) return
+      if ((event.target as HTMLElement).closest('input, select, textarea, .overlay')) return
       onClose()
     }
     window.addEventListener('keydown', onKey)

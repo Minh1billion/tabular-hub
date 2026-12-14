@@ -32,12 +32,19 @@ import { useLocale } from '@/shared/hooks/useLocale'
 import { bind } from '../shortcuts'
 import { LayoutIcon, PencilIcon, TableIcon, TrashIcon, UnlinkIcon } from '@/shared/components/ui/icons'
 import { autoLayout } from '../lib/autoLayout'
+import { HistoryVersion, describeChange } from '../lib/historyDiff'
+import { HistoryMenu } from './HistoryMenu'
 import { nodeLabel } from '../nodes/lib/nodeMeta'
 import { NodeRunInfo } from '@/modules/runs/lib/overlay'
 import { PipelineNode, PipelineNodeData } from './PipelineNode'
 import { CanvasHints } from './CanvasHints'
 
 const HISTORY_LIMIT = 100
+
+interface HistoryEntry {
+  spec: GraphSpec
+  at: number
+}
 const PASTE_STEP = 32
 const CHAIN_SPACING = 190
 const LAYOUT = { columnGap: CHAIN_SPACING, rowGap: 130, componentGap: 40 }
@@ -76,6 +83,22 @@ const defaultEdgeOptions = {
 }
 
 const edgeId = edgeKey
+
+function patchList<T>(current: T[], fn: (item: T) => T): T[] {
+  let changed = false
+  const next = current.map((item) => {
+    const result = fn(item)
+    if (result !== item) changed = true
+    return result
+  })
+  return changed ? next : current
+}
+
+function sameMessages(a?: string[], b?: string[]) {
+  if (a === b) return true
+  if (!a || !b || a.length !== b.length) return false
+  return a.every((message, index) => message === b[index])
+}
 
 function toFlowNodes(
   nodes: GraphNode[],
@@ -245,8 +268,11 @@ export function Canvas({
 
   const latestRef = useRef({ name: spec.name, nodes, edges })
   latestRef.current = { name: spec.name, nodes, edges }
-  const pastRef = useRef<GraphSpec[]>([])
-  const futureRef = useRef<GraphSpec[]>([])
+  const pastRef = useRef<HistoryEntry[]>([])
+  const futureRef = useRef<HistoryEntry[]>([])
+  const currentAtRef = useRef(Date.now())
+  const droppedRef = useRef(false)
+  const [, setHistoryTick] = useState(0)
   const lastPushRef = useRef<{ key: string; time: number } | null>(null)
   const clipboardRef = useRef<{ nodes: GraphNode[]; connections: GraphConnection[] } | null>(null)
   const pasteCountRef = useRef(0)
@@ -259,11 +285,15 @@ export function Canvas({
       const last = lastPushRef.current
       if (key && last?.key === key && now - last.time < 1000) {
         lastPushRef.current = { key, time: now }
+        currentAtRef.current = now
         return
       }
       lastPushRef.current = key ? { key, time: now } : null
-      pastRef.current = [...pastRef.current.slice(-(HISTORY_LIMIT - 1)), snapshot()]
+      if (pastRef.current.length >= HISTORY_LIMIT) droppedRef.current = true
+      pastRef.current = [...pastRef.current.slice(-(HISTORY_LIMIT - 1)), { spec: snapshot(), at: currentAtRef.current }]
+      currentAtRef.current = now
       futureRef.current = []
+      setHistoryTick((value) => value + 1)
     },
     [snapshot],
   )
@@ -284,9 +314,11 @@ export function Canvas({
     const previous = pastRef.current[pastRef.current.length - 1]
     if (!previous) return false
     pastRef.current = pastRef.current.slice(0, -1)
-    futureRef.current = [...futureRef.current, snapshot()]
+    futureRef.current = [...futureRef.current, { spec: snapshot(), at: currentAtRef.current }]
+    currentAtRef.current = previous.at
     lastPushRef.current = null
-    restore(previous)
+    restore(previous.spec)
+    setHistoryTick((value) => value + 1)
     return true
   }
 
@@ -295,10 +327,45 @@ export function Canvas({
     const next = futureRef.current[futureRef.current.length - 1]
     if (!next) return false
     futureRef.current = futureRef.current.slice(0, -1)
-    pastRef.current = [...pastRef.current, snapshot()]
+    pastRef.current = [...pastRef.current, { spec: snapshot(), at: currentAtRef.current }]
+    currentAtRef.current = next.at
     lastPushRef.current = null
-    restore(next)
+    restore(next.spec)
+    setHistoryTick((value) => value + 1)
     return true
+  }
+
+  function timeline(): HistoryEntry[] {
+    return [...pastRef.current, { spec: snapshot(), at: currentAtRef.current }, ...[...futureRef.current].reverse()]
+  }
+
+  function historyVersions(): HistoryVersion[] {
+    const states = timeline()
+    const current = pastRef.current.length
+    return states.map((state, index) => ({
+      index,
+      at: state.at,
+      status: index < current ? 'past' : index === current ? 'current' : 'future',
+      label:
+        index === 0
+          ? droppedRef.current
+            ? t('Mốc cũ nhất còn lưu', 'Oldest saved state')
+            : t('Trạng thái lúc mở', 'State when opened')
+          : describeChange(states[index - 1].spec, state.spec, t),
+    }))
+  }
+
+  function jumpToVersion(target: number) {
+    if (readOnlyRef.current) return
+    const states = timeline()
+    const picked = states[target]
+    if (!picked || target === pastRef.current.length) return
+    pastRef.current = states.slice(0, target)
+    futureRef.current = states.slice(target + 1).reverse()
+    currentAtRef.current = picked.at
+    lastPushRef.current = null
+    restore(picked.spec)
+    setHistoryTick((value) => value + 1)
   }
 
   function copySelection() {
@@ -504,8 +571,8 @@ export function Canvas({
       setEdges((current) => current.map((edge) => (edgeIds.has(edge.id) && edge.selected ? { ...edge, selected: false } : edge)))
     },
     applyRemote: (merged, previousBase, remote) => {
-      pastRef.current = pastRef.current.map((entry) => mergeSpecs(previousBase, entry, remote))
-      futureRef.current = futureRef.current.map((entry) => mergeSpecs(previousBase, entry, remote))
+      pastRef.current = pastRef.current.map((entry) => ({ ...entry, spec: mergeSpecs(previousBase, entry.spec, remote) }))
+      futureRef.current = futureRef.current.map((entry) => ({ ...entry, spec: mergeSpecs(previousBase, entry.spec, remote) }))
       const fresh = toFlowNodes(merged.nodes, descriptors, categories, renameNode, null, locksRef.current)
       setNodes((current) => {
         const previous = new Map(current.map((node) => [node.id, node]))
@@ -528,7 +595,7 @@ export function Canvas({
 
   useEffect(() => {
     setNodes((current) =>
-      current.map((node) => {
+      patchList(current, (node) => {
         const lockedBy = locks[lockKey('node', node.id)] ?? null
         const currentLock = (node.data.lockedBy as LockHolder | null | undefined) ?? null
         if (lockedBy?.userId === currentLock?.userId && Boolean(lockedBy) === Boolean(currentLock)) return node
@@ -543,7 +610,7 @@ export function Canvas({
       }),
     )
     setEdges((current) =>
-      current.map((edge) => {
+      patchList(current, (edge) => {
         const holder = locks[lockKey('edge', edge.id)]
         if (Boolean(holder) === (edge.selectable === false) && (!holder || edge.label === holder.name)) return edge
         return { ...edge, ...lockedEdgeProps(holder) }
@@ -553,7 +620,7 @@ export function Canvas({
 
   useEffect(() => {
     setNodes((current) =>
-      current.map((node) => (Boolean(node.data.readOnly) === readOnly ? node : { ...node, data: { ...node.data, readOnly } })),
+      patchList(current, (node) => (Boolean(node.data.readOnly) === readOnly ? node : { ...node, data: { ...node.data, readOnly } })),
     )
   }, [readOnly, nodes.length, setNodes])
 
@@ -568,29 +635,31 @@ export function Canvas({
 
   useEffect(() => {
     setNodes((current) =>
-      current.map((node) => {
+      patchList(current, (node) => {
         const type = (node.data as PipelineNodeData).nodeType
-        return { ...node, data: { ...node.data, descriptor: descriptors.get(type), category: categories.get(type) ?? 'Transform' } }
+        const descriptor = descriptors.get(type)
+        const category = categories.get(type) ?? 'Transform'
+        if (node.data.descriptor === descriptor && node.data.category === category) return node
+        return { ...node, data: { ...node.data, descriptor, category } }
       }),
     )
   }, [descriptors, categories])
 
   useEffect(() => {
     setNodes((current) =>
-      current.map((node) => (Boolean(node.data.highlighted) === (node.id === highlightNodeId) ? node : { ...node, data: { ...node.data, highlighted: node.id === highlightNodeId } })),
+      patchList(current, (node) => (Boolean(node.data.highlighted) === (node.id === highlightNodeId) ? node : { ...node, data: { ...node.data, highlighted: node.id === highlightNodeId } })),
     )
   }, [highlightNodeId, setNodes])
 
-  const errorsKey = JSON.stringify(nodeErrors ?? {})
-
   useEffect(() => {
     setNodes((current) =>
-      current.map((node) => ({
-        ...node,
-        data: { ...node.data, hasError: Boolean(nodeErrors?.[node.id]), errorMessages: nodeErrors?.[node.id] },
-      })),
+      patchList(current, (node) => {
+        const messages = nodeErrors?.[node.id]
+        if (Boolean(node.data.hasError) === Boolean(messages) && sameMessages(node.data.errorMessages as string[] | undefined, messages)) return node
+        return { ...node, data: { ...node.data, hasError: Boolean(messages), errorMessages: messages } }
+      }),
     )
-  }, [errorsKey, setNodes])
+  }, [nodeErrors, setNodes])
 
   useEffect(() => {
     if (!focusNodeId) return
@@ -705,7 +774,7 @@ export function Canvas({
     window.clearTimeout(hintTimerRef.current)
     setArmed(id !== null)
     setNodes((current) =>
-      current.map((node) => (Boolean(node.data.armed) === (node.id === id) ? node : { ...node, data: { ...node.data, armed: node.id === id } })),
+      patchList(current, (node) => (Boolean(node.data.armed) === (node.id === id) ? node : { ...node, data: { ...node.data, armed: node.id === id } })),
     )
     if (id) hintTimerRef.current = window.setTimeout(() => setHint(null), 2800)
   }
@@ -852,10 +921,13 @@ export function Canvas({
         <Controls showInteractive={false} />
         {!readOnly && (
           <Panel position="top-right">
-            <Button variant="outline" size="sm" data-tour="auto-layout" disabled={nodes.length < 2} onClick={autoArrange} title={t('Sắp xếp tự động các node từ trái sang phải', 'Arrange nodes left to right')}>
-              <LayoutIcon className="w-4 h-4" />
-              {t('Tự căn chỉnh', 'Auto layout')}
-            </Button>
+            <div className="cv-actions">
+              <HistoryMenu getVersions={historyVersions} onJump={jumpToVersion} />
+              <Button variant="outline" size="sm" data-tour="auto-layout" disabled={nodes.length < 2} onClick={autoArrange} title={t('Sắp xếp tự động các node từ trái sang phải', 'Arrange nodes left to right')}>
+                <LayoutIcon className="w-4 h-4" />
+                {t('Tự căn chỉnh', 'Auto layout')}
+              </Button>
+            </div>
           </Panel>
         )}
         {nodes.length > 0 && (

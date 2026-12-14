@@ -6,7 +6,8 @@ import { Select } from '@/shared/components/ui/Select'
 import { ChevronIcon, CloseIcon, TableIcon } from '@/shared/components/ui/icons'
 import { useLocale } from '@/shared/hooks/useLocale'
 import { cn } from '@/shared/lib/cn'
-import { useResources } from '@/modules/resources/hooks'
+import { useRefreshResources, useResources } from '@/modules/resources/hooks'
+import { ImportResourceDialog } from '@/modules/resources/components/ImportResourceDialog'
 import { NodeSchema, ParamMeta, SchemaColumn } from '../../types'
 import { DtypeBadge } from './DtypeBadge'
 import {
@@ -428,16 +429,33 @@ function TypedValue({ meta, value, onChange, ctx, placeholder }: SubProps<'value
 function ResourceSelect({ value, onChange, ctx }: SubProps<'resource'>) {
   const { t } = useLocale()
   const { data, isLoading } = useResources(ctx.workspaceId)
+  const refreshResources = useRefreshResources(ctx.workspaceId)
+  const [importing, setImporting] = useState(false)
+  const keys = data?.keys ?? []
+  const nothingYet = !isLoading && keys.length === 0
 
   return (
-    <Select
-      value={typeof value === 'string' ? value : ''}
-      options={(data?.keys ?? []).map((key) => ({ value: key, label: key, icon: <TableIcon /> }))}
-      onChange={onChange}
-      placeholder={t('Chọn một dataset', 'Select a dataset')}
-      emptyText={t('Chưa có dataset nào - hãy nhập từ mục Tài nguyên', 'No datasets yet - import one from the Resources tab')}
-      loading={isLoading}
-    />
+    <>
+      <Select
+        value={typeof value === 'string' ? value : ''}
+        options={keys.map((key) => ({ value: key, label: key, icon: <TableIcon /> }))}
+        onChange={onChange}
+        placeholder={nothingYet ? t('Nhập dataset đầu tiên…', 'Import your first dataset…') : t('Chọn một dataset', 'Select a dataset')}
+        emptyText={t('Chưa có dataset nào - hãy nhập từ mục Tài nguyên', 'No datasets yet - import one from the Resources tab')}
+        loading={isLoading}
+        onEmptyOpen={() => setImporting(true)}
+      />
+      {importing && (
+        <ImportResourceDialog
+          workspaceId={ctx.workspaceId}
+          onClose={() => setImporting(false)}
+          onImported={(key) => {
+            refreshResources()
+            onChange(key)
+          }}
+        />
+      )}
+    </>
   )
 }
 
