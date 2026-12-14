@@ -6,12 +6,12 @@ import { useLocale } from '@/shared/hooks/useLocale'
 import { tr } from '@/shared/lib/i18n'
 import { cn } from '@/shared/lib/cn'
 import { NodeDescriptor } from '@/modules/editor/types'
-import { GraphNode, NodeSchema, ParamMeta } from '../../types'
+import { GraphNode, NodeSchema } from '../../types'
 import { MetaControl, ParamContext } from './ParamControls'
 import { ExpressionField } from './ExpressionField'
 import { BinEditor } from './BinEditor'
 import { SchemaDiff } from './SchemaDiff'
-import { hasSchema, isRecord } from '../lib/params'
+import { isRecord } from '../lib/params'
 import { nodeHint, orderFields, paramInfo, paramLabel, paramLevel, placeholderFor, portLabel } from '../lib/nodeMeta'
 
 interface NodeInspectorProps {
@@ -23,6 +23,7 @@ interface NodeInspectorProps {
   schemaLoading?: boolean
   schemaStale?: boolean
   readOnly?: boolean
+  lockedNotice?: string
   nodeErrors?: string[]
   onChange: (params: Record<string, unknown>) => void
 }
@@ -165,12 +166,6 @@ function FieldShell({
   )
 }
 
-function usesColumns(meta: ParamMeta): boolean {
-  if (meta.kind === 'column' || meta.kind === 'columns') return true
-  if (meta.kind === 'map') return usesColumns(meta.key) || usesColumns(meta.value)
-  return false
-}
-
 export function NodeInspector({
   workspaceId,
   node,
@@ -180,6 +175,7 @@ export function NodeInspector({
   schemaLoading = false,
   schemaStale = false,
   readOnly = false,
+  lockedNotice,
   nodeErrors,
   onChange,
 }: NodeInspectorProps) {
@@ -217,9 +213,8 @@ export function NodeInspector({
   const ports = descriptor?.in_ports && descriptor.in_ports.length > 1 ? descriptor.in_ports : null
   const missing = fields.filter((field) => field.required && !isSet(node.params[field.name])).map((field) => paramLabel(node.type, field.name))
 
-  const needsColumns = Object.values(descriptor?.param_meta ?? {}).some(usesColumns)
-  const missingSchema = needsColumns && !schemaLoading && !hasSchema(nodeSchema)
   const hint = nodeHint(node.type)
+  const shownPorts = lockedNotice ? null : ports
 
   const errorList = nodeErrors ?? []
   const missingShort = missing.length > 2 ? `${missing.slice(0, 2).join(', ')}…` : missing.join(', ')
@@ -331,12 +326,12 @@ export function NodeInspector({
 
   return (
     <div className="insp" data-cat={category}>
-      {(hint || ports) && (
+      {(hint || shownPorts) && (
         <div className="insp-top">
           {hint && <p className="insp-desc">{hint}</p>}
-          {ports && (
+          {shownPorts && (
             <ul className="insp-ports">
-              {ports.map((port) => {
+              {shownPorts.map((port) => {
                 const columns = nodeSchema?.inputs[port]
                 return (
                   <li key={port} className={cn(!columns && 'off')}>
@@ -351,41 +346,46 @@ export function NodeInspector({
       )}
 
       <div className="insp-scroll thin-scrollbar">
-        {missingSchema && (
-          <p className="insp-note">{t('Nối và thiết lập bước phía trước để chọn cột từ danh sách.', 'Connect and set up the previous step to pick columns from a list.')}</p>
-        )}
-        {!descriptor ? (
-          <p className="dock-empty">{t('Loại node này hiện không khả dụng.', 'This node type is not available.')}</p>
-        ) : mainFields.length === 0 && moreFields.length === 0 ? (
-          <p className="dock-empty">{t('Node này không cần thiết lập tham số nào.', 'Nothing to set up for this node.')}</p>
+        {lockedNotice ? (
+          <p className="insp-note err" role="alert">
+            {lockedNotice}
+          </p>
         ) : (
-          <fieldset disabled={readOnly} className="insp-grid border-0 m-0 min-w-0">
-            {mainFields.map(renderField)}
-            {moreFields.length > 0 && (
-              <div className="insp-more">
-                <button type="button" className="insp-more-toggle" aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>
-                  <ChevronIcon className={cn('chev', moreOpen && 'open')} />
-                  <span>{t('Tùy chọn thêm', 'More options')}</span>
-                  {moreInUse > 0 && <em>{t(`đã đặt ${moreInUse}`, `${moreInUse} set`)}</em>}
-                </button>
-                {moreOpen && <div className="insp-more-body">{moreFields.map(renderField)}</div>}
-              </div>
+          <>
+            {!descriptor ? (
+              <p className="dock-empty">{t('Loại node này hiện không khả dụng.', 'This node type is not available.')}</p>
+            ) : mainFields.length === 0 && moreFields.length === 0 ? (
+              <p className="dock-empty">{t('Node này không cần thiết lập tham số nào.', 'Nothing to set up for this node.')}</p>
+            ) : (
+              <fieldset disabled={readOnly} className="insp-grid border-0 m-0 min-w-0">
+                {mainFields.map(renderField)}
+                {moreFields.length > 0 && (
+                  <div className="insp-more">
+                    <button type="button" className="insp-more-toggle" aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>
+                      <ChevronIcon className={cn('chev', moreOpen && 'open')} />
+                      <span>{t('Tùy chọn thêm', 'More options')}</span>
+                      {moreInUse > 0 && <em>{t(`đã đặt ${moreInUse}`, `${moreInUse} set`)}</em>}
+                    </button>
+                    {(moreOpen || readOnly) && <div className="insp-more-body">{moreFields.map(renderField)}</div>}
+                  </div>
+                )}
+              </fieldset>
             )}
-          </fieldset>
-        )}
-        {descriptor && (
-          <SchemaDiff
-            schema={nodeSchema}
-            inPorts={descriptor.in_ports}
-            failed={Boolean(nodeErrors?.length)}
-            blocked={missing.length > 0 || Boolean(formulaNote)}
-            loading={schemaLoading}
-            stale={schemaStale}
-          />
+            {descriptor && (
+              <SchemaDiff
+                schema={nodeSchema}
+                inPorts={descriptor.in_ports}
+                failed={Boolean(nodeErrors?.length)}
+                blocked={missing.length > 0 || Boolean(formulaNote)}
+                loading={schemaLoading}
+                stale={schemaStale}
+              />
+            )}
+          </>
         )}
       </div>
 
-      {descriptor && fields.length > 0 && (
+      {descriptor && fields.length > 0 && !lockedNotice && (
         <div className={cn('insp-foot', status.warn && 'warn')} role="status">
           {status.warn ? <AlertIcon /> : <CheckIcon />}
           {expandable ? (

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/shared/components/ui/Button'
-import { PlayIcon } from '@/shared/components/ui/icons'
+import { PlayOutlineIcon } from '@/shared/components/ui/icons'
 import { useLocale } from '@/shared/hooks/useLocale'
 import { cn } from '@/shared/lib/cn'
 import { DockState } from '@/modules/editor/components/DockState'
@@ -66,7 +66,7 @@ export function RunHistoryPanel({ workspaceId, readOnly = false, focusRunId = nu
 
   if (empty) {
     return (
-      <DockState icon={<PlayIcon />} title={t('Chưa chạy lượt nào', 'No run yet')}>
+      <DockState icon={<PlayOutlineIcon />} title={t('Chưa chạy lượt nào', 'No run yet')}>
         {t(
           <>
             Nhấn <b className="dock-hl">Chạy</b> để thực thi pipeline và theo dõi trực tiếp tại đây.

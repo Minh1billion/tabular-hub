@@ -104,10 +104,11 @@ interface NodeTipProps {
   descriptor?: NodeDescriptor
   params?: Record<string, unknown>
   hasError?: boolean
+  blocked?: boolean
   errorMessages?: string[]
 }
 
-export function NodeTip({ rect, prefer = 'below', label, nodeType, category, descriptor, params, hasError, errorMessages }: NodeTipProps) {
+export function NodeTip({ rect, prefer = 'below', label, nodeType, category, descriptor, params, hasError, blocked, errorMessages }: NodeTipProps) {
   const { t } = useLocale()
   const ref = useRef<HTMLDivElement>(null)
   const [position, setPosition] = useState<Position | null>(null)
@@ -206,6 +207,10 @@ export function NodeTip({ rect, prefer = 'below', label, nodeType, category, des
           </div>
         </div>
       </div>
+
+      {blocked && (
+        <div className="ntip-warn">{t('Bước phía trước đang lỗi nên node này chưa thể chạy.', 'A previous step has an error, so this node cannot run yet.')}</div>
+      )}
 
       {hasError && (
         <div className="ntip-warn">

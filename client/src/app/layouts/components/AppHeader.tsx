@@ -44,13 +44,13 @@ export function AppHeader({ slotRef }: AppHeaderProps) {
           <GridIcon className="w-4 h-4" />
           <span className="nav-label">Workspaces</span>
         </Link>
-        {billing_enabled && (
+        {billing_enabled && !(isMobile && inWorkspaceEditor) && (
           <Link to="/billing" aria-label={plansLabel} aria-current={inBilling ? 'page' : undefined}>
             <CardIcon className="w-4 h-4" />
             <span className="nav-label">{plansLabel}</span>
           </Link>
         )}
-        {inWorkspaces && (
+        {(inWorkspaces || inBilling) && (
           <Link to="/guide" aria-label={guideLabel}>
             <BookIcon className="w-4 h-4" />
             <span className="nav-label">{guideLabel}</span>

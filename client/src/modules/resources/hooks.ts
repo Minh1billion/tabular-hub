@@ -51,6 +51,14 @@ export function useResourcePreview(workspaceId: string, key: string, limit: numb
   })
 }
 
+export function useRefreshResources(workspaceId: string) {
+  const queryClient = useQueryClient()
+  return useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: resourcesQueryKey(workspaceId) })
+    queryClient.invalidateQueries({ queryKey: workspacesQueryKey, exact: true })
+  }, [queryClient, workspaceId])
+}
+
 export function useImportResource(workspaceId: string) {
   const queryClient = useQueryClient()
   const [progress, setProgress] = useState(0)

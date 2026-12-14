@@ -1,13 +1,11 @@
 import { useMemo, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
 import { cn } from '@/shared/lib/cn'
 import { ConfirmDialog } from '@/shared/components/ui/ConfirmDialog'
 import { IconButton } from '@/shared/components/ui/IconButton'
 import { Input } from '@/shared/components/ui/Input'
 import { ExportIcon, PlusIcon, TableIcon, TrashIcon } from '@/shared/components/ui/icons'
 import { useLocale } from '@/shared/hooks/useLocale'
-import { resourcesQueryKey, useDeleteResource, useResources } from '../hooks'
-import { workspacesQueryKey } from '@/modules/workspace/hooks'
+import { useDeleteResource, useRefreshResources, useResources } from '../hooks'
 import { usePaletteDrag } from '@/modules/editor/nodes/lib/usePaletteDrag'
 import { ExportResourceDialog } from './ExportResourceDialog'
 import { ImportResourceDialog } from './ImportResourceDialog'
@@ -93,7 +91,7 @@ function ResourceItem({ resourceKey, active, deleting, readOnly = false, onSelec
 
 export function ResourceSidebarList({ workspaceId, activeKey, readOnly = false, onSelect, onDeleted }: ResourceSidebarListProps) {
   const { t } = useLocale()
-  const queryClient = useQueryClient()
+  const refreshResources = useRefreshResources(workspaceId)
   const { data: resources, isLoading } = useResources(workspaceId)
   const deleteResource = useDeleteResource(workspaceId)
   const [isImporting, setIsImporting] = useState(false)
@@ -182,10 +180,7 @@ export function ResourceSidebarList({ workspaceId, activeKey, readOnly = false, 
         <ImportResourceDialog
           workspaceId={workspaceId}
           onClose={() => setIsImporting(false)}
-          onImported={() => {
-            queryClient.invalidateQueries({ queryKey: resourcesQueryKey(workspaceId) })
-            queryClient.invalidateQueries({ queryKey: workspacesQueryKey, exact: true })
-          }}
+          onImported={refreshResources}
         />
       )}
 
