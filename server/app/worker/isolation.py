@@ -60,15 +60,47 @@ def memory_limit_message(limit_bytes: int) -> str:
 def _on_sigterm(signum, frame):
     raise SystemExit(143)
 
-def _child_main(conn, cancel_event, payload: dict[str, Any]) -> None:
+class _CommitGate:
+    def __init__(self, ctx, cancel_event) -> None:
+        self.cancel_event = cancel_event
+        self._lock = ctx.Lock()
+        self._committing = ctx.Value("b", 0, lock=False)
+        self._stopping = ctx.Value("b", 0, lock=False)
+
+    def __call__(self, revocable: bool) -> bool:
+        with self._lock:
+            if self._stopping.value or (revocable and self.cancel_event.is_set()):
+                return False
+            self._committing.value = 1
+            return True
+
+    @property
+    def committing(self) -> bool:
+        return bool(self._committing.value)
+
+    def terminate(self, proc, *, force: bool = False) -> bool:
+        with self._lock:
+            if self._committing.value and not force:
+                return False
+            self._stopping.value = 1
+            if proc.is_alive():
+                proc.terminate()
+            return True
+
+def _child_main(conn, gate: _CommitGate, payload: dict[str, Any]) -> None:
     signal.signal(signal.SIGTERM, _on_sigterm)
     try:
+        if payload["executor"] == DEFAULT_EXECUTOR:
+            from app.core.engine import scope_to_run
+
+            scope_to_run(payload["run_id"])
         executor = _resolve(payload["executor"])
         events = executor(
             kind=payload["kind"],
             spec=payload["spec"],
             bucket=payload["bucket"],
-            cancel_check=cancel_event.is_set,
+            cancel_check=gate.cancel_event.is_set,
+            commit_gate=gate,
         )
         for event in events:
             conn.send(event)
@@ -81,13 +113,19 @@ def _child_main(conn, cancel_event, payload: dict[str, Any]) -> None:
     finally:
         conn.close()
 
-def _stop_process(proc, term_grace: float) -> None:
-    if proc.is_alive():
-        proc.terminate()
-        proc.join(term_grace)
+def _wait_stopped(proc, term_grace: float) -> None:
+    proc.join(term_grace)
     if proc.is_alive():
         proc.kill()
         proc.join(5)
+
+def _purge_run_journal(run_id: str) -> None:
+    from app.core.engine import purge_run_journal
+
+    try:
+        purge_run_journal(run_id)
+    except Exception:
+        logger.warning("failed to purge temporary files of run %s", run_id, exc_info=True)
 
 def run_in_subprocess(
     *,
@@ -117,9 +155,14 @@ def run_in_subprocess(
     ctx = multiprocessing.get_context("spawn")
     parent_conn, child_conn = ctx.Pipe(duplex=False)
     cancel_event = ctx.Event()
+    gate = _CommitGate(ctx, cancel_event)
     proc = ctx.Process(
         target=_child_main,
-        args=(child_conn, cancel_event, {"executor": executor, "kind": kind, "spec": spec, "bucket": bucket}),
+        args=(
+            child_conn,
+            gate,
+            {"executor": executor, "kind": kind, "spec": spec, "bucket": bucket, "run_id": run_id},
+        ),
         name=f"run-{run_id}",
         daemon=True,
     )
@@ -134,6 +177,24 @@ def run_in_subprocess(
     memory_strikes = 0
     wait = min(poll_interval, settings.RUN_MEMORY_POLL_SECONDS) if memory_limit_bytes else poll_interval
     terminal_seen = False
+    finished = False
+    commit_seen: float | None = None
+    deferred_logged = False
+
+    def stop(now: float) -> bool:
+        nonlocal commit_seen, deferred_logged
+        expired = False
+        if gate.committing:
+            if commit_seen is None:
+                commit_seen = now
+            expired = now - commit_seen >= settings.RUN_COMMIT_GRACE_SECONDS
+        if not gate.terminate(proc, force=expired):
+            if not deferred_logged:
+                deferred_logged = True
+                logger.info("run %s is committing its outputs, stopping it once they are published", run_id)
+            return False
+        _wait_stopped(proc, term_grace)
+        return True
 
     try:
         while True:
@@ -144,7 +205,8 @@ def run_in_subprocess(
                 exceeded, memory_strikes = memory_breach(used, memory_limit_bytes, memory_strikes, settings.RUN_MEMORY_BREACH_POLLS)
                 if exceeded:
                     logger.warning("run %s used %s of memory (limit %s), killing it", run_id, format_bytes(used), format_bytes(memory_limit_bytes))
-                    _stop_process(proc, term_grace)
+                    gate.terminate(proc, force=True)
+                    _wait_stopped(proc, term_grace)
                     yield _event("failed", error=memory_limit_message(memory_limit_bytes), error_type="MemoryLimitExceeded")
                     return
             if now - last_check >= poll_interval:
@@ -158,14 +220,12 @@ def run_in_subprocess(
                     if requested:
                         cancel_event.set()
                         cancel_deadline = now + cancel_grace
-                if cancel_deadline is not None and now >= cancel_deadline:
+                if cancel_deadline is not None and now >= cancel_deadline and stop(now):
                     logger.warning("run %s ignored cancellation for %ss, killing it", run_id, cancel_grace)
-                    _stop_process(proc, term_grace)
                     yield _event("cancelled", data={"execution_id": None, "processed": None, "total": None, "forced": True})
                     return
-                if now >= deadline:
+                if now >= deadline and stop(now):
                     logger.warning("run %s exceeded %ss, killing it", run_id, max_seconds)
-                    _stop_process(proc, term_grace)
                     yield _event(
                         "failed",
                         error=f"Run exceeded the {max_seconds:g}s time limit and was stopped",
@@ -180,12 +240,14 @@ def run_in_subprocess(
                     break
                 if isinstance(message, dict) and _CONTROL in message:
                     if message[_CONTROL] == "done":
+                        finished = True
                         break
                     yield _event("failed", error=message["error"], error_type=message["error_type"])
                     return
                 yield message
                 if message.get("event") in _TERMINAL:
                     terminal_seen = True
+                    finished = True
                     break
             elif not proc.is_alive() and not parent_conn.poll(0):
                 break
@@ -200,5 +262,10 @@ def run_in_subprocess(
                 error_type="ProcessCrashed",
             )
     finally:
-        _stop_process(proc, term_grace)
+        if not finished and gate.committing and proc.is_alive():
+            proc.join(settings.RUN_COMMIT_GRACE_SECONDS)
+        gate.terminate(proc, force=True)
+        _wait_stopped(proc, term_grace)
         parent_conn.close()
+        if executor == DEFAULT_EXECUTOR:
+            _purge_run_journal(run_id)

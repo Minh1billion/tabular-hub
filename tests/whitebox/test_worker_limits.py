@@ -30,13 +30,13 @@ LIMITS = {
 # ---- run memory limit (real subprocess, needs Linux /proc) --------------------------------------
 
 
-def hog(*, kind, spec, bucket, cancel_check):
+def hog(*, kind, spec, bucket, cancel_check, commit_gate=None):
     block = b"x" * (300 * MB)
     time.sleep(30)
     yield {"event": "completed", "ts": "2026-01-01T00:00:00+00:00", "size": len(block)}
 
 
-def light(*, kind, spec, bucket, cancel_check):
+def light(*, kind, spec, bucket, cancel_check, commit_gate=None):
     yield {"event": "completed", "ts": "2026-01-01T00:00:00+00:00"}
 
 
