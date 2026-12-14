@@ -2,13 +2,14 @@ import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from '
 import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useDebounce } from '@/shared/hooks/useDebounce'
+import { useHold } from '@/shared/hooks/useHold'
 import { useIsMobile } from '@/shared/hooks/useIsMobile'
 import { useLocale } from '@/shared/hooks/useLocale'
 import { tr } from '@/shared/lib/i18n'
 import { ApiError } from '@/shared/lib/api-client'
 import { Badge } from '@/shared/components/ui/Badge'
 import { Button } from '@/shared/components/ui/Button'
-import { AlertIcon, BracesIcon, CompassIcon, CopyIcon, DownloadIcon, KeyboardIcon, PlayIcon, ShareIcon, TableIcon, UploadIcon } from '@/shared/components/ui/icons'
+import { AlertIcon, BracesIcon, CompassIcon, CopyIcon, DownloadIcon, KeyboardIcon, PlayIcon, PlayOutlineIcon, ShareIcon, TableIcon, UploadIcon } from '@/shared/components/ui/icons'
 import { IconButton } from '@/shared/components/ui/IconButton'
 import { cn } from '@/shared/lib/cn'
 import { useUpdateWorkspace, useWorkspace, workspaceQueryKey, workspacesQueryKey } from '@/modules/workspace/hooks'
@@ -46,6 +47,7 @@ import { bind } from '../shortcuts'
 import { useHotkeys } from '@/shared/hooks/useHotkeys'
 import { hasPendingFormula } from '../nodes/components/FormulaBuilder'
 import { NodeInspector } from '../nodes/components/NodeInspector'
+import { blockedNodes, inputsReady, isSourceType } from '../nodes/lib/source'
 import { InspectorTitle } from '../components/InspectorTitle'
 import { categoryOf } from '../nodes/category'
 import { shortErrorMessage } from '../lib/errors'
@@ -77,6 +79,7 @@ export function EditorPage() {
   const { t } = useLocale()
   const { data: workspace, isLoading, isError: workspaceFailed, error: workspaceError } = useWorkspace(workspaceId)
   const updateWorkspace = useUpdateWorkspace(workspaceId)
+  const saving = useHold(updateWorkspace.isPending, 600)
   const { data: nodeLibrary, isPending: libraryPending } = useNodeLibrary(workspaceId)
 
   const queryClient = useQueryClient()
@@ -532,6 +535,16 @@ export function EditorPage() {
   }, [nodeLibrary])
 
   const errorGroups = useMemo(() => (spec && validation && !validation.valid ? groupErrors(spec, validation.errors) : null), [spec, validation])
+  const nodeErrors = useMemo(() => {
+    const result: Record<string, string[]> = {}
+    if (validation && !validation.valid) {
+      for (const error of validation.errors) {
+        if (error.node_id) (result[error.node_id] ??= []).push(shortErrorMessage(error.message))
+      }
+    }
+    return result
+  }, [validation])
+  const blockedIds = useMemo(() => blockedNodes(spec?.connections ?? [], Object.keys(nodeErrors)), [spec?.connections, nodeErrors])
 
   if (workspaceFailed) {
     const accessLost = workspaceError instanceof ApiError && workspaceError.status === 403
@@ -565,19 +578,18 @@ export function EditorPage() {
     )
   }
 
-  const nodeErrors: Record<string, string[]> = {}
-  if (validation && !validation.valid) {
-    for (const error of validation.errors) {
-      if (error.node_id) (nodeErrors[error.node_id] ??= []).push(shortErrorMessage(error.message))
-    }
-  }
-
   const selectedNode = selectedNodeId && lockHolders[lockKey('node', selectedNodeId)] ? null : spec.nodes.find((n) => n.id === selectedNodeId) ?? null
   const tourHidesInspector = Boolean(currentTourStep?.hideInspector || (currentTourStep?.nodeType && selectedNode?.type !== currentTourStep.nodeType))
   const selectedMeta = selectedNode ? descriptorFor.get(selectedNode.type) : undefined
   const selectedSchema = selectedNode ? graphSchema?.nodes?.[selectedNode.id] : undefined
+  const upstreamBlocked = Boolean(
+    selectedNode &&
+      !isSourceType(selectedNode.type) &&
+      !schemaLoading &&
+      (blockedIds.has(selectedNode.id) || !inputsReady(selectedSchema, selectedMeta?.descriptor.in_ports)),
+  )
+  const inspectorLocked = readOnly || upstreamBlocked
   const validationStatus: ValidationStatus = validateSpec.isPending ? 'checking' : validateSpec.isError ? 'failed' : validation ? 'ready' : 'idle'
-  const saving = updateWorkspace.isPending
 
   async function copySpecJson() {
     if (!spec) return
@@ -658,7 +670,7 @@ export function EditorPage() {
     {
       id: 'run',
       label: t('Chạy', 'Run'),
-      icon: <PlayIcon />,
+      icon: <PlayOutlineIcon />,
       content: <RunHistoryPanel key={workspaceId} workspaceId={workspaceId} readOnly={readOnly} focusRunId={activeRun?.id ?? null} />,
     },
     {
@@ -734,6 +746,7 @@ export function EditorPage() {
           onSpecChange={handleSpecChange}
           nodeLibrary={nodeLibrary}
           nodeErrors={nodeErrors}
+          blockedIds={blockedIds}
           focusNodeId={focusNodeId}
           highlightNodeId={hoverNodeId}
           runInfo={overlay.nodes}
@@ -769,8 +782,8 @@ export function EditorPage() {
                 key={selectedNode.id}
                 node={selectedNode}
                 category={selectedMeta?.category ?? 'Transform'}
-                readOnly={readOnly}
-                onRename={(name) => !readOnly && actionsRef.current?.rename(selectedNode.id, name)}
+                readOnly={inspectorLocked}
+                onRename={(name) => !inspectorLocked && actionsRef.current?.rename(selectedNode.id, name)}
               />
             }
             onClose={() => actionsRef.current?.deselect()}
@@ -784,9 +797,10 @@ export function EditorPage() {
               nodeSchema={selectedSchema}
               schemaLoading={schemaLoading}
               schemaStale={schemaStale}
-              readOnly={readOnly}
+              readOnly={inspectorLocked}
+              lockedNotice={upstreamBlocked ? t('Node này chỉ chỉnh sửa được khi bước phía trước hợp lệ.', 'This node can be edited once the previous step is valid.') : undefined}
               nodeErrors={nodeErrors[selectedNode.id]}
-              onChange={(params) => !readOnly && actionsRef.current?.updateParams(selectedNode.id, params)}
+              onChange={(params) => !inspectorLocked && actionsRef.current?.updateParams(selectedNode.id, params)}
             />
           </FloatingInspector>
         )}

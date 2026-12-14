@@ -19,6 +19,7 @@ interface SelectProps {
   emptyText?: string
   searchable?: boolean
   loading?: boolean
+  onEmptyOpen?: () => void
   disabled?: boolean
   className?: string
   ariaLabel?: string
@@ -37,7 +38,7 @@ const MENU_MIN_WITH_HINT = 240
 const GAP = 6
 const EDGE = 8
 
-export function Select({ value, options, onChange, placeholder, emptyText, searchable, loading, disabled, className, ariaLabel }: SelectProps) {
+export function Select({ value, options, onChange, placeholder, emptyText, searchable, loading, onEmptyOpen, disabled, className, ariaLabel }: SelectProps) {
   const { t } = useLocale()
   const resolvedPlaceholder = placeholder ?? t('Chọn…', 'Select…')
   const resolvedEmptyText = emptyText ?? t('Không có tùy chọn', 'No options')
@@ -66,6 +67,10 @@ export function Select({ value, options, onChange, placeholder, emptyText, searc
   }
 
   function openMenu() {
+    if (onEmptyOpen && !loading && options.length === 0) {
+      onEmptyOpen()
+      return
+    }
     const rect = triggerRef.current?.getBoundingClientRect()
     if (!rect) return
     const below = window.innerHeight - rect.bottom - GAP - EDGE

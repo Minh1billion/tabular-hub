@@ -6,14 +6,14 @@ import { Select } from '@/shared/components/ui/Select'
 import { ChevronIcon, CloseIcon, TableIcon } from '@/shared/components/ui/icons'
 import { useLocale } from '@/shared/hooks/useLocale'
 import { cn } from '@/shared/lib/cn'
-import { useResources } from '@/modules/resources/hooks'
+import { useRefreshResources, useResources } from '@/modules/resources/hooks'
+import { ImportResourceDialog } from '@/modules/resources/components/ImportResourceDialog'
 import { NodeSchema, ParamMeta, SchemaColumn } from '../../types'
 import { DtypeBadge } from './DtypeBadge'
 import {
   asStringList,
   emptyColumnsText,
   firstColumn,
-  hasSchema,
   inputColumns,
   isRecord,
   matchesDtype,
@@ -103,13 +103,11 @@ function GripIcon() {
 interface OrderedRowsProps {
   items: string[]
   onChange: (items: string[]) => void
-  numbered: boolean
-  movable: boolean
-  columns?: Map<string, SchemaColumn>
-  isGone?: (name: string) => boolean
+  columns: Map<string, SchemaColumn>
+  isGone: (name: string) => boolean
 }
 
-function OrderedRows({ items, onChange, numbered, movable, columns, isGone }: OrderedRowsProps) {
+function OrderedRows({ items, onChange, columns, isGone }: OrderedRowsProps) {
   const { t } = useLocale()
   const [dragFrom, setDragFrom] = useState<number | null>(null)
   const [dragOver, setDragOver] = useState<number | null>(null)
@@ -124,13 +122,13 @@ function OrderedRows({ items, onChange, numbered, movable, columns, isGone }: Or
   return (
     <ol className="ol">
       {items.map((name, index) => {
-        const column = columns?.get(name)
-        const gone = isGone?.(name) ?? false
+        const column = columns.get(name)
+        const gone = isGone(name)
         return (
           <li
             key={name}
             className={cn('ol-row', gone && 'gone', dragFrom === index && 'dragging', dragOver === index && dragFrom !== index && 'over')}
-            draggable={movable}
+            draggable
             onDragStart={(event) => {
               if (isInsideDisabledFieldset(event.currentTarget)) {
                 event.preventDefault()
@@ -152,24 +150,20 @@ function OrderedRows({ items, onChange, numbered, movable, columns, isGone }: Or
             }}
             onDragEnd={endDrag}
           >
-            {movable && <GripIcon />}
-            {numbered && <span className="ol-num">{index + 1}</span>}
+            <GripIcon />
+            <span className="ol-num">{index + 1}</span>
             <span className="ol-name" title={name}>
               {name}
             </span>
             {column && <DtypeBadge column={column} />}
             {gone && <span className="cols-type">{t('thiếu', 'missing')}</span>}
             <span className="ol-tools">
-              {movable && (
-                <>
-                  <IconButton size="sm" flat className="ol-up" tip={t('Lên trên', 'Move up')} disabled={index === 0} onClick={() => onChange(moveItem(items, index, index - 1))}>
-                    <ChevronIcon />
-                  </IconButton>
-                  <IconButton size="sm" flat tip={t('Xuống dưới', 'Move down')} disabled={index === items.length - 1} onClick={() => onChange(moveItem(items, index, index + 1))}>
-                    <ChevronIcon />
-                  </IconButton>
-                </>
-              )}
+              <IconButton size="sm" flat className="ol-up" tip={t('Lên trên', 'Move up')} disabled={index === 0} onClick={() => onChange(moveItem(items, index, index - 1))}>
+                <ChevronIcon />
+              </IconButton>
+              <IconButton size="sm" flat tip={t('Xuống dưới', 'Move down')} disabled={index === items.length - 1} onClick={() => onChange(moveItem(items, index, index + 1))}>
+                <ChevronIcon />
+              </IconButton>
               <IconButton size="sm" flat tip={t(`Gỡ ${name}`, `Remove ${name}`)} onClick={() => onChange(items.filter((item) => item !== name))}>
                 <CloseIcon />
               </IconButton>
@@ -181,70 +175,9 @@ function OrderedRows({ items, onChange, numbered, movable, columns, isGone }: Or
   )
 }
 
-function TextAdder({ existing, onAdd, placeholder }: { existing: string[]; onAdd: (items: string[]) => void; placeholder: string }) {
-  const [draft, setDraft] = useState('')
-
-  function commit(text: string) {
-    const parts = text
-      .split(/[,\n]/)
-      .map((item) => item.trim())
-      .filter(Boolean)
-    const fresh = parts.filter((item, index) => parts.indexOf(item) === index && !existing.includes(item))
-    if (fresh.length > 0) onAdd(fresh)
-    setDraft('')
-  }
-
-  return (
-    <Input
-      value={draft}
-      placeholder={placeholder}
-      onChange={(event) => {
-        const next = event.target.value
-        if (next.includes(',')) commit(next)
-        else setDraft(next)
-      }}
-      onKeyDown={(event) => {
-        if (event.key !== 'Enter') return
-        event.preventDefault()
-        commit(draft)
-      }}
-      onBlur={() => {
-        if (draft.trim() !== '') commit(draft)
-      }}
-    />
-  )
-}
-
-interface ListInputProps {
-  value: unknown
-  onChange: (value: unknown) => void
-  numbered: boolean
-  movable: boolean
-}
-
-function ListInput({ value, onChange, numbered, movable }: ListInputProps) {
-  const { t } = useLocale()
-  const items = asStringList(value)
-
-  return (
-    <div className="ol-wrap">
-      <OrderedRows items={items} onChange={onChange} numbered={numbered} movable={movable} />
-      <TextAdder
-        existing={items}
-        onAdd={(fresh) => onChange([...items, ...fresh])}
-        placeholder={items.length > 0 ? t('Thêm cột khác, nhấn Enter', 'Add another column, press Enter') : t('Gõ tên cột rồi nhấn Enter', 'Type a column name, press Enter')}
-      />
-    </div>
-  )
-}
-
 function ColumnSelect({ meta, value, onChange, ctx, placeholder, exclude }: SubProps<'column'>) {
   const { t } = useLocale()
   const current = typeof value === 'string' ? value : ''
-
-  if (!hasSchema(ctx.schema) && !ctx.loading) {
-    return <Input value={current} placeholder={t('Tên cột', 'Column name')} onChange={(e) => onChange(e.target.value)} />
-  }
 
   const options = inputColumns(ctx.schema, meta.scope, ctx.inPorts)
     .filter((column) => matchesDtype(column, meta.dtype) && !exclude?.has(column.name))
@@ -265,10 +198,6 @@ function ColumnSelect({ meta, value, onChange, ctx, placeholder, exclude }: SubP
 function ColumnChips({ meta, value, onChange, ctx }: SubProps<'columns'>) {
   const { t } = useLocale()
   const selected = asStringList(value)
-
-  if (!hasSchema(ctx.schema) && !ctx.loading) {
-    return <ListInput value={value} onChange={onChange} numbered={false} movable={false} />
-  }
 
   const columns = inputColumns(ctx.schema, meta.scope, ctx.inPorts)
   const known = new Set(columns.map((column) => column.name))
@@ -306,10 +235,6 @@ function OrderedColumns({ meta, value, onChange, ctx }: SubProps<'columns'>) {
   const { t } = useLocale()
   const selected = asStringList(value)
 
-  if (!hasSchema(ctx.schema) && !ctx.loading) {
-    return <ListInput value={value} onChange={onChange} numbered movable />
-  }
-
   const columns = inputColumns(ctx.schema, meta.scope, ctx.inPorts)
   const byName = new Map(columns.map((column) => [column.name, column]))
   const available = columns.filter((column) => matchesDtype(column, meta.dtype) && !selected.includes(column.name))
@@ -317,7 +242,7 @@ function OrderedColumns({ meta, value, onChange, ctx }: SubProps<'columns'>) {
 
   return (
     <div className="ol-wrap">
-      <OrderedRows items={selected} onChange={onChange} numbered movable columns={byName} isGone={(name) => !ctx.loading && !byName.has(name)} />
+      <OrderedRows items={selected} onChange={onChange} columns={byName} isGone={(name) => !ctx.loading && !byName.has(name)} />
       <Select
         value=""
         options={options}
@@ -358,10 +283,6 @@ function ColumnPicker({ meta, value, onChange, ctx, field }: SubProps<'columns'>
 
   if (display === 'chips') {
     return <ColumnChips meta={meta} value={value} onChange={onChange} ctx={ctx} field={field} />
-  }
-
-  if (!hasSchema(ctx.schema) && !ctx.loading) {
-    return <ListInput value={value} onChange={onChange} numbered={false} movable={false} />
   }
 
   const columns = inputColumns(ctx.schema, meta.scope, ctx.inPorts)
@@ -508,16 +429,33 @@ function TypedValue({ meta, value, onChange, ctx, placeholder }: SubProps<'value
 function ResourceSelect({ value, onChange, ctx }: SubProps<'resource'>) {
   const { t } = useLocale()
   const { data, isLoading } = useResources(ctx.workspaceId)
+  const refreshResources = useRefreshResources(ctx.workspaceId)
+  const [importing, setImporting] = useState(false)
+  const keys = data?.keys ?? []
+  const nothingYet = !isLoading && keys.length === 0
 
   return (
-    <Select
-      value={typeof value === 'string' ? value : ''}
-      options={(data?.keys ?? []).map((key) => ({ value: key, label: key, icon: <TableIcon /> }))}
-      onChange={onChange}
-      placeholder={t('Chọn một dataset', 'Select a dataset')}
-      emptyText={t('Chưa có dataset nào - hãy nhập từ mục Tài nguyên', 'No datasets yet - import one from the Resources tab')}
-      loading={isLoading}
-    />
+    <>
+      <Select
+        value={typeof value === 'string' ? value : ''}
+        options={keys.map((key) => ({ value: key, label: key, icon: <TableIcon /> }))}
+        onChange={onChange}
+        placeholder={nothingYet ? t('Nhập dataset đầu tiên…', 'Import your first dataset…') : t('Chọn một dataset', 'Select a dataset')}
+        emptyText={t('Chưa có dataset nào - hãy nhập từ mục Tài nguyên', 'No datasets yet - import one from the Resources tab')}
+        loading={isLoading}
+        onEmptyOpen={() => setImporting(true)}
+      />
+      {importing && (
+        <ImportResourceDialog
+          workspaceId={ctx.workspaceId}
+          onClose={() => setImporting(false)}
+          onImported={(key) => {
+            refreshResources()
+            onChange(key)
+          }}
+        />
+      )}
+    </>
   )
 }
 
