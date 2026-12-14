@@ -19,6 +19,7 @@ export interface PipelineNodeData {
   params: Record<string, unknown>
   descriptor?: NodeDescriptor
   hasError?: boolean
+  blocked?: boolean
   errorMessages?: string[]
   highlighted?: boolean
   runStatus?: NodeRunStatus
@@ -36,7 +37,7 @@ export interface PipelineNodeData {
 export function PipelineNode({ id, data, selected, dragging }: NodeProps) {
   const { t, dateLocale } = useLocale()
   const nodeData = data as PipelineNodeData
-  const { label, nodeType, category = 'Transform', params, descriptor, hasError, errorMessages, highlighted, armed, lockedBy, onRename, renameSignal, readOnly, runStatus, runProcessed, runTotal, runStale } = nodeData
+  const { label, nodeType, category = 'Transform', params, descriptor, hasError, blocked, errorMessages, highlighted, armed, lockedBy, onRename, renameSignal, readOnly, runStatus, runProcessed, runTotal, runStale } = nodeData
   const locked = Boolean(lockedBy) || Boolean(readOnly)
   const { rect, show, hide } = useHoverRect()
   const [isEditing, setIsEditing] = useState(false)
@@ -90,7 +91,7 @@ export function PipelineNode({ id, data, selected, dragging }: NodeProps) {
 
   return (
     <div
-      className={cn('nx', selected && 'selected', hasError && 'error', needsSetup && 'setup', highlighted && 'hl', Boolean(lockedBy) && 'locked', runStatus && `run-${runStatus}`, runStale && 'run-stale')}
+      className={cn('nx', selected && 'selected', hasError && 'error', blocked && 'blocked', needsSetup && 'setup', highlighted && 'hl', Boolean(lockedBy) && 'locked', runStatus && `run-${runStatus}`, runStale && 'run-stale')}
       style={lockedBy ? ({ '--lock': lockedBy.color } as CSSProperties) : undefined}
       data-cat={category}
       data-tour={`canvas-node-${nodeType}`}
@@ -192,7 +193,7 @@ export function PipelineNode({ id, data, selected, dragging }: NodeProps) {
       )}
 
       {rect && !isEditing && !dragging && !armed && (
-        <NodeTip rect={rect} label={label} nodeType={nodeType} category={category} descriptor={descriptor} params={params} hasError={hasError} errorMessages={errorMessages} />
+        <NodeTip rect={rect} label={label} nodeType={nodeType} category={category} descriptor={descriptor} params={params} hasError={hasError} blocked={blocked} errorMessages={errorMessages} />
       )}
     </div>
   )

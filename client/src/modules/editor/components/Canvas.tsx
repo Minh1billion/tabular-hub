@@ -165,6 +165,7 @@ interface CanvasProps {
   onSpecChange: (spec: GraphSpec) => void
   nodeLibrary?: NodeLibrary
   nodeErrors?: Record<string, string[]>
+  blockedIds?: ReadonlySet<string>
   focusNodeId?: string | null
   highlightNodeId?: string | null
   runInfo?: Record<string, NodeRunInfo>
@@ -186,6 +187,7 @@ export function Canvas({
   onSpecChange,
   nodeLibrary,
   nodeErrors,
+  blockedIds,
   focusNodeId,
   highlightNodeId,
   runInfo,
@@ -732,15 +734,24 @@ export function Canvas({
     () =>
       nodes.map((node) => {
         const info = runInfo?.[node.id]
-        if (!info) return node
-        return { ...node, data: { ...node.data, runStatus: info.status, runProcessed: info.processed, runTotal: info.total, runStale: info.stale } }
+        const blocked = Boolean(blockedIds?.has(node.id))
+        if (!info && !blocked) return node
+        const data = info ? { ...node.data, runStatus: info.status, runProcessed: info.processed, runTotal: info.total, runStale: info.stale } : node.data
+        return { ...node, data: blocked ? { ...data, blocked } : data }
       }),
-    [nodes, runInfo],
+    [nodes, runInfo, blockedIds],
   )
 
   const displayEdges = useMemo(
-    () => (runInfo ? edges.map((edge) => (runInfo[edge.target]?.status === 'running' ? { ...edge, animated: true, className: 'run-active' } : edge)) : edges),
-    [edges, runInfo],
+    () =>
+      runInfo || blockedIds?.size
+        ? edges.map((edge) => {
+            if (runInfo?.[edge.target]?.status === 'running') return { ...edge, animated: true, className: 'run-active' }
+            if (blockedIds?.has(edge.target)) return { ...edge, className: edge.className ? `${edge.className} blocked` : 'blocked' }
+            return edge
+          })
+        : edges,
+    [edges, runInfo, blockedIds],
   )
 
   const selectedCount = useMemo(() => nodes.filter((node) => node.selected).length, [nodes])
