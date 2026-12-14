@@ -1,9 +1,11 @@
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from datetime import timedelta
 
 from fastapi import FastAPI, HTTPException
 
 from tabular_manner.engine.bootstrap import Engine
+from tabular_manner.engine.infrastructure.tmp_journal import TmpJournal
 from tabular_manner.engine.lifecycle import EngineLifecycle, EngineSettings
 
 from app.config import settings
@@ -41,6 +43,13 @@ def _build_engine_settings() -> EngineSettings:
     )
 
 engine_lifecycle = EngineLifecycle(_build_engine_settings())
+
+def scope_to_run(run_id: str) -> None:
+    global engine_lifecycle
+    engine_lifecycle = EngineLifecycle(replace(_build_engine_settings(), cleanup_interval=None, journal_scope=run_id))
+
+def purge_run_journal(run_id: str) -> None:
+    TmpJournal(_build_engine_settings().journal_root / run_id).purge()
 
 @asynccontextmanager
 async def engine_lifespan(app: FastAPI):

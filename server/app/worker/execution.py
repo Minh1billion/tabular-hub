@@ -8,6 +8,7 @@ def execute_events(
     spec: dict[str, Any],
     bucket: str,
     cancel_check: Callable[[], bool],
+    commit_gate: Callable[[bool], bool] | None = None,
     lifecycle=None,
 ) -> Iterator[dict[str, Any]]:
     if lifecycle is None:
@@ -49,4 +50,4 @@ def execute_events(
             format=spec["format"],
             bucket=bucket,
         )
-    return engine.execution.execute(spec=spec, bucket=bucket, cancel_check=cancel_check)
+    return engine.execution.execute(spec=spec, bucket=bucket, cancel_check=cancel_check, commit_gate=commit_gate)

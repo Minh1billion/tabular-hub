@@ -28,6 +28,7 @@ export function buildGuide(t: TranslateFn): GuideContent {
         kind: 'gif',
         alt: t('Dựng xong một pipeline đầu tiên', 'Building a first pipeline from start to finish'),
         caption: t('Từ canvas trống đến lần chạy đầu tiên', 'From an empty canvas to a first run'),
+        src: '/guide/hero.gif',
       },
     },
     sections: [
@@ -66,6 +67,7 @@ export function buildGuide(t: TranslateFn): GuideContent {
             kind: 'gif',
             alt: t('Thêm, nối, thiết lập và chạy pipeline', 'Adding, connecting, setting up and running a pipeline'),
             caption: t('Thêm, nối, thiết lập, kiểm tra, chạy', 'Add, connect, set up, check, run'),
+            src: '/guide/quick-start.gif',
           },
         ],
         ordered: true,
@@ -226,6 +228,7 @@ export function buildGuide(t: TranslateFn): GuideContent {
             kind: 'gif',
             alt: t('Mở bảng thiết lập bằng hai lần nhấp', 'Opening the settings panel with two clicks'),
             caption: t('Nhấp hai lần để mở thiết lập', 'Click twice to open settings'),
+            src: '/guide/inspector.gif',
           },
         ],
         steps: [
@@ -248,16 +251,18 @@ export function buildGuide(t: TranslateFn): GuideContent {
             kind: 'gif',
             alt: t('Nhấp vào một lỗi để nhảy tới node tương ứng', 'Clicking an error to jump to its node'),
             caption: t('Từ thông báo lỗi tới đúng node', 'From an error to its node'),
+            src: '/guide/run-errors.gif',
           },
           {
             kind: 'gif',
             alt: t('Theo dõi các node khi pipeline đang chạy', 'Watching nodes while the pipeline runs'),
             caption: t('Theo dõi khi chạy', 'Following a run'),
+            src: '/guide/run-progress.gif',
           },
         ],
         steps: [
           t('Dấu ! đỏ trên node nghĩa là có lỗi. Mở tab Lỗi để xem chi tiết.', 'A red ! on a node means it has an error. Open the Errors tab for details.'),
-          t('Nhấp vào một mục trong tab Lỗi để canvas đưa bạn tới node đó và mở thiết lập. Rê chuột lên mục lỗi thì node tương ứng sáng lên.', 'Click an item in the Errors tab and the canvas takes you to that node and opens its settings. Hovering an item highlights the node.'),
+          t('Nhấp vào mục lỗi để chọn và đưa node đó vào vùng nhìn. Nhấp node thêm lần nữa để mở thiết lập. Rê chuột lên mục lỗi thì node tương ứng sáng lên.', 'Click an error to select and center its node. Then click the node again to open its settings. Hovering an item highlights the node.'),
           t('Bấm Chạy. Nếu còn lỗi, tab Lỗi mở ra thay vì chạy.', 'Press Run. If problems remain, the Errors tab opens instead of running.'),
           t('Theo dõi ở tab Chạy. Node đang chạy có biểu tượng xoay, node thất bại có dấu ✕.', 'Follow it in the Run tab. A running node shows a spinner, a failed node shows ✕.'),
         ],
@@ -275,6 +280,7 @@ export function buildGuide(t: TranslateFn): GuideContent {
             kind: 'gif',
             alt: t('Xem trước dataset từ menu chuột phải', 'Previewing a dataset from the right-click menu'),
             caption: t('Xem trước từ canvas', 'Preview from the canvas'),
+            src: '/guide/preview.gif',
           },
         ],
         steps: [
@@ -294,6 +300,7 @@ export function buildGuide(t: TranslateFn): GuideContent {
             kind: 'gif',
             alt: t('Node bị khóa khi người khác đang chọn', 'A node locked while someone else has it selected'),
             caption: t('Node bị khóa bởi người khác', 'A node locked by a teammate'),
+            src: '/guide/collab.gif',
           },
         ],
         steps: [
@@ -316,6 +323,7 @@ export function buildGuide(t: TranslateFn): GuideContent {
             kind: 'gif',
             alt: t('Thêm node và dời canvas trên điện thoại', 'Adding a node and panning the canvas on a phone'),
             caption: t('Thao tác cơ bản trên điện thoại', 'Basic gestures on a phone'),
+            src: '/guide/mobile.gif',
           },
         ],
         steps: [

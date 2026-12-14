@@ -49,6 +49,7 @@ class Settings(BaseSettings):
     RUN_HEARTBEAT_INTERVAL_SECONDS: float = 10.0
     RUN_STALE_AFTER_SECONDS: int = 90
     RUN_CANCEL_GRACE_SECONDS: float = 30.0
+    RUN_COMMIT_GRACE_SECONDS: float = 120.0
     RUN_ISOLATION: str = "subprocess"
     RUN_MEMORY_CEILING_MB: int = 0
     RUN_MEMORY_POLL_SECONDS: float = 0.2
