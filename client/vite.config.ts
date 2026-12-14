@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 import path from 'path'
 
 // Public pages worth indexing. Everything behind login (/app, /billing) is excluded.
-const PUBLIC_PATHS = ['/', '/faq/']
+const PUBLIC_PATHS = ['/', '/faq/', '/guide']
 const PRIVATE_PATHS = ['/app', '/billing']
 
 function llmsTxt(siteUrl: string): string {
@@ -51,10 +51,8 @@ function seo(siteUrl: string): Plugin {
         this.emitFile({ type: 'asset', fileName: 'robots.txt', source: 'User-agent: *\nDisallow: /\n' })
         return
       }
-      const lastmod = new Date().toISOString().slice(0, 10)
-      const urls = PUBLIC_PATHS.map(
-        (p) => `  <url>\n    <loc>${siteUrl}${p}</loc>\n    <lastmod>${lastmod}</lastmod>\n  </url>`,
-      ).join('\n')
+
+      const urls = PUBLIC_PATHS.map((p) => `  <url>\n    <loc>${siteUrl}${p}</loc>\n  </url>`).join('\n')
       this.emitFile({
         type: 'asset',
         fileName: 'sitemap.xml',
@@ -64,7 +62,15 @@ function seo(siteUrl: string): Plugin {
       this.emitFile({
         type: 'asset',
         fileName: 'robots.txt',
-        source: ['User-agent: *', 'Allow: /', ...PRIVATE_PATHS.map((p) => `Disallow: ${p}`), '', `Sitemap: ${siteUrl}/sitemap.xml`, ''].join('\n'),
+
+        source: [
+          'User-agent: *',
+          'Allow: /',
+          ...PRIVATE_PATHS.flatMap((p) => [`Disallow: ${p}/`, `Disallow: ${p}$`]),
+          '',
+          `Sitemap: ${siteUrl}/sitemap.xml`,
+          '',
+        ].join('\n'),
       })
     },
   }

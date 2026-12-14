@@ -94,7 +94,7 @@ function StepSection({ data }: { data: GuideSectionData }) {
 
 export function GuidePage() {
   const { t } = useLocale()
-  useSeo({ title: t('Hướng dẫn sử dụng | Tabular Hub', 'User guide | Tabular Hub') })
+  useSeo({ title: t('Hướng dẫn sử dụng | Tabular Hub', 'User guide | Tabular Hub'), canonicalPath: '/guide' })
 
   const guide = useMemo(() => buildGuide(t), [t])
   const entries = useMemo<TocEntry[]>(
