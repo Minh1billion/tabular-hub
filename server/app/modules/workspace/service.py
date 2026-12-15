@@ -34,14 +34,35 @@ from app.modules.workspace.utils import aware, utcnow
 
 
 def to_read(workspace: Workspace, role: str) -> WorkspaceRead:
+    """Serialize a workspace for a given caller.
+
+    Args:
+        workspace (Workspace): ORM workspace.
+        role (str): Caller's role (`owner`, `member`, `viewer`).
+    Returns:
+        WorkspaceRead: Workspace data with `role` set.
+    """
     return WorkspaceRead.model_validate(workspace).model_copy(update={"role": role})
 
 def create_workspace(db: Session, *, owner_id: uuid.UUID, name: str) -> WorkspaceRead:
+    # Locks the owner's subscription row so two concurrent creates cannot both slip under the limit.
+    """Create a workspace, enforcing the owner's plan limit.
+
+    Args:
+        db (Session): DB session.
+        owner_id (uuid.UUID): User who will own it.
+        name (str): Workspace name.
+    Returns:
+        WorkspaceRead: The new workspace (role `owner`).
+    Raises:
+        WorkspaceLimitExceededError: Owner already has the maximum for their plan.
+    """
     subscription = billing_service.lock_subscription(db, owner_id)
     limits = billing_service.effective_limits(subscription)
     workspace_count = billing_service.count_owned_workspaces(db, owner_id)
     if workspace_count >= limits["max_workspaces"]:
         db.commit()
+        # The commit above only releases the subscription row lock.
         raise WorkspaceLimitExceededError(f"Workspace limit reached ({limits['max_workspaces']})")
 
     workspace = Workspace(name=name, owner_id=owner_id)
@@ -51,6 +72,15 @@ def create_workspace(db: Session, *, owner_id: uuid.UUID, name: str) -> Workspac
     return to_read(workspace, ROLE_OWNER)
 
 def list_workspaces(db: Session, *, user_id: uuid.UUID) -> list[WorkspaceListItem]:
+    # Workspaces shared with the user through a membership row.
+    """List workspaces the user owns or was added to, most recently active first.
+
+    Args:
+        db (Session): DB session.
+        user_id (uuid.UUID): Caller.
+    Returns:
+        list[WorkspaceListItem]: Summaries with role, dataset count, last pipeline run and owner (no specs).
+    """
     shared_ids = select(WorkspaceMember.workspace_id).where(WorkspaceMember.user_id == user_id)
     workspaces = (
         db.query(Workspace)
@@ -80,6 +110,7 @@ def list_workspaces(db: Session, *, user_id: uuid.UUID) -> list[WorkspaceListIte
         .all()
     )
 
+    # Correlated subquery picks each workspace's latest pipeline run; only those rows are loaded below (no N+1).
     last_run_id = (
         select(Run.id)
         .where(Run.workspace_id == Workspace.id, Run.kind == "pipeline")
@@ -109,12 +140,21 @@ def list_workspaces(db: Session, *, user_id: uuid.UUID) -> list[WorkspaceListIte
     ]
 
 def touch_workspace(db: Session, workspace: Workspace) -> Workspace:
+    """Bump `updated_at`, at most once per `WORKSPACE_TOUCH_MIN_INTERVAL_SECONDS`.
+
+    Args:
+        db (Session): DB session.
+        workspace (Workspace): Workspace being opened.
+    Returns:
+        Workspace: Refreshed workspace if it was touched, otherwise unchanged.
+    """
     interval = settings.WORKSPACE_TOUCH_MIN_INTERVAL_SECONDS
     now = utcnow()
     conditions = [Workspace.id == workspace.id]
     if interval > 0:
         if workspace.updated_at is not None and now - aware(workspace.updated_at) < timedelta(seconds=interval):
             return workspace
+        # Re-checked in SQL so concurrent requests do not each write.
         conditions.append(Workspace.updated_at < now - timedelta(seconds=interval))
     touched = db.query(Workspace).filter(*conditions).update({"updated_at": now}, synchronize_session=False)
     if touched == 0:
@@ -124,6 +164,13 @@ def touch_workspace(db: Session, workspace: Workspace) -> Workspace:
     return workspace
 
 def _spec_conflict(workspace: Workspace) -> SpecConflictError:
+    """Build the error for a stale spec save.
+
+    Args:
+        workspace (Workspace): Workspace with its latest saved state.
+    Returns:
+        SpecConflictError: Carries the current `version` and `spec` so the client can reload.
+    """
     return SpecConflictError(
         "The workspace was changed by someone else. Reload to get the latest version.",
         version=workspace.spec_version,
@@ -136,6 +183,16 @@ def _assert_no_foreign_locks(
     locks: dict[tuple[str, str], str],
     actor_id: uuid.UUID,
 ) -> None:
+    """Reject a spec change that touches elements locked by someone else.
+
+    Args:
+        workspace (Workspace): Workspace with the saved spec.
+        spec (dict[str, Any]): Spec being saved.
+        locks (dict[tuple[str, str], str]): `(kind, id)` -> id of the user holding the lock.
+        actor_id (uuid.UUID): User saving.
+    Raises:
+        ElementLockedError: Lists the blocked elements and their holders.
+    """
     actor = str(actor_id)
     touched = spec_utils.touched_elements(workspace.spec, spec)
     blocked = sorted(
@@ -159,6 +216,23 @@ def update_workspace(
     locks: dict[tuple[str, str], str],
     actor_id: uuid.UUID,
 ) -> Workspace:
+    """Rename a workspace and/or save its pipeline spec with optimistic locking.
+
+    Args:
+        db (Session): DB session.
+        workspace (Workspace): Workspace to update.
+        name (str | None): New name, if renaming.
+        spec (dict[str, Any] | None): New spec, if saving.
+        base_version (int | None): Spec version the client edited; required when `spec` is given.
+        locks (dict[tuple[str, str], str]): Current element locks `(kind, id)` -> holder user id.
+        actor_id (uuid.UUID): User saving.
+    Returns:
+        Workspace: Updated workspace (`spec_version` incremented when the spec changed).
+    Raises:
+        AppError: Missing `base_version` or malformed spec.
+        SpecConflictError: Someone saved a newer version first.
+        ElementLockedError: The change touches elements locked by others.
+    """
     values: dict[str, Any] = {"updated_at": utcnow()}
     if name is not None:
         values["name"] = name
@@ -184,6 +258,7 @@ def update_workspace(
         .filter(Workspace.id == workspace.id, Workspace.spec_version == base_version)
         .update(values, synchronize_session=False)
     )
+    # No row matched: someone saved between our version check and this update.
     if updated == 0:
         db.rollback()
         db.refresh(workspace)
@@ -193,6 +268,15 @@ def update_workspace(
     return workspace
 
 def delete_workspace(db: Session, *, workspace: Workspace, engine: Engine) -> None:
+    """Delete a workspace and everything stored for it.
+
+    Args:
+        db (Session): DB session.
+        workspace (Workspace): Workspace to delete.
+        engine (Engine): Engine holding its datasets and custom nodes.
+    Raises:
+        AppError: The engine failed to list or delete datasets or custom nodes (nothing is soft-deleted then).
+    """
     bucket = str(workspace.id)
 
     resources = drain_events(engine.data_resource.list(bucket=bucket))
@@ -214,5 +298,6 @@ def delete_workspace(db: Session, *, workspace: Workspace, engine: Engine) -> No
     db.query(ResourceUsage).filter(ResourceUsage.workspace_id == workspace.id).delete()
     db.query(WorkspaceMember).filter(WorkspaceMember.workspace_id == workspace.id).delete()
     db.query(WorkspaceInvitation).filter(WorkspaceInvitation.workspace_id == workspace.id).delete()
+    # Soft delete: the row stays (runs reference it) but disappears from every query.
     workspace.deleted_at = utcnow()
     db.commit()

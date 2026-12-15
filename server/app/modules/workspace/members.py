@@ -29,10 +29,20 @@ from app.modules.workspace.schemas import (
 )
 from app.modules.workspace.utils import aware, utcnow
 
+# Deliberately loose shape check; deliverability is not verified.
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def normalize_email(email: str) -> str:
+    """Normalize and validate an email address.
+
+    Args:
+        email (str): Raw address.
+    Returns:
+        str: Trimmed, lowercase address.
+    Raises:
+        AppError: Address does not look like `name@domain.tld`.
+    """
     normalized = email.strip().lower()
     if not EMAIL_PATTERN.match(normalized):
         raise AppError("Invalid email address")
@@ -40,6 +50,15 @@ def normalize_email(email: str) -> str:
 
 
 def _member_read(user: User, role: str, joined_at: datetime | None) -> MemberRead:
+    """Build a member entry.
+
+    Args:
+        user (User): The person.
+        role (str): Their role.
+        joined_at (datetime | None): When they were added.
+    Returns:
+        MemberRead: Public member info.
+    """
     return MemberRead(
         user_id=user.id,
         email=user.email,
@@ -50,6 +69,15 @@ def _member_read(user: User, role: str, joined_at: datetime | None) -> MemberRea
     )
 
 def _invitation_read(invitation: WorkspaceInvitation, now: datetime) -> InvitationRead:
+    # Expiry is evaluated on read; the stored status only changes when the invitation is processed.
+    """Build an invitation entry, reporting overdue pending invitations as expired.
+
+    Args:
+        invitation (WorkspaceInvitation): Stored invitation.
+        now (datetime): Current time.
+    Returns:
+        InvitationRead: Invitation with an up-to-date status.
+    """
     expired = invitation.status == INVITATION_PENDING and aware(invitation.expires_at) <= now
     return InvitationRead(
         id=invitation.id,
@@ -61,6 +89,16 @@ def _invitation_read(invitation: WorkspaceInvitation, now: datetime) -> Invitati
     )
 
 def search_users(db: Session, *, workspace: Workspace, query: str, limit: int = 6) -> list[UserSearchItem]:
+    """Suggest users that can still be invited (excludes the owner and current members).
+
+    Args:
+        db (Session): DB session.
+        workspace (Workspace): Target workspace.
+        query (str): Text matched case-insensitively against email and display name; under 2 characters returns nothing.
+        limit (int): Maximum suggestions.
+    Returns:
+        list[UserSearchItem]: Matches ordered by email.
+    """
     term = query.strip().lower()
     if len(term) < 2:
         return []
@@ -83,6 +121,14 @@ def search_users(db: Session, *, workspace: Workspace, query: str, limit: int = 
     return [UserSearchItem.model_validate(user) for user in users]
 
 def list_members(db: Session, *, workspace: Workspace) -> WorkspaceMembersRead:
+    """List everyone with access plus open invitations.
+
+    Args:
+        db (Session): DB session.
+        workspace (Workspace): Target workspace.
+    Returns:
+        WorkspaceMembersRead: Owner, members and pending/expired invitations.
+    """
     members = (
         db.query(WorkspaceMember)
         .options(joinedload(WorkspaceMember.user))
@@ -101,6 +147,7 @@ def list_members(db: Session, *, workspace: Workspace) -> WorkspaceMembersRead:
     )
     now = utcnow()
     return WorkspaceMembersRead(
+        # The owner has no membership row, so the workspace creation time stands in for the join time.
         owner=_member_read(workspace.owner, ROLE_OWNER, workspace.created_at),
         members=[_member_read(member.user, member.role, member.created_at) for member in members],
         invitations=[_invitation_read(invitation, now) for invitation in invitations],
@@ -109,6 +156,20 @@ def list_members(db: Session, *, workspace: Workspace) -> WorkspaceMembersRead:
 def invite_member(
     db: Session, *, workspace: Workspace, inviter: User, email: str, role: str = ROLE_MEMBER
 ) -> InviteResult:
+    """Give someone access: add existing users directly, otherwise create or refresh an invitation.
+
+    Args:
+        db (Session): DB session.
+        workspace (Workspace): Target workspace.
+        inviter (User): Owner sending the invite.
+        email (str): Invitee's email.
+        role (str): `member` or `viewer`.
+    Returns:
+        InviteResult: Added member or pending invitation, whether the email was sent, and the workspace link.
+    Raises:
+        AppError: Invalid role or email, or inviting the owner.
+        ConflictError: The user is already a member.
+    """
     if role not in ASSIGNABLE_ROLES:
         raise AppError("Invalid workspace role")
     normalized = normalize_email(email)
@@ -137,6 +198,7 @@ def invite_member(
             invited_by=inviter.id,
         )
         db.add(member)
+        # Existing users skip the invitation flow, so drop any older invitation for the same email.
         db.query(WorkspaceInvitation).filter(
             WorkspaceInvitation.workspace_id == workspace.id,
             WorkspaceInvitation.email == normalized,
@@ -164,6 +226,7 @@ def invite_member(
         .filter(WorkspaceInvitation.workspace_id == workspace.id, WorkspaceInvitation.email == normalized)
         .first()
     )
+    # Re-inviting refreshes the existing row (role, expiry): invitations are unique per workspace and email.
     if invitation:
         invitation.role = role
         invitation.status = INVITATION_PENDING
@@ -193,6 +256,19 @@ def invite_member(
     return InviteResult(invitation=_invitation_read(invitation, now), email_sent=email_sent, invite_url=invite_url)
 
 def update_member_role(db: Session, *, workspace: Workspace, user_id: uuid.UUID, role: str) -> MemberRead:
+    """Change a member's role.
+
+    Args:
+        db (Session): DB session.
+        workspace (Workspace): Target workspace.
+        user_id (uuid.UUID): Member to change.
+        role (str): `member` or `viewer`.
+    Returns:
+        MemberRead: Updated member.
+    Raises:
+        AppError: Invalid role.
+        NotFoundError: Not a member.
+    """
     if role not in ASSIGNABLE_ROLES:
         raise AppError("Invalid workspace role")
     member = (
@@ -209,6 +285,15 @@ def update_member_role(db: Session, *, workspace: Workspace, user_id: uuid.UUID,
     return _member_read(member.user, member.role, member.created_at)
 
 def remove_member(db: Session, *, workspace: Workspace, user_id: uuid.UUID) -> None:
+    """Remove a member's access (live connections are evicted separately by the caller).
+
+    Args:
+        db (Session): DB session.
+        workspace (Workspace): Target workspace.
+        user_id (uuid.UUID): Member to remove.
+    Raises:
+        NotFoundError: Not a member.
+    """
     deleted = (
         db.query(WorkspaceMember)
         .filter(WorkspaceMember.workspace_id == workspace.id, WorkspaceMember.user_id == user_id)
@@ -219,6 +304,15 @@ def remove_member(db: Session, *, workspace: Workspace, user_id: uuid.UUID) -> N
     db.commit()
 
 def revoke_invitation(db: Session, *, workspace: Workspace, invitation_id: uuid.UUID) -> None:
+    """Delete an invitation.
+
+    Args:
+        db (Session): DB session.
+        workspace (Workspace): Target workspace.
+        invitation_id (uuid.UUID): Invitation to delete.
+    Raises:
+        NotFoundError: No such invitation in this workspace.
+    """
     deleted = (
         db.query(WorkspaceInvitation)
         .filter(WorkspaceInvitation.workspace_id == workspace.id, WorkspaceInvitation.id == invitation_id)
@@ -229,6 +323,15 @@ def revoke_invitation(db: Session, *, workspace: Workspace, invitation_id: uuid.
     db.commit()
 
 def accept_pending_invitations(db: Session, *, user: User, email: str) -> list[uuid.UUID]:
+    """Turn pending invitations for an email into memberships (called after a verified sign-in).
+
+    Args:
+        db (Session): DB session.
+        user (User): User who just signed in.
+        email (str): Verified email to match invitations against.
+    Returns:
+        list[uuid.UUID]: Workspaces the user was added to or already belongs to through an invitation.
+    """
     invitations = (
         db.query(WorkspaceInvitation)
         .filter(
@@ -256,6 +359,7 @@ def accept_pending_invitations(db: Session, *, user: User, email: str) -> list[u
             invitation.status = INVITATION_EXPIRED
             continue
 
+        # Owners need no membership row; an invitation to their own workspace is just marked accepted.
         if workspace.owner_id != user.id:
             already_member = (
                 db.query(WorkspaceMember.id)

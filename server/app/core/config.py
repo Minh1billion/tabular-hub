@@ -1,6 +1,7 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
+    """Application settings read from environment variables or `.env`; unknown keys are ignored."""
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     DATABASE_URL: str
@@ -106,6 +107,12 @@ class Settings(BaseSettings):
 settings = Settings()
 
 def allowed_origins() -> list[str]:
+    # Local dev servers are always allowed in addition to FRONTEND_URL.
+    """Build the CORS allow-list.
+
+    Returns:
+        list[str]: `FRONTEND_URL` plus local dev origins, de-duplicated.
+    """
     return list({
         settings.FRONTEND_URL,
         "http://localhost:5173",

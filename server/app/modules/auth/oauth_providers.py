@@ -13,6 +13,7 @@ oauth.register(
 )
 
 oauth.register(
+    # GitHub is plain OAuth2 (no OIDC discovery), so its endpoints are listed explicitly.
     name="github",
     access_token_url="https://github.com/login/oauth/access_token",
     authorize_url="https://github.com/login/oauth/authorize",
@@ -22,4 +23,5 @@ oauth.register(
     client_kwargs={"scope": "read:user user:email"},
 )
 
+# Whitelist the routes check before creating a provider client from the URL.
 SUPPORTED_PROVIDERS = frozenset({"google", "github"})

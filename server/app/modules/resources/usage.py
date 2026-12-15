@@ -5,7 +5,17 @@ from sqlalchemy.orm import Session
 from app.modules.resources.models import ResourceUsage
 
 def upsert_resource_usage(db: Session, *, workspace_id: uuid.UUID, key: str, size_bytes: int) -> None:
+    """Record the size of a dataset, inserting or updating its usage row.
+
+    Args:
+        db (Session): DB session; the caller commits.
+        workspace_id (uuid.UUID): Workspace owning the dataset.
+        key (str): Dataset key.
+        size_bytes (int): Current stored size in bytes.
+    """
     dialect = db.get_bind().dialect.name
+    # Native ON CONFLICT upsert is atomic, so two runs writing the same key cannot race; other dialects fall back to
+    # select-then-write.
     if dialect == "postgresql":
         from sqlalchemy.dialects.postgresql import insert
     elif dialect == "sqlite":

@@ -5,6 +5,7 @@ from app.core.database import Base
 from app.shared.models import GUID, TimestampMixin, UUIDPKMixin
 
 class User(Base, UUIDPKMixin, TimestampMixin):
+    """Account identified by a unique email; owns workspaces and at most one subscription."""
     __tablename__ = "users"
 
     email = Column(String, unique=True, nullable=False, index=True)
@@ -22,6 +23,7 @@ class User(Base, UUIDPKMixin, TimestampMixin):
     )
 
 class OAuthAccount(Base, UUIDPKMixin, TimestampMixin):
+    """Link between a user and an external login (provider + the provider's own user id)."""
     __tablename__ = "oauth_accounts"
     __table_args__ = (
         UniqueConstraint("provider", "provider_user_id", name="uq_oauth_provider_account"),
@@ -35,6 +37,7 @@ class OAuthAccount(Base, UUIDPKMixin, TimestampMixin):
     user = relationship("User", back_populates="oauth_accounts")
 
 class RevokedToken(Base):
+    """Denylist of signed-out JWT ids (`jti`); rows are safe to purge after `expires_at`."""
     __tablename__ = "revoked_tokens"
 
     jti = Column(String, primary_key=True)

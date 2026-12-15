@@ -3,15 +3,19 @@ from datetime import datetime
 from pydantic import BaseModel
 
 class CheckoutRequest(BaseModel):
+    """Plan tier to subscribe to or switch to."""
     tier: str
 
 class CheckoutResponse(BaseModel):
+    """Stripe Checkout URL to redirect the browser to."""
     url: str
 
 class PortalResponse(BaseModel):
+    """Stripe billing portal URL to redirect the browser to."""
     url: str
 
 class PlanRead(BaseModel):
+    """Public description of a plan: label, price and limits."""
     tier: str
     label: str
     price_cents: int
@@ -25,6 +29,7 @@ class PlanRead(BaseModel):
     max_export_bytes: int
 
 class SubscriptionRead(BaseModel):
+    """A user's current plan and state, with usage against limits and any grace/over-quota deadlines."""
     tier: str
     status: str
     current_period_end: datetime | None

@@ -12,6 +12,15 @@ from app.worker.processor import finalize_run
 logger = logging.getLogger("app.worker.watchdog")
 
 def reap_stale_runs(db, *, now: datetime | None = None) -> list[str]:
+    """Finalize live runs that timed out or whose worker went silent.
+
+    Args:
+        db (Session): DB session.
+        now (datetime | None): Time override for tests.
+    Returns:
+        list[str]: Ids of runs finalized: past `RUN_MAX_SECONDS` -> failed (cancelled if cancelling); silent worker ->
+        cancelled if cancelling, failed when attempts are exhausted, otherwise left for redelivery.
+    """
     now = now or datetime.now(timezone.utc)
     timeout_cutoff = now - timedelta(seconds=settings.RUN_MAX_SECONDS)
     stale_cutoff = now - timedelta(seconds=settings.RUN_STALE_AFTER_SECONDS)
@@ -25,6 +34,7 @@ def reap_stale_runs(db, *, now: datetime | None = None) -> list[str]:
     reaped: list[str] = []
     for run_id, status, attempt, started_at, heartbeat_at, updated_at in rows:
         started_at, heartbeat_at, updated_at = _aware(started_at), _aware(heartbeat_at), _aware(updated_at)
+        # Fall back through older timestamps for runs that never sent a heartbeat.
         last_seen = heartbeat_at or started_at or updated_at
 
         if started_at is not None and started_at < timeout_cutoff:
@@ -41,6 +51,7 @@ def reap_stale_runs(db, *, now: datetime | None = None) -> list[str]:
         elif last_seen is not None and last_seen < stale_cutoff:
             if status == "cancelling":
                 done = finalize_run(db, str(run_id), "cancelled")
+            # attempt starts at 1 and grows on each start, so attempt - 1 is how many times the run has already executed.
             elif attempt - 1 >= settings.RUN_MAX_ATTEMPTS:
                 done = finalize_run(
                     db,
@@ -60,11 +71,22 @@ def reap_stale_runs(db, *, now: datetime | None = None) -> list[str]:
     return reaped
 
 def requeue_orphaned_runs(db, *, now: datetime | None = None, limit: int = 100) -> list[str]:
+    """Re-enqueue queued runs that never reached the queue (or were lost from it).
+
+    Args:
+        db (Session): DB session.
+        now (datetime | None): Time override for tests.
+        limit (int): Maximum runs to check per pass.
+    Returns:
+        list[str]: Ids re-enqueued (only runs without an enqueue marker are re-added).
+    """
     now = now or datetime.now(timezone.utc)
     cutoff = now - timedelta(seconds=settings.RUN_REQUEUE_GRACE_SECONDS)
     run_ids = [
         str(run_id)
         for (run_id,) in db.query(Run.id)
+        # A queued run untouched for the grace period and without an enqueue marker was probably lost (Redis flushed,
+        # enqueue failed).
         .filter(Run.status == "queued", Run.updated_at < cutoff)
         .order_by(Run.updated_at)
         .limit(limit)
@@ -82,17 +104,23 @@ def requeue_orphaned_runs(db, *, now: datetime | None = None, limit: int = 100) 
     return requeued
 
 class Watchdog:
+    """Background thread that periodically finalizes stale runs and re-enqueues orphaned ones."""
     def __init__(self, interval: float = 15.0):
+        """Args:
+            interval (float): Seconds between passes.
+        """
         self._interval = interval
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._loop, name="run-watchdog", daemon=True)
 
     def _loop(self) -> None:
+        """Thread body: run both passes every interval, each with a fresh DB session."""
         while not self._stop.wait(self._interval):
             db = SessionLocal()
             try:
                 reap_stale_runs(db)
             except Exception:
+                # Keep the thread alive: a failed pass is retried on the next interval.
                 logger.exception("watchdog pass failed")
             try:
                 requeue_orphaned_runs(db)
@@ -102,8 +130,10 @@ class Watchdog:
                 db.close()
 
     def start(self) -> None:
+        """Start the background thread."""
         self._thread.start()
 
     def stop(self) -> None:
+        """Signal the thread to stop and wait up to 5 seconds for it."""
         self._stop.set()
         self._thread.join(timeout=5)

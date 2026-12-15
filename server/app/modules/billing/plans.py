@@ -6,10 +6,13 @@ from app.core.config import settings
 
 MB = 1024 * 1024
 GB = 1024 * MB
+# 2**53 - 1 is the largest integer a JS client can represent exactly, so it doubles as 'no limit' in JSON.
 UNLIMITED = 2**53 - 1
 
+# Lowest to highest; change_plan only allows moving up this order.
 TIER_ORDER = ["free", "pro", "team"]
 
+# Limits per tier; stripe_price_id is None for free, which has no checkout.
 PLAN_LIMITS = {
     "free": {
         "stripe_price_id": None,
@@ -41,12 +44,19 @@ PLAN_LIMITS = {
 }
 
 def _machine_memory_bytes() -> int:
+    """Detect the memory available to this process.
+
+    Returns:
+        int: Smaller of host RAM and the container (cgroup) limit, in bytes; `UNLIMITED` if neither is readable.
+    """
     candidates = []
     try:
         candidates.append(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES"))
     except (AttributeError, ValueError, OSError):
         pass
     try:
+        # Inside a container the cgroup limit can be lower than the host's RAM; 'max' (no limit) is not a digit and is
+        # skipped.
         raw = Path("/sys/fs/cgroup/memory.max").read_text().strip()
         if raw.isdigit():
             candidates.append(int(raw))
@@ -55,12 +65,23 @@ def _machine_memory_bytes() -> int:
     return min(candidates) if candidates else UNLIMITED
 
 def _machine_disk_bytes() -> int:
+    """Detect total disk size of the root filesystem.
+
+    Returns:
+        int: Size in bytes; `UNLIMITED` if it cannot be read.
+    """
     try:
         return shutil.disk_usage("/").total
     except OSError:
         return UNLIMITED
 
 def machine_limits() -> dict:
+    """Limits used when billing is disabled (self-hosted): bounded only by the machine.
+
+    Returns:
+        dict: Same keys as a `PLAN_LIMITS` entry: unlimited workspaces, disk-sized storage,
+        RAM-sized runs, one active run per CPU.
+    """
     disk = _machine_disk_bytes()
     return {
         "stripe_price_id": None,
@@ -73,12 +94,26 @@ def machine_limits() -> dict:
     }
 
 def tier_for_price(price_id: str) -> str | None:
+    """Map a Stripe price id to a plan tier.
+
+    Args:
+        price_id (str): Stripe price id from a subscription item.
+    Returns:
+        str | None: `free`/`pro`/`team`, or None if the price is not configured.
+    """
     for tier, limits in PLAN_LIMITS.items():
         if limits["stripe_price_id"] == price_id:
             return tier
     return None
 
 def run_memory_limit_bytes(limits: dict) -> int:
+    """Per-run memory cap.
+
+    Args:
+        limits (dict): Plan limits (uses `max_run_memory_bytes`).
+    Returns:
+        int: Plan cap in bytes, lowered to `RUN_MEMORY_CEILING_MB` when that is set (> 0).
+    """
     limit = limits["max_run_memory_bytes"]
     ceiling_mb = settings.RUN_MEMORY_CEILING_MB
     if ceiling_mb > 0:

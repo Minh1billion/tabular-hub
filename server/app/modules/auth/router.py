@@ -17,10 +17,21 @@ from app.modules.workspace import members as workspace_members
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 def _cookie_samesite() -> str:
+    """Choose the SameSite policy for the auth cookie.
+
+    Returns:
+        str: `none` when cookies are secure (frontend on another site over HTTPS), else `lax`.
+    """
     return "none" if settings.COOKIE_SECURE else "lax"
 
 
 def _set_auth_cookie(response: RedirectResponse, token: str) -> None:
+    """Attach the session cookie to a response.
+
+    Args:
+        response (RedirectResponse): Response being returned to the browser.
+        token (str): JWT stored in an HttpOnly cookie whose lifetime matches the token's.
+    """
     response.set_cookie(
         key="access_token",
         value=token,
@@ -31,11 +42,25 @@ def _set_auth_cookie(response: RedirectResponse, token: str) -> None:
     )
 
 def _require_auth_enabled() -> None:
+    """Guard for the OAuth routes.
+
+    Raises:
+        NotFoundError: Sign-in is disabled (`AUTH_ENABLED` is false).
+    """
     if not settings.AUTH_ENABLED:
         raise NotFoundError("Sign-in is disabled on this server")
 
 @router.get("/{provider}/login")
 async def login(provider: str, request: Request):
+    """Start the OAuth flow by redirecting the browser to the provider.
+
+    \f
+    Args:
+        provider (str): `google` or `github`.
+        request (Request): Incoming request; stores the OAuth state in the session.
+    Returns:
+        RedirectResponse: Redirect to the provider's consent page.
+    """
     _require_auth_enabled()
     if provider not in SUPPORTED_PROVIDERS:
         raise AppError(f"Unsupported provider: {provider}")
@@ -46,6 +71,18 @@ async def login(provider: str, request: Request):
 
 @router.get("/{provider}/callback")
 async def callback(provider: str, request: Request, db: Session = Depends(get_db)):
+    """Finish the OAuth flow: sign the user in and send them back to the frontend.
+
+    \f
+    Args:
+        provider (str): `google` or `github`.
+        request (Request): Callback request carrying the authorization code.
+        db (Session): DB session.
+    Returns:
+        RedirectResponse: To `<FRONTEND_URL>/app` with the auth cookie set, or to `/?auth_error=oauth_failed`.
+    Raises:
+        AppError: Unsupported provider, or a GitHub account without an accessible verified email.
+    """
     _require_auth_enabled()
     if provider not in SUPPORTED_PROVIDERS:
         raise AppError(f"Unsupported provider: {provider}")
@@ -70,6 +107,7 @@ async def callback(provider: str, request: Request, db: Session = Depends(get_db
         email = profile.get("email")
         email_verified = bool(email)
         if not email:
+            # GitHub hides private emails from /user, so fall back to /user/emails and take the primary verified one.
             emails_resp = await client.get("user/emails", token=token)
             emails = emails_resp.json()
             verified = [e for e in emails if isinstance(e, dict) and e.get("verified")] if isinstance(emails, list) else []
@@ -93,6 +131,8 @@ async def callback(provider: str, request: Request, db: Session = Depends(get_db
         access_token=token.get("access_token"),
     )
 
+    # Invites are claimed only with a verified email; otherwise anyone could take over an invite by signing up with
+    # someone else's address.
     if email_verified:
         workspace_members.accept_pending_invitations(db, user=user, email=email)
 
@@ -103,6 +143,14 @@ async def callback(provider: str, request: Request, db: Session = Depends(get_db
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 def logout(request: Request, response: Response, db: Session = Depends(get_db)):
+    """Sign out: revoke the current token and clear the cookie.
+
+    \f
+    Args:
+        request (Request): Request holding the token (cookie or Bearer).
+        response (Response): Response used to delete the cookie.
+        db (Session): DB session.
+    """
     if token := _extract_token(request):
         revoke_token(db, token)
     response.delete_cookie(
@@ -114,4 +162,12 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db)):
 
 @router.get("/me", response_model=UserRead)
 async def me(current_user: User = Depends(get_current_user)):
+    """Return the signed-in user.
+
+    \f
+    Args:
+        current_user (User): Authenticated caller.
+    Returns:
+        User: Serialized as `UserRead`.
+    """
     return current_user

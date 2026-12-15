@@ -22,9 +22,18 @@ from app.worker.limits import check_export_size, settle_pipeline_outputs
 
 logger = logging.getLogger("app.worker.processor")
 
+# Statuses after which a run never changes again.
 TERMINAL_STATUSES = ("completed", "failed", "cancelled")
 
 def _next_seq(db, run: Run) -> int:
+    """Next event sequence number for a run attempt.
+
+    Args:
+        db (Session): DB session.
+        run (Run): Run whose current attempt is inspected.
+    Returns:
+        int: 0 for the first event, otherwise last `seq` + 1.
+    """
     last = (
         db.query(func.max(RunEvent.seq))
         .filter(RunEvent.run_id == run.id, RunEvent.attempt == run.attempt)
@@ -33,6 +42,12 @@ def _next_seq(db, run: Run) -> int:
     return 0 if last is None else last + 1
 
 def _cleanup_after_terminal(run: Run, run_id: str) -> None:
+    """Best-effort cleanup after a run reached a terminal state; failures are only logged.
+
+    Args:
+        run (Run): Finished run.
+        run_id (str): Run id (used for the Redis cancel flag).
+    """
     try:
         clear_cancel(run_id)
     except Exception:
@@ -51,6 +66,17 @@ def finalize_run(
     error: str | None = None,
     error_type: str | None = None,
 ) -> bool:
+    """Force a run into a terminal status, record the final event and notify subscribers.
+
+    Args:
+        db (Session): DB session.
+        run_id (str): Run id.
+        status (str): `completed`, `failed` or `cancelled`.
+        error (str | None): Error message for failures.
+        error_type (str | None): Error class; defaults to `RunError` when `error` is given.
+    Returns:
+        bool: True if this call finalized the run; False if it was already terminal.
+    """
     now = datetime.now(timezone.utc)
     values: dict = {"status": status}
     if status == "cancelled":
@@ -58,6 +84,7 @@ def finalize_run(
 
     updated = (
         db.query(Run)
+        # Only non-terminal runs change, so two finalizers racing cannot overwrite each other's result.
         .filter(Run.id == run_id, Run.status.notin_(TERMINAL_STATUSES))
         .update(values, synchronize_session=False)
     )
@@ -82,6 +109,14 @@ def finalize_run(
     return True
 
 def _should_persist_progress(state: dict[str, tuple[float, float | None]], event: dict) -> bool:
+    """Throttle `node_progress` events written to the database.
+
+    Args:
+        state (dict[str, tuple[float, float | None]]): Per-node `(last_persist_time, last_percent)`; updated when persisting.
+        event (dict): Progress event (`node_id`, `rows_processed`, `rows_total`).
+    Returns:
+        bool: True for events without a node, a node's first event, or when enough time or percent progress has passed.
+    """
     node_id = event.get("node_id")
     if node_id is None:
         return True
@@ -89,6 +124,7 @@ def _should_persist_progress(state: dict[str, tuple[float, float | None]], event
     now = time.monotonic()
     processed = event.get("rows_processed")
     total = event.get("rows_total")
+    # Progress events can arrive many times per second; persisting every one would flood run_events.
     percent = (processed / total * 100) if processed is not None and total else None
 
     last = state.get(node_id)
@@ -108,6 +144,14 @@ def _should_persist_progress(state: dict[str, tuple[float, float | None]], event
     return should_persist
 
 def _record_import_usage(db, run: Run, run_id: str, status: str) -> None:
+    """Store the size of a freshly imported dataset for quota accounting.
+
+    Args:
+        db (Session): DB session; the caller commits.
+        run (Run): Completed import run (spec has `key` and `size_bytes`).
+        run_id (str): Run id (for logs).
+        status (str): Status to restore on the run if recording fails.
+    """
     try:
         upsert_resource_usage(
             db,
@@ -118,14 +162,34 @@ def _record_import_usage(db, run: Run, run_id: str, status: str) -> None:
     except Exception:
         logger.error("failed to record usage of imported resource for run %s", run_id, exc_info=True)
         db.rollback()
+        # rollback() discarded the pending status change, so set it again for the caller's commit.
         run.status = status
 
 def _delete_dataset(engine, bucket: str, key: str) -> None:
+    """Delete a dataset through the engine.
+
+    Args:
+        engine (Engine): Running engine.
+        bucket (str): Workspace id.
+        key (str): Dataset key.
+    Raises:
+        RuntimeError: The engine did not confirm the deletion.
+    """
     result = drain_events(engine.data_resource.delete(key, bucket=bucket))
     if result is None or result.get("event") == "failed":
         raise RuntimeError(f"could not delete dataset '{key}': {(result or {}).get('error', 'no result')}")
 
 def _verify_completion_limits(engine_lifecycle: EngineLifecycle, db, run: Run, limits: dict) -> dict | None:
+    """Check plan limits on a run that just completed.
+
+    Args:
+        engine_lifecycle (EngineLifecycle): Engine used to read dataset sizes.
+        db (Session): DB session.
+        run (Run): Completed run (pipeline, or export).
+        limits (dict): Effective plan limits.
+    Returns:
+        dict | None: A `failed` event if a limit was exceeded, otherwise None.
+    """
     if run.kind == "pipeline":
         engine = engine_lifecycle.engine
         bucket = str(run.workspace_id)
@@ -144,6 +208,18 @@ def _verify_completion_limits(engine_lifecycle: EngineLifecycle, db, run: Run, l
     )
 
 def _apply_completion_limits(engine_lifecycle: EngineLifecycle, db, run: Run, limits: dict, event: dict) -> dict:
+    """Run the post-completion limit checks, retrying once on database errors.
+
+    Args:
+        engine_lifecycle (EngineLifecycle): Engine used to read dataset sizes.
+        db (Session): DB session.
+        run (Run): Completed run.
+        limits (dict): Effective plan limits.
+        event (dict): The original `completed` event.
+    Returns:
+        dict: A `failed` event if over a limit; the original event if fine; or the original event with a `warning`
+        if the limits could not be verified.
+    """
     for attempt in (1, 2):
         try:
             return _verify_completion_limits(engine_lifecycle, db, run, limits) or event
@@ -158,9 +234,21 @@ def _apply_completion_limits(engine_lifecycle: EngineLifecycle, db, run: Run, li
             logger.error("could not verify plan limits for run %s", run.id, exc_info=True)
             db.rollback()
             break
+    # Fail open: if limits could not be verified keep the successful result, but flag it.
     return {**event, "warning": "Plan limits could not be verified for this run"}
 
 def _run_events(engine_lifecycle: EngineLifecycle, run: Run, run_id: str, memory_limit_bytes: int | None = None):
+    # In-process mode shares the worker's engine and cannot enforce memory limits or force-kill a run.
+    """Start executing a run and return its event stream.
+
+    Args:
+        engine_lifecycle (EngineLifecycle): Engine for in-process execution.
+        run (Run): Run to execute.
+        run_id (str): Run id.
+        memory_limit_bytes (int | None): Memory cap (enforced in subprocess mode only).
+    Returns:
+        Iterator[dict]: Events; isolated in a subprocess when `RUN_ISOLATION` is `subprocess`.
+    """
     if settings.RUN_ISOLATION == "subprocess":
         return run_in_subprocess(
             run_id=run_id,
@@ -178,6 +266,16 @@ def _run_events(engine_lifecycle: EngineLifecycle, run: Run, run_id: str, memory
     )
 
 def process_task(engine_lifecycle: EngineLifecycle, run_id: str, reclaimed: bool = False) -> bool:
+    """Execute one queued run end to end: claim it, stream and persist its events, enforce limits, finalize.
+
+    Args:
+        engine_lifecycle (EngineLifecycle): Engine used for in-process runs and dataset size checks.
+        run_id (str): Run id from the queue message.
+        reclaimed (bool): True if the message was redelivered from another consumer.
+    Returns:
+        bool: True if the message can be acknowledged (done, skipped or handled); False if the run is still owned by a
+        live worker and the message should stay pending.
+    """
     db = SessionLocal()
     events = None
     try:
@@ -185,6 +283,8 @@ def process_task(engine_lifecycle: EngineLifecycle, run_id: str, reclaimed: bool
         if run is None or run.status in TERMINAL_STATUSES:
             return True
 
+        # A redelivered message whose run still heartbeats belongs to a live worker that is just slow to ack; leave it
+        # pending.
         if reclaimed and run.status in ("running", "cancelling") and has_fresh_heartbeat(run):
             logger.info("run %s is still owned by a live worker, skipping redelivery", run_id)
             return False
@@ -203,13 +303,16 @@ def process_task(engine_lifecycle: EngineLifecycle, run_id: str, reclaimed: bool
             )
             return True
 
+        # Only a redelivered message may take over a 'running' run (its worker died).
         statuses = ["queued", "running"] if reclaimed else ["queued"]
         updated = (
             db.query(Run)
+            # Conditional claim: if another worker already took the run, zero rows match and this task is dropped.
             .filter(Run.id == run_id, Run.status.in_(statuses))
             .update(
                 {
                     "status": "running",
+                    # Incremented in SQL; heartbeats and events are tied to this attempt number.
                     "attempt": Run.attempt + 1,
                     "started_at": datetime.now(timezone.utc),
                     "heartbeat_at": datetime.now(timezone.utc),
@@ -227,11 +330,13 @@ def process_task(engine_lifecycle: EngineLifecycle, run_id: str, reclaimed: bool
         seq = 0
         progress_state: dict[str, tuple[float, float | None]] = {}
 
+        # Backstop for in-process mode; subprocess mode enforces the time limit itself.
         deadline = time.monotonic() + settings.RUN_MAX_SECONDS
         try:
             with RunHeartbeat(run.id, run.attempt) as heartbeat:
                 events = _run_events(engine_lifecycle, run, run_id, memory_limit)
                 for event in events:
+                    # The run is no longer ours (e.g. the watchdog finalized it); stop writing to it.
                     if heartbeat.lost:
                         logger.warning("run %s was finalized or taken over elsewhere, abandoning", run_id)
                         return True
@@ -245,9 +350,12 @@ def process_task(engine_lifecycle: EngineLifecycle, run_id: str, reclaimed: bool
                         )
                         return True
 
+                    # Plan limits are checked after completion because output sizes are only known then; an over-limit result
+                    # becomes a failed event.
                     if event["event"] == "completed" and run.kind in ("pipeline", "export"):
                         event = _apply_completion_limits(engine_lifecycle, db, run, limits, event)
 
+                    # Only progress events are throttled; every other event is stored.
                     persist = event["event"] != "node_progress" or _should_persist_progress(progress_state, event)
 
                     if persist:
@@ -293,6 +401,7 @@ def process_task(engine_lifecycle: EngineLifecycle, run_id: str, reclaimed: bool
             finalize_run(db, run_id, "failed", error=str(exc) or type(exc).__name__, error_type=type(exc).__name__)
             return True
 
+        # The stream ended: if no terminal event was recorded, decide the final state now.
         db.refresh(run)
         if run.status not in TERMINAL_STATUSES:
             if run.status == "cancelling":
@@ -307,9 +416,12 @@ def process_task(engine_lifecycle: EngineLifecycle, run_id: str, reclaimed: bool
                 )
         else:
             _cleanup_after_terminal(run, run_id)
+        # Marks the workspace's engine bucket as recently used so idle eviction keeps it.
         engine_lifecycle.touch_bucket(str(run.workspace_id))
         return True
     finally:
         if events is not None and hasattr(events, "close"):
+            # Closing the generator triggers run_in_subprocess's cleanup (kill the child, purge temp files), even after an
+            # early return.
             events.close()
         db.close()

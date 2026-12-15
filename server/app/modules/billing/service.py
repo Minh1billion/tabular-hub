@@ -17,6 +17,15 @@ from app.modules.workspace.models import Workspace
 logger = logging.getLogger(__name__)
 
 def get_or_create_subscription(db: Session, user_id: uuid.UUID, *, commit: bool = True) -> Subscription:
+    """Get a user's subscription, creating a free one on first use.
+
+    Args:
+        db (Session): DB session.
+        user_id (uuid.UUID): Plan holder.
+        commit (bool): Commit the new row; if False it is only flushed so the caller's transaction owns it.
+    Returns:
+        Subscription: Existing or new subscription.
+    """
     sub = db.query(Subscription).filter(Subscription.user_id == user_id).first()
     if sub:
         return sub
@@ -30,15 +39,34 @@ def get_or_create_subscription(db: Session, user_id: uuid.UUID, *, commit: bool 
     return sub
 
 def _select_subscription_for_update(db: Session, user_id: uuid.UUID) -> Subscription | None:
+    """Load a subscription with a row lock (`SELECT ... FOR UPDATE`).
+
+    Args:
+        db (Session): DB session.
+        user_id (uuid.UUID): Plan holder.
+    Returns:
+        Subscription | None: Locked row, if it exists.
+    """
     return db.query(Subscription).filter(Subscription.user_id == user_id).with_for_update().first()
 
 def lock_subscription(db: Session, user_id: uuid.UUID) -> Subscription:
+    """Lock the user's subscription row, creating it if missing; serializes quota-sensitive work per owner.
+
+    Args:
+        db (Session): DB session (the lock lasts until the transaction ends).
+        user_id (uuid.UUID): Plan holder.
+    Returns:
+        Subscription: Locked subscription.
+    Raises:
+        RuntimeError: Row still missing after a concurrent insert attempt.
+    """
     sub = _select_subscription_for_update(db, user_id)
     if sub is not None:
         return sub
     db.add(Subscription(user_id=user_id, tier="free", status="active"))
     try:
         db.flush()
+    # A concurrent request created the row first; fall through and select it.
     except IntegrityError:
         db.rollback()
     sub = _select_subscription_for_update(db, user_id)
@@ -47,6 +75,13 @@ def lock_subscription(db: Session, user_id: uuid.UUID) -> Subscription:
     return sub
 
 def grace_period_ends_at(sub: Subscription) -> datetime | None:
+    """When the payment grace period ends.
+
+    Args:
+        sub (Subscription): Subscription to inspect.
+    Returns:
+        datetime | None: `past_due_since + PAST_DUE_GRACE_DAYS`, or None if the subscription is not past due.
+    """
     if sub.status != "past_due" or sub.past_due_since is None:
         return None
     since = sub.past_due_since
@@ -55,6 +90,15 @@ def grace_period_ends_at(sub: Subscription) -> datetime | None:
     return since + timedelta(days=settings.PAST_DUE_GRACE_DAYS)
 
 def effective_limits(sub: Subscription, now: datetime | None = None) -> dict:
+    """Limits that currently apply to a subscription.
+
+    Args:
+        sub (Subscription): Subscription to evaluate.
+        now (datetime | None): Time to evaluate at; defaults to the current time.
+    Returns:
+        dict: Machine limits if billing is disabled; the tier's limits while active/trialing or within the past-due
+        grace period; otherwise the free tier's limits.
+    """
     if not settings.BILLING_ENABLED:
         return machine_limits()
     if sub.status in ("active", "trialing"):
@@ -65,9 +109,25 @@ def effective_limits(sub: Subscription, now: datetime | None = None) -> dict:
     return PLAN_LIMITS["free"]
 
 def get_plan_limits(db: Session, user_id: uuid.UUID) -> dict:
+    """Effective limits of a user (creating their free subscription if needed).
+
+    Args:
+        db (Session): DB session.
+        user_id (uuid.UUID): Plan holder (the workspace owner).
+    Returns:
+        dict: See `effective_limits`.
+    """
     return effective_limits(get_or_create_subscription(db, user_id))
 
 def count_owned_workspaces(db: Session, owner_id: uuid.UUID) -> int:
+    """Count workspaces a user owns, excluding deleted ones.
+
+    Args:
+        db (Session): DB session.
+        owner_id (uuid.UUID): Owner.
+    Returns:
+        int: Number of workspaces.
+    """
     return (
         db.query(Workspace)
         .filter(Workspace.owner_id == owner_id, Workspace.deleted_at.is_(None))
@@ -75,6 +135,14 @@ def count_owned_workspaces(db: Session, owner_id: uuid.UUID) -> int:
     )
 
 def get_storage_used(db: Session, owner_id: uuid.UUID) -> int:
+    """Total stored dataset size across an owner's workspaces.
+
+    Args:
+        db (Session): DB session.
+        owner_id (uuid.UUID): Owner.
+    Returns:
+        int: Bytes used (0 if none).
+    """
     return (
         db.query(func.coalesce(func.sum(ResourceUsage.size_bytes), 0))
         .join(Workspace, Workspace.id == ResourceUsage.workspace_id)
@@ -83,6 +151,13 @@ def get_storage_used(db: Session, owner_id: uuid.UUID) -> int:
     )
 
 def public_limits(limits: dict) -> dict:
+    """Pick the limits exposed to clients.
+
+    Args:
+        limits (dict): Plan limits.
+    Returns:
+        dict: Workspace, size, storage, run, memory (after the ceiling) and export limits.
+    """
     return {
         "max_workspaces": limits["max_workspaces"],
         "max_resource_size_bytes": limits["max_resource_size_bytes"],
@@ -93,6 +168,13 @@ def public_limits(limits: dict) -> dict:
     }
 
 def _aware(value: datetime) -> datetime:
+    """Make a datetime timezone-aware.
+
+    Args:
+        value (datetime): Possibly naive datetime (e.g. read from SQLite).
+    Returns:
+        datetime: Same moment with UTC attached if it was naive.
+    """
     return value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
 
 def sync_over_quota(
@@ -104,6 +186,18 @@ def sync_over_quota(
     storage_used: int,
     now: datetime | None = None,
 ) -> datetime | None:
+    """Track whether the owner is over their limits and return the read-only deadline.
+
+    Args:
+        db (Session): DB session; commits when `over_quota_since` is set or cleared.
+        sub (Subscription): Owner's subscription.
+        limits (dict): Effective limits.
+        workspace_count (int): Workspaces owned.
+        storage_used (int): Bytes stored.
+        now (datetime | None): Current time override.
+    Returns:
+        datetime | None: `over_quota_since + OVER_QUOTA_CLEANUP_DAYS`, or None when within limits.
+    """
     now = now or datetime.now(timezone.utc)
     over = workspace_count > limits["max_workspaces"] or storage_used > limits["max_total_storage_bytes"]
     if not over:
@@ -117,6 +211,15 @@ def sync_over_quota(
     return _aware(sub.over_quota_since) + timedelta(days=settings.OVER_QUOTA_CLEANUP_DAYS)
 
 def assert_owner_writable(db: Session, owner_id: uuid.UUID, now: datetime | None = None) -> None:
+    """Block writes once an owner has stayed over their limits past the deadline.
+
+    Args:
+        db (Session): DB session.
+        owner_id (uuid.UUID): Workspace owner.
+        now (datetime | None): Current time override.
+    Raises:
+        OverQuotaReadOnlyError: The deadline has passed. Does nothing when billing is disabled.
+    """
     if not settings.BILLING_ENABLED:
         return
     now = now or datetime.now(timezone.utc)
@@ -136,6 +239,14 @@ def assert_owner_writable(db: Session, owner_id: uuid.UUID, now: datetime | None
         )
 
 def get_subscription_overview(db: Session, owner_id: uuid.UUID) -> SubscriptionRead:
+    """Build the subscription summary shown to users.
+
+    Args:
+        db (Session): DB session.
+        owner_id (uuid.UUID): Plan holder.
+    Returns:
+        SubscriptionRead: Tier, status, limits, usage, and grace/over-quota deadlines (`read_only` once past them).
+    """
     sub = get_or_create_subscription(db, owner_id)
     now = datetime.now(timezone.utc)
     limits = effective_limits(sub, now)

@@ -10,21 +10,53 @@ from app.core.config import settings
 logger = logging.getLogger(__name__)
 
 def is_configured() -> bool:
+    """Check whether outgoing email is set up.
+
+    Returns:
+        bool: True when both `SMTP_HOST` and `SMTP_FROM_EMAIL` are set.
+    """
     return bool(settings.SMTP_HOST and settings.SMTP_FROM_EMAIL)
 
 def build_workspace_url(workspace_id: uuid.UUID) -> str:
+    """Build the frontend link to a workspace.
+
+    Args:
+        workspace_id (uuid.UUID): Workspace id.
+    Returns:
+        str: `<FRONTEND_URL>/app/<workspace_id>`.
+    """
     return f"{settings.FRONTEND_URL.rstrip('/')}/app/{workspace_id}"
 
 def _single_line(value: str) -> str:
+    """Collapse all whitespace (including newlines) into single spaces.
+
+    Args:
+        value (str): User-controlled text such as a display name.
+    Returns:
+        str: One-line text, safe to use in email headers.
+    """
     return " ".join(value.split())
 
 def _smtp_password() -> str:
+    """Clean the configured SMTP password.
+
+    Returns:
+        str: Password without surrounding quotes/whitespace; spaces removed for Gmail app passwords.
+    """
     password = (settings.SMTP_PASSWORD or "").strip().strip("\"'")
+    # Google displays app passwords in groups separated by spaces, but the real password has none.
     if (settings.SMTP_HOST or "").strip().lower().endswith("gmail.com"):
         password = "".join(password.split())
     return password
 
 def _deliver(message: EmailMessage) -> None:
+    """Send a message through the configured SMTP server (SSL or STARTTLS, optional login).
+
+    Args:
+        message (EmailMessage): Fully built message.
+    Raises:
+        smtplib.SMTPException | OSError: Connection or delivery failure.
+    """
     timeout = settings.SMTP_TIMEOUT_SECONDS
     if settings.SMTP_USE_SSL:
         client = smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=timeout, context=ssl.create_default_context())
@@ -45,6 +77,17 @@ def send_workspace_invitation(
     workspace_id: uuid.UUID,
     has_account: bool,
 ) -> bool:
+    """Email a workspace invitation (HTML + plain text).
+
+    Args:
+        to_email (str): Recipient address.
+        inviter_name (str): Name shown as the inviter.
+        workspace_name (str): Name of the workspace.
+        workspace_id (uuid.UUID): Used to build the link in the email.
+        has_account (bool): True if the recipient already has an account (changes the call to action).
+    Returns:
+        bool: True if sent; False if SMTP is not configured or delivery failed (never raises).
+    """
     if not is_configured():
         logger.warning("SMTP is not configured; skipping invitation email to %s", to_email)
         return False
@@ -63,6 +106,7 @@ def send_workspace_invitation(
         f"{action}: {url}\n\n"
         f"Sign in with {to_email} to get access.\n"
     )
+    # User-controlled values are HTML-escaped in the HTML part; the plain-text part needs no escaping.
     message.add_alternative(
         f"<p><b>{escape(inviter)}</b> invited you to collaborate on the workspace <b>{escape(workspace)}</b> on Tabular Hub.</p>"
         f"<p><a href=\"{escape(url, quote=True)}\">{action}</a></p>"
