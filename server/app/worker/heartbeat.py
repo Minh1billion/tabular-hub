@@ -2,9 +2,9 @@ import logging
 import threading
 from datetime import datetime, timedelta, timezone
 
-from app.config import settings
-from app.database import SessionLocal
-from app.run.models import Run
+from app.core.config import settings
+from app.core.database import SessionLocal
+from app.modules.run.models import Run
 
 logger = logging.getLogger("app.worker.heartbeat")
 

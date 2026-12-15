@@ -1,0 +1,201 @@
+import json
+import time
+import uuid
+
+from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi.responses import StreamingResponse
+from sqlalchemy.orm import Session
+
+from tabular_manner.engine.bootstrap import Engine
+
+from app.modules.auth.models import User
+from app.modules.billing import service as billing_service
+from app.core.engine import get_engine
+from app.core.exceptions import AppError, NotFoundError
+from app.core.queue import enqueue_run, request_cancel, subscribe_run_events
+from app.core.database import get_db
+from app.api.dependencies import get_current_user, resolve_workspace_access
+from app.modules.run.policy import require_history_access, require_run_permission
+from app.modules.run.spec import assert_web_supported_nodes, coerce_param_types, strip_bucket_params
+from app.modules.run import service
+from app.modules.run.schemas import RunCreate, RunEventRead, RunRead, SchemaResponse, ValidateRequest, ValidateResponse
+from app.modules.workspace.models import Workspace
+
+ACCESS_RECHECK_SECONDS = 10
+
+router = APIRouter(prefix="/workspaces/{workspace_id}/runs", tags=["runs"])
+
+@router.post("", response_model=RunRead, status_code=status.HTTP_201_CREATED)
+def create(
+    payload: RunCreate,
+    workspace: Workspace = Depends(require_run_permission),
+    engine: Engine = Depends(get_engine),
+    db: Session = Depends(get_db),
+):
+    registry = engine.registry_provider.get(str(workspace.id))
+    spec = coerce_param_types(strip_bucket_params(payload.spec), registry)
+    assert_web_supported_nodes(spec, registry)
+    billing_service.assert_owner_writable(db, workspace.owner_id)
+    limits = billing_service.get_plan_limits(db, workspace.owner_id)
+    run = service.create_run(
+        db,
+        workspace=workspace,
+        spec=spec,
+        idempotency_key=payload.idempotency_key,
+        max_active=limits["max_active_runs"],
+    )
+    if run.status == "queued":
+        enqueue_run(str(run.id))
+    return run
+
+@router.post("/validate", response_model=ValidateResponse)
+def validate(
+    payload: ValidateRequest,
+    workspace: Workspace = Depends(require_history_access),
+    engine: Engine = Depends(get_engine),
+):
+    registry = engine.registry_provider.get(str(workspace.id))
+    spec = coerce_param_types(strip_bucket_params(payload.spec), registry)
+    assert_web_supported_nodes(spec, registry)
+    result = None
+    for event in engine.execution.validate(spec, bucket=str(workspace.id)):
+        result = event
+    if result["event"] == "failed":
+        errors = result.get("errors")
+        if errors is None:
+            errors = [{"node_id": result.get("node_id"), "node_type": result.get("node_type"), "message": result["error"]}]
+        return ValidateResponse(valid=False, errors=errors)
+    return ValidateResponse(valid=True, errors=[])
+
+@router.post("/schema", response_model=SchemaResponse)
+def infer_schema(
+    payload: ValidateRequest,
+    workspace: Workspace = Depends(require_history_access),
+    engine: Engine = Depends(get_engine),
+):
+    registry = engine.registry_provider.get(str(workspace.id))
+    spec = coerce_param_types(strip_bucket_params(payload.spec), registry)
+    assert_web_supported_nodes(spec, registry)
+    result = None
+    for event in engine.execution.infer_schemas(spec, bucket=str(workspace.id)):
+        result = event
+    if result["event"] == "failed":
+        return SchemaResponse(error=result["error"])
+    return SchemaResponse(nodes=result["data"]["nodes"])
+
+@router.get("", response_model=list[RunRead])
+def list_(
+    status: str | None = Query(None),
+    kind: str | None = Query(None),
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    workspace: Workspace = Depends(require_history_access),
+    db: Session = Depends(get_db),
+):
+    runs = service.list_runs(db, workspace_id=workspace.id, status=status, kind=kind, limit=limit, offset=offset)
+    return service.annotate_queue_info(db, runs)
+
+@router.get("/{run_id}", response_model=RunRead)
+def get(
+    run_id: uuid.UUID,
+    workspace: Workspace = Depends(require_history_access),
+    db: Session = Depends(get_db),
+):
+    run = service.get_run(db, workspace_id=workspace.id, run_id=run_id)
+    if run is None:
+        raise NotFoundError("Run not found")
+    service.annotate_queue_info(db, [run])
+    return run
+
+@router.post("/{run_id}/cancel", response_model=RunRead)
+def cancel(
+    run_id: uuid.UUID,
+    workspace: Workspace = Depends(require_run_permission),
+    db: Session = Depends(get_db),
+):
+    run = service.get_run(db, workspace_id=workspace.id, run_id=run_id)
+    if run is None:
+        raise NotFoundError("Run not found")
+
+    run = service.request_cancel_run(db, run=run)
+    if run.status == "cancelling":
+        request_cancel(str(run.id))
+    return run
+
+@router.get("/{run_id}/events/history", response_model=list[RunEventRead])
+def event_history(
+    run_id: uuid.UUID,
+    workspace: Workspace = Depends(require_history_access),
+    db: Session = Depends(get_db),
+):
+    run = service.get_run(db, workspace_id=workspace.id, run_id=run_id)
+    if run is None:
+        raise NotFoundError("Run not found")
+    return service.list_run_events(db, run_id=run_id)
+
+TERMINAL_EVENTS = ("completed", "failed", "cancelled")
+
+def _event_key(data: dict) -> str:
+    return json.dumps(data, sort_keys=True, default=str)
+
+@router.get("/{run_id}/events")
+async def stream_events(
+    run_id: uuid.UUID,
+    request: Request,
+    workspace: Workspace = Depends(require_history_access),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    run = service.get_run(db, workspace_id=workspace.id, run_id=run_id)
+    if run is None:
+        raise NotFoundError("Run not found")
+
+    async def event_source():
+        pubsub = await subscribe_run_events(str(run_id))
+        try:
+            db.rollback()
+            seen: set[str] = set()
+            finished = False
+            for item in service.list_run_events(db, run_id=run_id):
+                data = item.data or {"event": item.event, "ts": item.ts.isoformat()}
+                seen.add(_event_key(data))
+                yield f"data: {json.dumps(data, default=str)}\n\n"
+                if item.event in TERMINAL_EVENTS:
+                    finished = True
+            if finished:
+                return
+
+            db.refresh(run)
+            if run.status in TERMINAL_EVENTS:
+                yield f"data: {json.dumps({'event': run.status})}\n\n"
+                return
+
+            last_access_check = time.monotonic()
+            while True:
+                if await request.is_disconnected():
+                    break
+                if time.monotonic() - last_access_check >= ACCESS_RECHECK_SECONDS:
+                    last_access_check = time.monotonic()
+                    try:
+                        resolve_workspace_access(db, workspace.id, current_user.id)
+                    except AppError:
+                        break
+                message = await pubsub.get_message(ignore_subscribe_messages=True, timeout=15)
+                if message is None:
+                    yield ": keep-alive\n\n"
+                    continue
+                payload = json.loads(message["data"])
+                if _event_key(payload) in seen:
+                    continue
+                yield f"data: {message['data']}\n\n"
+                if payload.get("event") in TERMINAL_EVENTS:
+                    break
+        finally:
+            await pubsub.unsubscribe(f"run:{run_id}")
+            await pubsub.aclose()
+
+    return StreamingResponse(
+        event_source(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )

@@ -1,8 +1,8 @@
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from app.auth import service
-from app.auth.models import OAuthAccount, User
+from app.modules.auth import service
+from app.modules.auth.models import OAuthAccount, User
 from app.core.exceptions import AppError
 
 

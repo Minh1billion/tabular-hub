@@ -1,10 +1,10 @@
 import pytest
 
-from app.billing import service as billing_service
-from app.billing.models import Subscription
+from app.modules.billing import service as billing_service
+from app.modules.billing.models import Subscription
 from app.core.exceptions import WorkspaceLimitExceededError
-from app.workspace import service
-from app.workspace.models import Workspace
+from app.modules.workspace import service
+from app.modules.workspace.models import Workspace
 
 from factories import make_owner
 

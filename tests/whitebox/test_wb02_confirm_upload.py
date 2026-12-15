@@ -6,7 +6,7 @@ import pytest
 from fastapi import HTTPException
 
 from app.core.exceptions import PayloadTooLargeError
-from app.resources import service as rs
+from app.modules.resources import service as rs
 
 KEY = "ws/abc-data.csv"
 LIMITS = {"max_resource_size_bytes": 100, "max_total_storage_bytes": 1000}

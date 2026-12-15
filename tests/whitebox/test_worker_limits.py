@@ -8,11 +8,11 @@ import pytest
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 
-from app.billing.plans import PLAN_LIMITS, run_memory_limit_bytes
-from app.config import settings
+from app.modules.billing.plans import PLAN_LIMITS, run_memory_limit_bytes
+from app.core.config import settings
 from app.core.resource_store import output_keys
-from app.resources.models import ResourceUsage
-from app.resources.usage import upsert_resource_usage
+from app.modules.resources.models import ResourceUsage
+from app.modules.resources.usage import upsert_resource_usage
 from app.worker import isolation, processor
 from app.worker import limits as worker_limits
 

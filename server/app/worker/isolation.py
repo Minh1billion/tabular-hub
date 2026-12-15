@@ -7,8 +7,8 @@ import time
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterator
 
-from app.config import settings
-from app.core.units import format_bytes
+from app.core.config import settings
+from app.shared.units import format_bytes
 
 logger = logging.getLogger("app.worker.isolation")
 
@@ -141,7 +141,7 @@ def run_in_subprocess(
     executor: str = DEFAULT_EXECUTOR,
     memory_limit_bytes: int | None = None,
 ) -> Iterator[dict[str, Any]]:
-    from app.config import settings
+    from app.core.config import settings
 
     if cancel_requested is None:
         from app.core.queue import is_cancel_requested

@@ -6,7 +6,7 @@ import boto3
 from botocore.client import Config
 from botocore.exceptions import ClientError
 
-from app.config import settings
+from app.core.config import settings
 from app.core.paths import staging_root
 
 _client = boto3.client(

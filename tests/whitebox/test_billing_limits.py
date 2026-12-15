@@ -3,10 +3,11 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
+import stripe
 
-from app.billing import plans, service
-from app.billing.schemas import PlanRead, SubscriptionRead
 from app.core.exceptions import OverQuotaReadOnlyError
+from app.modules.billing import checkout, plans, service, stripe_sync
+from app.modules.billing.schemas import PlanRead, SubscriptionRead
 
 NOW = datetime(2026, 12, 8, tzinfo=timezone.utc)
 FREE = plans.PLAN_LIMITS["free"]
@@ -42,10 +43,10 @@ def test_list_plans_include_all_limits(monkeypatch):
         currency="usd",
         recurring=SimpleNamespace(interval="month"),
     )
-    monkeypatch.setattr(service.stripe.Price, "retrieve", lambda *a, **k: price)
+    monkeypatch.setattr(stripe.Price, "retrieve", lambda *a, **k: price)
     monkeypatch.setitem(plans.PLAN_LIMITS["pro"], "stripe_price_id", "price_pro")
     monkeypatch.setitem(plans.PLAN_LIMITS["team"], "stripe_price_id", "price_team")
-    for item in service.list_plans():
+    for item in checkout.list_plans():
         PlanRead(**item)
         for key in ("max_active_runs", "max_run_memory_bytes", "max_export_bytes"):
             assert item[key] == plans.PLAN_LIMITS[item["tier"]][key]
@@ -101,17 +102,17 @@ def stripe_sub(status):
 
 
 def test_grace_starts_once_and_clears_on_recovery(monkeypatch):
-    monkeypatch.setattr(service, "tier_for_price", lambda pid: "pro")
+    monkeypatch.setattr(stripe_sync, "tier_for_price", lambda pid: "pro")
     sub = make_sub("active")
     sub.stripe_subscription_id = None
     sub.cancel_at_period_end = False
     sub.current_period_end = None
-    service._apply_stripe_subscription(sub, stripe_sub("past_due"))
+    stripe_sync.apply_stripe_subscription(sub, stripe_sub("past_due"))
     first = sub.past_due_since
     assert first is not None
-    service._apply_stripe_subscription(sub, stripe_sub("past_due"))
+    stripe_sync.apply_stripe_subscription(sub, stripe_sub("past_due"))
     assert sub.past_due_since == first
-    service._apply_stripe_subscription(sub, stripe_sub("active"))
+    stripe_sync.apply_stripe_subscription(sub, stripe_sub("active"))
     assert sub.past_due_since is None
 
 

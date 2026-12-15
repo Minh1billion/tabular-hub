@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from app import dependencies as deps
+from app.api import dependencies as deps
 from app.core.exceptions import UnauthorizedError
 from app.core.security import create_access_token
 

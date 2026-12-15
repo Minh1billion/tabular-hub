@@ -10,14 +10,14 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 import app.core.queue as queue_module
-from app.auth.models import User
-from app.config import settings
+from app.core.config import settings
+from app.core.database import Base, get_db
 from app.core.engine import engine_lifecycle
 from app.core.security import create_access_token
-from app.database import Base, get_db
 from app.main import app
-from app.resources.models import ResourceUsage
-from app.run.models import Run
+from app.modules.auth.models import User
+from app.modules.resources.models import ResourceUsage
+from app.modules.run.models import Run
 
 MB = 1024 * 1024
 

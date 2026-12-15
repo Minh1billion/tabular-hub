@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.nodes import policy
+from app.modules.nodes import policy
 
 
 def op(category="transform", context=(), required=(), key="demo.node"):
