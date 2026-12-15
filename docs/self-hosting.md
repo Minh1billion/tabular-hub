@@ -49,7 +49,7 @@ Memory per run is capped by the plan and, when set, by `RUN_MEMORY_CEILING_MB`. 
 
 ## Payments
 
-Plan limits are defined in `PLAN_LIMITS` in [`server/app/billing/plans.py`](../server/app/billing/plans.py), and Pro and Team are tied to Stripe prices.
+Plan limits are defined in `PLAN_LIMITS` in [`server/app/modules/billing/plans.py`](../server/app/modules/billing/plans.py), and Pro and Team are tied to Stripe prices.
 
 **With Stripe:**
 

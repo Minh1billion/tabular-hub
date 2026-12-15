@@ -5,12 +5,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy import inspect
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
-from app.config import settings
+from app.core.config import settings
 from app.core.exceptions import register_exception_handlers
-from app.run import service as run_service
-from app.run.models import Run
-from app.workspace import service as workspace_service
-from app.workspace.models import Workspace
+from app.modules.run import service as run_service
+from app.modules.run.models import Run
+from app.modules.workspace import service as workspace_service
+from app.modules.workspace.models import Workspace
 
 from factories import make_workspace
 

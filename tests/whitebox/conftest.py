@@ -3,10 +3,10 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.billing import models as billing_models  # noqa: F401
-from app.database import Base
-from app.resources import models as resources_models  # noqa: F401
-from app.run import models as run_models  # noqa: F401
+from app.modules.billing import models as billing_models  # noqa: F401
+from app.core.database import Base
+from app.modules.resources import models as resources_models  # noqa: F401
+from app.modules.run import models as run_models  # noqa: F401
 
 from factories import make_workspace
 

@@ -9,3 +9,6 @@ ignore = ["B008", "B904", "B905"]
 [lint.per-file-ignores]
 "server/alembic/env.py" = ["F401"]
 "server/app/worker/main.py" = ["F401"]
+
+[lint.isort]
+known-first-party = ["app"]

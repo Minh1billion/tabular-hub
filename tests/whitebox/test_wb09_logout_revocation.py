@@ -6,10 +6,10 @@ from unittest.mock import MagicMock
 import pytest
 from jose import jwt
 
-from app import dependencies as deps
-from app.auth import service
-from app.auth.models import RevokedToken, User
-from app.config import settings
+from app.api import dependencies as deps
+from app.modules.auth import service
+from app.modules.auth.models import RevokedToken, User
+from app.core.config import settings
 from app.core.exceptions import UnauthorizedError
 from app.core.security import create_access_token, decode_token_claims
 
@@ -92,7 +92,7 @@ def test_wb_tc_70_other_sessions_of_same_user_stay_valid(db):
 
 
 def test_wb_tc_71_failed_revocation_propagates_so_cookie_is_kept(monkeypatch):
-    from app.auth import router as auth_router
+    from app.modules.auth import router as auth_router
 
     def boom(db, token):
         raise RuntimeError("db down")

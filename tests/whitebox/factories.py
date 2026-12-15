@@ -1,7 +1,7 @@
 import uuid
 
-from app.auth.models import User
-from app.workspace.models import Workspace
+from app.modules.auth.models import User
+from app.modules.workspace.models import Workspace
 
 
 def make_owner(db):

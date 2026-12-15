@@ -7,11 +7,11 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 
 from app.core.exceptions import ActiveRunLimitExceededError, ConflictError
-from app.resources import service as rs
-from app.run import service as run_service
-from app.run.models import Run
-from app.run.schemas import RunRead
-from app.workspace.models import Workspace
+from app.modules.resources import service as rs
+from app.modules.run import service as run_service
+from app.modules.run.models import Run
+from app.modules.run.schemas import RunRead
+from app.modules.workspace.models import Workspace
 
 from factories import make_owner, make_workspace
 

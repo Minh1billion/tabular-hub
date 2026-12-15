@@ -2,10 +2,10 @@ import logging
 import threading
 from datetime import datetime, timedelta, timezone
 
-from app.config import settings
+from app.core.config import settings
 from app.core.queue import requeue_if_unmarked
-from app.database import SessionLocal
-from app.run.models import Run
+from app.core.database import SessionLocal
+from app.modules.run.models import Run
 from app.worker.heartbeat import LIVE_STATUSES, aware as _aware
 from app.worker.processor import finalize_run
 

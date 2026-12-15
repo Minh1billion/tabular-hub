@@ -2,7 +2,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.config import Settings, settings
+from app.core.config import Settings, settings
 from app.core.engine import _build_engine_settings
 
 

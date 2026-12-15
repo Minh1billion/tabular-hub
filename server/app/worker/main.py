@@ -4,15 +4,15 @@ import socket
 
 import redis
 
-from app.config import settings
+from app.core.config import settings
 from app.core.engine import engine_lifecycle
 from app.core.queue import ack, claim_idle_tasks, ensure_group, read_tasks
-from app.database import SessionLocal
-from app.run.service import fail_stale_pending_uploads
-from app.auth import models as auth_models
-from app.billing import models as billing_models
-from app.resources import models as resources_models
-from app.workspace import models as workspace_models
+from app.core.database import SessionLocal
+from app.modules.run.service import fail_stale_pending_uploads
+from app.modules.auth import models as auth_models
+from app.modules.billing import models as billing_models
+from app.modules.resources import models as resources_models
+from app.modules.workspace import models as workspace_models
 from app.worker.processor import process_task
 from app.worker.watchdog import Watchdog
 

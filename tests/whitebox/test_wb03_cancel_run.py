@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from app.core.exceptions import ConflictError
-from app.run import service
+from app.modules.run import service
 
 
 def make_db(updated_rows):

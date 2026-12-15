@@ -5,15 +5,15 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
-from app.auth.router import router as auth_router
-from app.billing.router import router as billing_router
-from app.nodes.router import router as nodes_router
-from app.resources.router import router as resources_router, staging_router
-from app.collab.router import router as collab_router
-from app.features import router as features_router
-from app.run.router import router as run_router
-from app.workspace.router import router as workspace_router
-from app.config import allowed_origins, settings
+from app.modules.auth.router import router as auth_router
+from app.modules.billing.router import router as billing_router
+from app.modules.nodes.router import router as nodes_router
+from app.modules.resources.router import router as resources_router, staging_router
+from app.modules.collab.router import router as collab_router
+from app.api.features import router as features_router
+from app.modules.run.router import router as run_router
+from app.modules.workspace.router import router as workspace_router
+from app.core.config import allowed_origins, settings
 from app.core.engine import engine_lifespan
 from app.core.exceptions import register_exception_handlers
 

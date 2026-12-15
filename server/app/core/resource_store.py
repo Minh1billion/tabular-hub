@@ -3,7 +3,7 @@ from pathlib import Path
 import boto3
 from botocore.client import Config
 
-from app.config import settings
+from app.core.config import settings
 
 _client = None
 

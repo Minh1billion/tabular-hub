@@ -8,7 +8,7 @@ from tabular_manner.engine.bootstrap import Engine
 from tabular_manner.engine.infrastructure.tmp_journal import TmpJournal
 from tabular_manner.engine.lifecycle import EngineLifecycle, EngineSettings
 
-from app.config import settings
+from app.core.config import settings
 from app.core.paths import staging_root
 
 def _allowed_roots() -> tuple[str, ...]:

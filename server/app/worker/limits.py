@@ -2,12 +2,12 @@ import logging
 from datetime import datetime, timezone
 from typing import Any, Callable
 
-from app.billing import service as billing_service
-from app.config import settings
+from app.core.config import settings
 from app.core.resource_store import output_keys
-from app.core.units import format_bytes
-from app.resources.models import ResourceUsage
-from app.resources.usage import upsert_resource_usage
+from app.modules.billing import service as billing_service
+from app.modules.resources.models import ResourceUsage
+from app.modules.resources.usage import upsert_resource_usage
+from app.shared.units import format_bytes
 
 logger = logging.getLogger("app.worker.limits")
 

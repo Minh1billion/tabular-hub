@@ -4,7 +4,7 @@ import logging
 import redis
 import redis.asyncio as aioredis
 
-from app.config import settings
+from app.core.config import settings
 
 _client = redis.from_url(
     settings.REDIS_URL,
