@@ -2,7 +2,7 @@
 
 | Folder | What it covers | Needs |
 | --- | --- | --- |
-| `whitebox/` | Unit tests for six functions (webhook handling, upload confirmation, run cancellation, progress persistence, auth dependency, web-format check) | Nothing external |
+| `whitebox/` | Unit tests for server internals: billing and webhooks, runs and the worker (processor, queue, isolation, limits), the collaboration hub, workspace membership and invitations, auth and plan limits | Nothing external |
 | `blackbox/` | 35 API test cases driven through FastAPI's `TestClient` | Nothing external (in-memory SQLite and fakeredis) |
 | `e2e/` | Playwright browser tests | Running stack and a JWT |
 | `load/` | k6 load test (p95 < 500 ms, < 1% failures) | Running stack and `k6` |
