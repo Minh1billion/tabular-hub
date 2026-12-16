@@ -21,9 +21,6 @@ def billing_settings(monkeypatch):
     monkeypatch.setattr(service.settings, "RUN_MEMORY_CEILING_MB", 0)
 
 
-# ---- plan limits exposed to the API -------------------------------------------------------------
-
-
 def test_public_limits_expose_every_enforced_limit():
     exposed = service.public_limits(PRO)
     assert set(exposed) <= set(PlanRead.model_fields)

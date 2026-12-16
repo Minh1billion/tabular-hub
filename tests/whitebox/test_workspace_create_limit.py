@@ -18,14 +18,14 @@ def limit_two(monkeypatch):
     )
 
 
-def test_wb_tc_72_creates_workspace_under_limit(db, limit_two):
+def test_creates_workspace_under_limit(db, limit_two):
     owner = make_owner(db)
     created = service.create_workspace(db, owner_id=owner.id, name="a")
     assert created.name == "a"
     assert db.query(Workspace).filter_by(owner_id=owner.id).count() == 1
 
 
-def test_wb_tc_73_rejects_at_limit_and_creates_nothing(db, limit_two):
+def test_rejects_at_limit_and_creates_nothing(db, limit_two):
     owner = make_owner(db)
     service.create_workspace(db, owner_id=owner.id, name="a")
     service.create_workspace(db, owner_id=owner.id, name="b")
@@ -34,7 +34,7 @@ def test_wb_tc_73_rejects_at_limit_and_creates_nothing(db, limit_two):
     assert db.query(Workspace).filter_by(owner_id=owner.id).count() == 2
 
 
-def test_wb_tc_74_subscription_is_locked_before_counting(db, limit_two, monkeypatch):
+def test_subscription_is_locked_before_counting(db, limit_two, monkeypatch):
     owner = make_owner(db)
     order = []
     real_lock = billing_service.lock_subscription
@@ -45,7 +45,7 @@ def test_wb_tc_74_subscription_is_locked_before_counting(db, limit_two, monkeypa
     assert order == ["lock", "count"]
 
 
-def test_wb_tc_75_lock_creates_free_subscription_once(db):
+def test_lock_creates_free_subscription_once(db):
     owner = make_owner(db)
     first = billing_service.lock_subscription(db, owner.id)
     db.commit()
@@ -55,7 +55,7 @@ def test_wb_tc_75_lock_creates_free_subscription_once(db):
     assert db.query(Subscription).filter_by(user_id=owner.id).count() == 1
 
 
-def test_wb_tc_76_lost_insert_race_reuses_the_winning_row(db, monkeypatch):
+def test_lost_insert_race_reuses_the_winning_row(db, monkeypatch):
     owner = make_owner(db)
     winner = Subscription(user_id=owner.id, tier="pro", status="active")
     db.add(winner)
@@ -75,7 +75,7 @@ def test_wb_tc_76_lost_insert_race_reuses_the_winning_row(db, monkeypatch):
     assert db.query(Subscription).filter_by(user_id=owner.id).count() == 1
 
 
-def test_wb_tc_77_other_owners_workspaces_are_not_counted(db, limit_two):
+def test_other_owners_workspaces_are_not_counted(db, limit_two):
     a, b = make_owner(db), make_owner(db)
     service.create_workspace(db, owner_id=a.id, name="a1")
     service.create_workspace(db, owner_id=a.id, name="a2")

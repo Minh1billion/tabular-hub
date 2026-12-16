@@ -1,8 +1,3 @@
-"""Whitebox tests for the collaboration hub (presence, element locks, fan-out).
-
-The Redis-backed `store` is replaced by an in-memory fake that mirrors its semantics, so these tests
-need neither Redis nor Lua support.
-"""
 import asyncio
 import functools
 import json
@@ -17,8 +12,6 @@ from app.modules.collab.schemas import LockRenew, LockTarget
 
 
 def async_test(fn):
-    """Run an async test function to completion (pytest-asyncio is not a dependency)."""
-
     @functools.wraps(fn)
     def wrapper(*args, **kwargs):
         return asyncio.run(fn(*args, **kwargs))
@@ -181,9 +174,6 @@ def make_conn(user_id="u1", can_edit=True, workspace_id=WS, **socket_kwargs):
     return Connection(FakeWebSocket(**socket_kwargs), workspace_id, user, can_edit=can_edit)
 
 
-# --- Connection -----------------------------------------------------------------------------------------------------
-
-
 @async_test
 async def test_send_serializes_dicts_and_forwards_strings_as_is():
     conn = make_conn()
@@ -226,9 +216,6 @@ def test_room_user_connections_returns_all_tabs_of_a_user():
         room.connections[conn.id] = conn
     assert {conn.id for conn in room.user_connections("u1")} == {first.id, second.id}
     assert room.user_connections("nobody") == []
-
-
-# --- join / leave ---------------------------------------------------------------------------------------------------
 
 
 @async_test
@@ -327,9 +314,6 @@ async def test_shutdown_tolerates_pubsub_errors(store):
     assert str(WS) not in hub._rooms
 
 
-# --- state / heartbeat ----------------------------------------------------------------------------------------------
-
-
 @async_test
 async def test_state_lists_users_and_locks(store):
     hub = Hub()
@@ -352,9 +336,6 @@ async def test_heartbeat_replies_pong_and_reannounces_expired_presence(store):
     assert conn.websocket.messages() == [{"type": "pong"}]
     await hub.heartbeat(conn)
     assert len(store.events_of("presence.joined")) == 2
-
-
-# --- locks ----------------------------------------------------------------------------------------------------------
 
 
 @async_test
@@ -439,9 +420,6 @@ async def test_renew_ignores_items_the_connection_does_not_hold(store):
     assert conn.held == {("node", "n1")}
 
 
-# --- message dispatch -----------------------------------------------------------------------------------------------
-
-
 @pytest.mark.parametrize("raw", ["not json", "{}", "[]", "null", '{"type": }'])
 @async_test
 async def test_handle_rejects_malformed_messages(store, raw):
@@ -477,9 +455,6 @@ async def test_handle_dispatches_every_supported_message(store):
     assert conn.websocket.messages() == [{"type": "pong"}]
 
 
-# --- publishing / eviction ------------------------------------------------------------------------------------------
-
-
 @async_test
 async def test_publish_spec_updated_broadcasts_version_and_actor(store):
     await Hub().publish_spec_updated(WS, version=4, spec={"nodes": []}, actor_id="u1")
@@ -500,9 +475,6 @@ async def test_evict_member_frees_only_that_users_state(store):
     assert store.events[0]["reason"] == "removed" and store.events[0]["id"] == "mine"
     assert store.events[-1]["user_id"] == "u1"
     assert [lock["id"] for lock in await store.locks_list(WS)] == ["theirs"]
-
-
-# --- fan-out loops --------------------------------------------------------------------------------------------------
 
 
 def make_room(*conns):

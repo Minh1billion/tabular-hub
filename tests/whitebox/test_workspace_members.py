@@ -1,5 +1,3 @@
-"""Whitebox tests for workspace membership and invitations (`app.modules.workspace.members`)."""
-import uuid
 from datetime import datetime, timedelta, timezone
 
 import pytest

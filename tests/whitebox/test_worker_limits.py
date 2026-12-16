@@ -27,9 +27,6 @@ LIMITS = {
 }
 
 
-# ---- run memory limit (real subprocess, needs Linux /proc) --------------------------------------
-
-
 def hog(*, kind, spec, bucket, cancel_check, commit_gate=None):
     block = b"x" * (300 * MB)
     time.sleep(30)
@@ -109,9 +106,6 @@ def test_memory_ceiling_caps_plan_limit(monkeypatch):
     assert run_memory_limit_bytes(limits) == 2048 * MB
     monkeypatch.setattr(settings, "RUN_MEMORY_CEILING_MB", 8192)
     assert run_memory_limit_bytes(limits) == 3 * 1024 * MB
-
-
-# ---- pipeline output accounting -----------------------------------------------------------------
 
 
 @pytest.fixture()
@@ -210,9 +204,6 @@ def test_export_size_limit(size, ok):
         assert deleted == [1]
 
 
-# ---- usage upsert -------------------------------------------------------------------------------
-
-
 def test_upsert_inserts_then_updates(env):
     db, ws = env
     upsert_resource_usage(db, workspace_id=ws.id, key="a", size_bytes=10)
@@ -230,9 +221,6 @@ def test_upsert_survives_a_row_inserted_by_another_session(env):
     upsert_resource_usage(db, workspace_id=ws.id, key="a", size_bytes=40)
     db.commit()
     assert usage(db) == {"a": 40}
-
-
-# ---- processor: delete_dataset, completion limits, import usage ---------------------------------
 
 
 @pytest.mark.parametrize(

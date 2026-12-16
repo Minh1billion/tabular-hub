@@ -15,8 +15,6 @@ from app.modules.workspace.models import Workspace
 
 from factories import make_owner, make_workspace
 
-# ---- idempotent create (replay of the same idempotency key) -------------------------------------
-
 
 def _db_returning(existing):
     db = MagicMock()
@@ -93,9 +91,6 @@ def test_presign_after_upload_confirmed_conflicts(presign_env):
     assert presign_env.presigned == []
 
 
-# ---- active run limit (per plan owner) ----------------------------------------------------------
-
-
 def create(db, ws, key=None, spec=None, kind="pipeline", status="queued", max_active=2):
     return run_service.create_run(
         db,
@@ -165,9 +160,6 @@ def test_replay_with_different_spec_conflicts_even_at_limit(db):
     create(db, ws, key="k1", spec={"nodes": [1]}, max_active=1)
     with pytest.raises(ConflictError):
         create(db, ws, key="k1", spec={"nodes": [2]}, max_active=1)
-
-
-# ---- queue position -----------------------------------------------------------------------------
 
 BASE = datetime(2026, 1, 1, tzinfo=timezone.utc)
 

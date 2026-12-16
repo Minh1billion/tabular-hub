@@ -22,7 +22,7 @@ def make_run(status):
     return SimpleNamespace(id=uuid.uuid4(), status=status)
 
 
-def test_wb_tc_19_already_cancelling_is_idempotent():
+def test_already_cancelling_is_idempotent():
     db = make_db(1)
     run = make_run("cancelling")
     assert service.request_cancel_run(db, run=run) is run
@@ -30,7 +30,7 @@ def test_wb_tc_19_already_cancelling_is_idempotent():
     db.query.assert_not_called()
 
 
-def test_wb_tc_20_cancel_queued_run():
+def test_cancel_queued_run():
     db = make_db(1)
     run = make_run("queued")
     assert service.request_cancel_run(db, run=run) is run
@@ -41,7 +41,7 @@ def test_wb_tc_20_cancel_queued_run():
     db.refresh.assert_called_once_with(run)
 
 
-def test_wb_tc_21_cancel_running_run():
+def test_cancel_running_run():
     db = make_db(1)
     run = make_run("running")
     assert service.request_cancel_run(db, run=run) is run
@@ -50,7 +50,7 @@ def test_wb_tc_21_cancel_running_run():
 
 
 @pytest.mark.parametrize("status", ["completed", "failed", "cancelled", "pending_upload"])
-def test_wb_tc_22_cancel_in_other_status_conflicts(status):
+def test_cancel_in_other_status_conflicts(status):
     db = make_db(1)
     run = make_run(status)
     with pytest.raises(ConflictError) as exc:
@@ -59,7 +59,7 @@ def test_wb_tc_22_cancel_in_other_status_conflicts(status):
     db.commit.assert_not_called()
 
 
-def test_wb_tc_23_race_condition_on_queued_run():
+def test_race_condition_on_queued_run():
     db = make_db(0)
     run = make_run("queued")
     with pytest.raises(ConflictError):
@@ -67,7 +67,7 @@ def test_wb_tc_23_race_condition_on_queued_run():
     db.commit.assert_called_once()
 
 
-def test_wb_tc_24_race_condition_on_running_run():
+def test_race_condition_on_running_run():
     db = make_db(0)
     run = make_run("running")
     with pytest.raises(ConflictError):

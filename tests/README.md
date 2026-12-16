@@ -20,6 +20,12 @@ pytest
 
 On Windows activate with `.venv\Scripts\activate`. Run from the repository root. Use `pytest tests/whitebox` or `pytest tests/blackbox` for a single suite. Test settings come from `tests/conftest.py`, so no `.env` file is needed.
 
+## Naming
+
+- Whitebox files are named `test_<area>_<topic>.py` (for example `test_billing_webhook.py`) and each test function describes the behavior it checks (`test_duplicate_event_is_ignored`). Numeric IDs are not used in names.
+- Blackbox cases are rows in `blackbox/cases.py`; their `TC_NN` IDs belong to that table, not to function names.
+- Run one area with `pytest tests/whitebox/test_<area>_*.py` or select by behavior with `pytest -k <words>`.
+
 ## E2E
 
 1. Start the stack: `docker compose up -d`

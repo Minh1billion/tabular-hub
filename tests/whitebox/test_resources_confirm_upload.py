@@ -41,7 +41,7 @@ def call(env):
     return rs.confirm_upload(env.db, workspace=env.workspace, run_id=uuid.uuid4())
 
 
-def test_wb_tc_12_run_not_found(env):
+def test_run_not_found(env):
     env.run = None
     with pytest.raises(HTTPException) as exc:
         call(env)
@@ -49,7 +49,7 @@ def test_wb_tc_12_run_not_found(env):
     env.enqueue.assert_not_called()
 
 
-def test_wb_tc_13_run_is_not_import_kind(env):
+def test_run_is_not_import_kind(env):
     env.run.kind = "export"
     with pytest.raises(HTTPException) as exc:
         call(env)
@@ -57,7 +57,7 @@ def test_wb_tc_13_run_is_not_import_kind(env):
     env.exists.assert_not_called()
 
 
-def test_wb_tc_14_upload_missing_in_staging(env):
+def test_upload_missing_in_staging(env):
     env.exists.return_value = False
     with pytest.raises(HTTPException) as exc:
         call(env)
@@ -65,7 +65,7 @@ def test_wb_tc_14_upload_missing_in_staging(env):
     env.size.assert_not_called()
 
 
-def test_wb_tc_15_file_exceeds_plan_limit(env):
+def test_file_exceeds_plan_limit(env):
     env.size.return_value = 101
     with pytest.raises(PayloadTooLargeError):
         call(env)
@@ -73,7 +73,7 @@ def test_wb_tc_15_file_exceeds_plan_limit(env):
     env.enqueue.assert_not_called()
 
 
-def test_wb_tc_16_total_storage_exceeded(env):
+def test_total_storage_exceeded(env):
     env.size.return_value = 60
     env.usage.return_value = 950
     with pytest.raises(PayloadTooLargeError):
@@ -82,7 +82,7 @@ def test_wb_tc_16_total_storage_exceeded(env):
     env.enqueue.assert_not_called()
 
 
-def test_wb_tc_17_success(env):
+def test_success(env):
     result = call(env)
     assert result is env.run
     assert env.run.spec["size_bytes"] == 60
@@ -92,7 +92,7 @@ def test_wb_tc_17_success(env):
     env.delete.assert_not_called()
 
 
-def test_wb_tc_18_exact_limits_are_accepted(env):
+def test_exact_limits_are_accepted(env):
     env.size.return_value = 100
     env.usage.return_value = 900
     assert call(env) is env.run

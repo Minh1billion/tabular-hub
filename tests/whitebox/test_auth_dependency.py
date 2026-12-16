@@ -13,33 +13,33 @@ def req(cookies=None, headers=None, query=None):
     return SimpleNamespace(cookies=cookies or {}, headers=headers or {}, query_params=query or {})
 
 
-def test_wb_tc_40_token_from_cookie():
+def test_token_from_cookie():
     assert deps._extract_token(req(cookies={"access_token": "c-token"})) == "c-token"
 
 
-def test_wb_tc_41_token_from_bearer_header():
+def test_token_from_bearer_header():
     assert deps._extract_token(req(headers={"Authorization": "Bearer h-token"})) == "h-token"
 
 
-def test_wb_tc_42_query_string_token_is_ignored():
+def test_query_string_token_is_ignored():
     assert deps._extract_token(req(query={"token": "q-token"})) is None
 
 
-def test_wb_tc_43_cookie_has_priority_over_header():
+def test_cookie_has_priority_over_header():
     r = req(cookies={"access_token": "c"}, headers={"Authorization": "Bearer h"})
     assert deps._extract_token(r) == "c"
 
 
-def test_wb_tc_44_non_bearer_header_is_ignored():
+def test_non_bearer_header_is_ignored():
     r = req(headers={"Authorization": "Basic abc"}, query={"token": "q"})
     assert deps._extract_token(r) is None
 
 
-def test_wb_tc_45_bearer_scheme_is_case_insensitive_and_trimmed():
+def test_bearer_scheme_is_case_insensitive_and_trimmed():
     assert deps._extract_token(req(headers={"Authorization": "bearer   tok  "})) == "tok"
 
 
-def test_wb_tc_46_no_token_anywhere():
+def test_no_token_anywhere():
     assert deps._extract_token(req()) is None
 
 
@@ -54,26 +54,26 @@ def db_returning(user):
     return db
 
 
-def test_wb_tc_47_missing_token():
+def test_missing_token():
     with pytest.raises(UnauthorizedError) as exc:
         deps.get_current_user(req(), db_returning(None))
     assert exc.value.detail == "Not authenticated"
 
 
-def test_wb_tc_48_invalid_token():
+def test_invalid_token():
     with pytest.raises(UnauthorizedError) as exc:
         deps.get_current_user(req(cookies={"access_token": "garbage"}), db_returning(None))
     assert exc.value.detail == "Invalid or expired token"
 
 
-def test_wb_tc_49_user_not_found():
+def test_user_not_found():
     token = create_access_token(str(uuid.uuid4()))
     with pytest.raises(UnauthorizedError) as exc:
         deps.get_current_user(req(cookies={"access_token": token}), db_returning(None))
     assert exc.value.detail == "User not found"
 
 
-def test_wb_tc_50_valid_user():
+def test_valid_user():
     user = SimpleNamespace(id=uuid.uuid4())
     token = create_access_token(str(user.id))
     assert deps.get_current_user(req(cookies={"access_token": token}), db_returning(user)) is user

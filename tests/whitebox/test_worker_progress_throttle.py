@@ -25,71 +25,71 @@ def ev(processed=None, total=None, node_id=NODE):
     return e
 
 
-def test_wb_tc_25_event_without_node_id(clock):
+def test_event_without_node_id(clock):
     state = {}
     assert processor._should_persist_progress(state, ev(node_id=None)) is True
     assert state == {}
 
 
-def test_wb_tc_26_first_event_without_rows(clock):
+def test_first_event_without_rows(clock):
     state = {}
     assert processor._should_persist_progress(state, ev()) is True
     assert state[NODE] == (100.0, None)
 
 
-def test_wb_tc_27_first_event_with_rows(clock):
+def test_first_event_with_rows(clock):
     state = {}
     assert processor._should_persist_progress(state, ev(10, 100)) is True
     assert state[NODE] == (100.0, 10.0)
 
 
-def test_wb_tc_28_percent_delta_reaches_threshold(clock):
+def test_percent_delta_reaches_threshold(clock):
     state = {NODE: (99.5, 10.0)}
     assert processor._should_persist_progress(state, ev(20, 100)) is True
     assert state[NODE] == (100.0, 20.0)
 
 
-def test_wb_tc_29_small_delta_and_short_elapsed(clock):
+def test_small_delta_and_short_elapsed(clock):
     state = {NODE: (99.5, 10.0)}
     assert processor._should_persist_progress(state, ev(12, 100)) is False
     assert state[NODE] == (99.5, 10.0)
 
 
-def test_wb_tc_30_last_percent_unknown(clock):
+def test_last_percent_unknown(clock):
     state = {NODE: (99.5, None)}
     assert processor._should_persist_progress(state, ev(20, 100)) is False
     assert state[NODE] == (99.5, None)
 
 
-def test_wb_tc_31_elapsed_reaches_interval(clock):
+def test_elapsed_reaches_interval(clock):
     state = {NODE: (98.0, 10.0)}
     assert processor._should_persist_progress(state, ev(11, 100)) is True
     assert state[NODE] == (100.0, 11.0)
 
 
-def test_wb_tc_32_percent_delta_exactly_threshold(clock):
+def test_percent_delta_exactly_threshold(clock):
     state = {NODE: (99.5, 45.0)}
     assert processor._should_persist_progress(state, ev(50, 100)) is True
 
 
-def test_wb_tc_33_total_zero_gives_unknown_percent(clock):
+def test_total_zero_gives_unknown_percent(clock):
     state = {}
     assert processor._should_persist_progress(state, ev(10, 0)) is True
     assert state[NODE] == (100.0, None)
 
 
-def test_wb_tc_34_current_percent_unknown_with_known_last(clock):
+def test_current_percent_unknown_with_known_last(clock):
     state = {NODE: (99.5, 10.0)}
     assert processor._should_persist_progress(state, ev()) is False
 
 
-def test_wb_tc_35_unknown_total_short_elapsed_not_persisted(clock):
+def test_unknown_total_short_elapsed_not_persisted(clock):
     state = {NODE: (99.5, None)}
     assert processor._should_persist_progress(state, ev(5_000)) is False
     assert state[NODE] == (99.5, None)
 
 
-def test_wb_tc_36_unknown_total_elapsed_reaches_interval(clock):
+def test_unknown_total_elapsed_reaches_interval(clock):
     state = {NODE: (98.0, None)}
     assert processor._should_persist_progress(state, ev(5_000)) is True
     assert state[NODE] == (100.0, None)
