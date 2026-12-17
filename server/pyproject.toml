@@ -2,7 +2,7 @@
 name = "tabular-manner-app"
 version = "0.1.0"
 description = "MVP app: authentication and workspace management for Tabular Manner"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "fastapi",
     "uvicorn[standard]",
