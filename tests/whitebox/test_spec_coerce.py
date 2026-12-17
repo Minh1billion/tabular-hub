@@ -2,8 +2,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.nodes import policy
-from app.run.spec import coerce_param_types
+from app.modules.nodes import policy
+from app.modules.run.spec import coerce_param_types
 
 
 class Registry:

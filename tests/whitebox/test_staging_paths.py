@@ -63,7 +63,7 @@ def test_engine_allowed_roots_local_is_staging_only():
 
 
 def test_engine_allowed_roots_s3_blocks_all_file_access(monkeypatch):
-    from app.config import settings
+    from app.core.config import settings
 
     monkeypatch.setattr(settings, "ENGINE_BACKEND", "s3")
     assert _allowed_roots() == ()

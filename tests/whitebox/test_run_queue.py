@@ -4,9 +4,9 @@ from datetime import datetime, timedelta, timezone
 import fakeredis
 import pytest
 
-from app.config import settings
+from app.core.config import settings
 from app.core import queue
-from app.run.models import Run
+from app.modules.run.models import Run
 from app.worker import watchdog
 
 
