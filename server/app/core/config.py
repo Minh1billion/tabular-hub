@@ -66,6 +66,7 @@ class Settings(BaseSettings):
     STAGING_S3_ACCESS_KEY_ID: str | None = None
     STAGING_S3_SECRET_ACCESS_KEY: str | None = None
     STAGING_S3_ALLOW_HTTP: bool = True
+    STAGING_S3_EXPECTED_BUCKET_OWNER: str | None = None
     STAGING_URL_TTL_SECONDS: int = 900
     PENDING_UPLOAD_TTL_SECONDS: int = 3600
 
