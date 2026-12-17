@@ -49,6 +49,17 @@ def _smtp_password() -> str:
         password = "".join(password.split())
     return password
 
+def _tls_context() -> ssl.SSLContext:
+    """Build the TLS context used for SMTP, with certificate and hostname verification enforced.
+
+    Returns:
+        ssl.SSLContext: Context that rejects servers without a valid certificate for the configured host.
+    """
+    context = ssl.create_default_context()
+    context.check_hostname = True
+    context.verify_mode = ssl.CERT_REQUIRED
+    return context
+
 def _deliver(message: EmailMessage) -> None:
     """Send a message through the configured SMTP server (SSL or STARTTLS, optional login).
 
@@ -59,12 +70,12 @@ def _deliver(message: EmailMessage) -> None:
     """
     timeout = settings.SMTP_TIMEOUT_SECONDS
     if settings.SMTP_USE_SSL:
-        client = smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=timeout, context=ssl.create_default_context())
+        client = smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=timeout, context=_tls_context())
     else:
         client = smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=timeout)
     with client:
         if settings.SMTP_USE_STARTTLS and not settings.SMTP_USE_SSL:
-            client.starttls(context=ssl.create_default_context())
+            client.starttls(context=_tls_context())
         if settings.SMTP_USERNAME:
             client.login(settings.SMTP_USERNAME, _smtp_password())
         client.send_message(message)
