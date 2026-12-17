@@ -11,6 +11,7 @@ export interface Plan {
   max_total_storage_bytes: number
   max_active_runs: number
   max_run_memory_bytes: number
+  max_run_spill_bytes: number
   max_export_bytes: number
 }
 
@@ -28,6 +29,7 @@ export interface Subscription {
   max_total_storage_bytes: number
   max_active_runs: number
   max_run_memory_bytes: number
+  max_run_spill_bytes: number
   max_export_bytes: number
   storage_used_bytes: number
 }

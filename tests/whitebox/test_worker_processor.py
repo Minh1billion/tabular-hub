@@ -555,10 +555,35 @@ def test_subprocess_mode_passes_the_memory_limit(env):
     env.monkeypatch.setattr(processor, "run_in_subprocess", lambda **kwargs: captured.update(kwargs) or "stream")
     ws_id = uuid.uuid4()
     run = SimpleNamespace(kind="pipeline", spec={"a": 1}, workspace_id=ws_id)
-    assert processor._run_events(None, run, "r1", 123) == "stream"
+    env.monkeypatch.setattr(settings, "RUN_SPILL_ENABLED", False)
+    assert processor._run_events(None, run, "r1", 123, 456) == "stream"
     assert captured == {
         "run_id": "r1", "kind": "pipeline", "spec": {"a": 1}, "bucket": str(ws_id), "memory_limit_bytes": 123,
+        "memory_budget_bytes": None, "spill_limit_bytes": None,
     }
+
+
+def test_subprocess_mode_passes_the_spill_budgets(env):
+    captured = {}
+    env.monkeypatch.setattr(settings, "RUN_ISOLATION", "subprocess")
+    env.monkeypatch.setattr(settings, "RUN_SPILL_ENABLED", True)
+    env.monkeypatch.setattr(settings, "RUN_SPILL_MEMORY_FRACTION", 0.5)
+    env.monkeypatch.setattr(processor, "run_in_subprocess", lambda **kwargs: captured.update(kwargs) or "stream")
+    run = SimpleNamespace(kind="pipeline", spec={}, workspace_id=uuid.uuid4())
+    processor._run_events(None, run, "r1", 1000, 5000)
+    assert captured["memory_limit_bytes"] == 1000
+    assert captured["memory_budget_bytes"] == 500
+    assert captured["spill_limit_bytes"] == 5000
+
+
+def test_subprocess_mode_without_a_memory_limit_does_not_spill_settings(env):
+    captured = {}
+    env.monkeypatch.setattr(settings, "RUN_ISOLATION", "subprocess")
+    env.monkeypatch.setattr(settings, "RUN_SPILL_ENABLED", True)
+    env.monkeypatch.setattr(processor, "run_in_subprocess", lambda **kwargs: captured.update(kwargs) or "stream")
+    run = SimpleNamespace(kind="pipeline", spec={}, workspace_id=uuid.uuid4())
+    processor._run_events(None, run, "r1", None, 5000)
+    assert captured["memory_budget_bytes"] is None and captured["spill_limit_bytes"] is None
 
 
 def test_in_process_mode_uses_the_shared_engine_and_cancel_flag(env):
