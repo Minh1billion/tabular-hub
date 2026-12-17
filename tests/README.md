@@ -66,8 +66,39 @@ How the suite is organised:
 
 ## Load
 
+[k6](https://k6.io/docs/get-started/installation/) script that drives the API with a mix of traffic. `setup()` creates its own workspace with a dataset and `teardown()` deletes it, so only a token is needed (see E2E for how to create one).
+
 ```bash
-k6 run -e BASE_URL=http://localhost:8000 -e ACCESS_TOKEN=<jwt> -e WORKSPACE_ID=<uuid> tests/load/k6_tabular_hub.js
+k6 run -e ACCESS_TOKEN=$E2E_ACCESS_TOKEN tests/load/k6_tabular_hub.js                    # load profile, ~2 min
+k6 run -e ACCESS_TOKEN=... -e PROFILE=smoke tests/load/k6_tabular_hub.js                 # ~30 s sanity check
+k6 run -e ACCESS_TOKEN=... -e PROFILE=stress -e SCENARIOS=browse,runs tests/load/k6_tabular_hub.js
 ```
 
-`ACCESS_TOKEN` and `WORKSPACE_ID` are optional. Without them only `/health` is exercised.
+| Scenario | What it does |
+| --- | --- |
+| `browse` | Ramping virtual users read account, workspace, run history, dataset list and dataset preview pages |
+| `runs` | Starts a 6-node pipeline at a steady rate, waits for it to finish, deletes its output. Rejections from plan limits (402/409/429) are counted as `run_rejected`, not as failures |
+| `imports` | Uploads a CSV through presign, upload, confirm and waits for the import |
+| `crud` | Creates, renames and deletes a workspace |
+
+| Profile | Duration | Purpose |
+| --- | --- | --- |
+| `smoke` | ~30 s | Check the script and stack work |
+| `load` (default) | ~2 min | Typical busy period |
+| `stress` | ~5 min | Ramp to 250 browsing users to find the breaking point |
+| `soak` | ~30 min | Steady traffic to catch leaks and slow degradation |
+
+Options (all `-e NAME=value`):
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `BASE_URL` | `http://localhost:8000` | API under test |
+| `ACCESS_TOKEN` | unset | Session JWT. Without it only `/health` is called |
+| `PROFILE`, `SCENARIOS` | `load`, all | See above. `SCENARIOS` is a comma-separated list |
+| `DATA_ROWS`, `IMPORT_ROWS` | `2000`, `500` | Size of the dataset runs read and of the files imports upload |
+| `BROWSE_P95_MS`, `BROWSE_P99_MS`, `RUN_P95_MS`, `IMPORT_P95_MS` | `500`, `1500`, `30000`, `20000` | Latency budgets (thresholds) |
+| `WORKSPACE_ID`, `DATASET_KEY` | unset | Use an existing workspace and dataset instead of creating one |
+| `SUMMARY_FILE` | unset | Also write the full k6 summary as JSON to this path |
+
+Run the load test against a staging stack, not production: it creates workspaces and runs pipelines. On the free plan only 2 runs can be active at once, so a high `runs` rate will show up as `run_rejected`.
+
