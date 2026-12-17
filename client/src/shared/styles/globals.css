@@ -33,6 +33,7 @@ h1, h2, h3 { font-family: var(--font-body); }
 .font-mono { font-family: var(--font-mono); }
 
 :focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+input:not([type='checkbox'], [type='radio'], [type='range']):focus-visible, textarea:focus-visible { outline: none; }
 ::selection { background: var(--brand); color: var(--on-brand); }
 
 * { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
