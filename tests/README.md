@@ -2,9 +2,9 @@
 
 | Folder | What it covers | Needs |
 | --- | --- | --- |
-| `whitebox/` | Unit tests for six functions (webhook handling, upload confirmation, run cancellation, progress persistence, auth dependency, web-format check) | Nothing external |
+| `whitebox/` | Unit tests for server internals: billing and webhooks, runs and the worker (processor, queue, isolation, limits), the collaboration hub, workspace membership and invitations, auth and plan limits | Nothing external |
 | `blackbox/` | 35 API test cases driven through FastAPI's `TestClient` | Nothing external (in-memory SQLite and fakeredis) |
-| `e2e/` | Playwright browser tests | Running stack and a JWT |
+| `e2e/` | Playwright browser tests: sign-in, workspaces, datasets, pipelines, editor | Running stack and a JWT |
 | `load/` | k6 load test (p95 < 500 ms, < 1% failures) | Running stack and `k6` |
 
 ## Whitebox and blackbox
@@ -20,28 +20,85 @@ pytest
 
 On Windows activate with `.venv\Scripts\activate`. Run from the repository root. Use `pytest tests/whitebox` or `pytest tests/blackbox` for a single suite. Test settings come from `tests/conftest.py`, so no `.env` file is needed.
 
+## Naming
+
+- Whitebox files are named `test_<area>_<topic>.py` (for example `test_billing_webhook.py`) and each test function describes the behavior it checks (`test_duplicate_event_is_ignored`). Numeric IDs are not used in names.
+- Blackbox cases are rows in `blackbox/cases.py`; their `TC_NN` IDs belong to that table, not to function names.
+- Run one area with `pytest tests/whitebox/test_<area>_*.py` or select by behavior with `pytest -k <words>`.
+
 ## E2E
 
-1. Start the stack: `docker compose up -d`
-2. Create a JWT for an existing user from `server/`: `python -c "from app.core.security import create_access_token; print(create_access_token('<user_id>'))"`
+The tests drive a real browser against a running stack and need `AUTH_ENABLED=true`.
+
+1. Start the stack: `docker compose --profile development up -d`
+2. Create a test user and a session token. Run it from `server/` with the same environment as the API (inside Docker: `docker compose exec server python /code/../tests/e2e/scripts/e2e_user.py`, or copy the script in):
+
+```bash
+cd server
+export E2E_ACCESS_TOKEN=$(python ../tests/e2e/scripts/e2e_user.py)
+```
+
 3. Run the tests:
 
 ```bash
 cd tests/e2e
 npm install
 npx playwright install chromium
-E2E_ACCESS_TOKEN=<jwt> npm test
-npm run report
+npm test
+npm run report   # HTML report, written when CI is set
 ```
 
-Optional variables: `E2E_BASE_URL` (default `http://localhost:5173`) and `E2E_API_URL` (default `http://localhost:8000`).
+Optional variables:
 
-Local mode specs run only with `E2E_AUTH_DISABLED=1` against a stack started with `AUTH_ENABLED=false`; no token is needed for them.
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `E2E_BASE_URL` | `http://localhost:5173` | Where the client runs |
+| `E2E_API_URL` | `http://localhost:8000` | Where the API runs |
+| `E2E_JWT_SECRET` | unset | The API's `JWT_SECRET`. Enables the logout test, which signs its own disposable session because logging out revokes the token |
+| `E2E_CHROMIUM_PATH`, `E2E_CHROMIUM_ARGS` | unset | Use an installed Chromium instead of Playwright's |
+
+How the suite is organised:
+
+- Every test creates its own workspace through the API and deletes it afterwards, so tests are independent and run in parallel (2 workers, which fits the free plan's 5 workspaces and 2 active runs).
+- Workspaces named `e2e-*` left behind by an aborted run are removed before the next run.
+- The browser starts in English with the product tour dismissed.
+- `npm run typecheck` checks the test code.
 
 ## Load
 
+[k6](https://k6.io/docs/get-started/installation/) script that drives the API with a mix of traffic. `setup()` creates its own workspace with a dataset and `teardown()` deletes it, so only a token is needed (see E2E for how to create one).
+
 ```bash
-k6 run -e BASE_URL=http://localhost:8000 -e ACCESS_TOKEN=<jwt> -e WORKSPACE_ID=<uuid> tests/load/k6_tabular_hub.js
+k6 run -e ACCESS_TOKEN=$E2E_ACCESS_TOKEN tests/load/k6_tabular_hub.js                    # load profile, ~2 min
+k6 run -e ACCESS_TOKEN=... -e PROFILE=smoke tests/load/k6_tabular_hub.js                 # ~30 s sanity check
+k6 run -e ACCESS_TOKEN=... -e PROFILE=stress -e SCENARIOS=browse,runs tests/load/k6_tabular_hub.js
 ```
 
-`ACCESS_TOKEN` and `WORKSPACE_ID` are optional. Without them only `/health` is exercised.
+| Scenario | What it does |
+| --- | --- |
+| `browse` | Ramping virtual users read account, workspace, run history, dataset list and dataset preview pages |
+| `runs` | Starts a 6-node pipeline at a steady rate, waits for it to finish, deletes its output. Rejections from plan limits (402/409/429) are counted as `run_rejected`, not as failures |
+| `imports` | Uploads a CSV through presign, upload, confirm and waits for the import |
+| `crud` | Creates, renames and deletes a workspace |
+
+| Profile | Duration | Purpose |
+| --- | --- | --- |
+| `smoke` | ~30 s | Check the script and stack work |
+| `load` (default) | ~2 min | Typical busy period |
+| `stress` | ~5 min | Ramp to 250 browsing users to find the breaking point |
+| `soak` | ~30 min | Steady traffic to catch leaks and slow degradation |
+
+Options (all `-e NAME=value`):
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `BASE_URL` | `http://localhost:8000` | API under test |
+| `ACCESS_TOKEN` | unset | Session JWT. Without it only `/health` is called |
+| `PROFILE`, `SCENARIOS` | `load`, all | See above. `SCENARIOS` is a comma-separated list |
+| `DATA_ROWS`, `IMPORT_ROWS` | `2000`, `500` | Size of the dataset runs read and of the files imports upload |
+| `BROWSE_P95_MS`, `BROWSE_P99_MS`, `RUN_P95_MS`, `IMPORT_P95_MS` | `500`, `1500`, `30000`, `20000` | Latency budgets (thresholds) |
+| `WORKSPACE_ID`, `DATASET_KEY` | unset | Use an existing workspace and dataset instead of creating one |
+| `SUMMARY_FILE` | unset | Also write the full k6 summary as JSON to this path |
+
+Run the load test against a staging stack, not production: it creates workspaces and runs pipelines. On the free plan only 2 runs can be active at once, so a high `runs` rate will show up as `run_rejected`.
+

@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from app.config import settings
 from app.core import engine as engine_module
+from app.core.config import settings
 from app.worker import isolation
 
 pytestmark = pytest.mark.skipif(not hasattr(isolation.multiprocessing, "get_context"), reason="needs multiprocessing")

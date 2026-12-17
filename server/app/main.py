@@ -5,26 +5,34 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
-from app.auth.router import router as auth_router
-from app.billing.router import router as billing_router
-from app.nodes.router import router as nodes_router
-from app.resources.router import router as resources_router, staging_router
-from app.collab.router import router as collab_router
-from app.features import router as features_router
-from app.run.router import router as run_router
-from app.workspace.router import router as workspace_router
-from app.config import allowed_origins, settings
+from app.modules.auth.router import router as auth_router
+from app.modules.billing.router import router as billing_router
+from app.modules.nodes.router import router as nodes_router
+from app.modules.resources.router import router as resources_router, staging_router
+from app.modules.collab.router import router as collab_router
+from app.api.features import router as features_router
+from app.modules.run.router import router as run_router
+from app.modules.workspace.router import router as workspace_router
+from app.core.config import allowed_origins, settings
 from app.core.engine import engine_lifespan
 from app.core.exceptions import register_exception_handlers
 
 app = FastAPI(title="Tabular Manner App", lifespan=engine_lifespan)
 
+# Signed session cookie needed by the OAuth login handshake (state).
 app.add_middleware(SessionMiddleware, secret_key=settings.SESSION_SECRET)
 
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 
 def _request_origin(request: Request) -> str | None:
+    """Work out where a browser request came from.
+
+    Args:
+        request (Request): Incoming request.
+    Returns:
+        str | None: `Origin` header, else `scheme://host` from `Referer`; None if neither is usable.
+    """
     origin = request.headers.get("origin")
     if origin:
         return origin
@@ -38,6 +46,16 @@ def _request_origin(request: Request) -> str | None:
 
 @app.middleware("http")
 async def reject_cross_origin_cookie_writes(request: Request, call_next):
+    # Only cookie-authenticated writes are checked: Bearer-token clients are not CSRF-prone, and requests with no
+    # Origin/Referer (non-browser) pass.
+    """CSRF guard: block state-changing requests authenticated only by cookie from foreign origins.
+
+    Args:
+        request (Request): Incoming request.
+        call_next (Callable): Next handler in the middleware chain.
+    Returns:
+        Response: 403 JSON if blocked, otherwise the downstream response.
+    """
     if (
         request.method not in _SAFE_METHODS
         and request.cookies.get("access_token")
@@ -71,4 +89,10 @@ app.include_router(staging_router)
 
 @app.get("/health")
 def health():
+    """Liveness probe used by Docker/CI smoke tests.
+
+    \f
+    Returns:
+        dict: `{"status": "ok"}`.
+    """
     return {"status": "ok"}
