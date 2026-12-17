@@ -359,7 +359,7 @@ function placePopover(boxes: Box[], modalOpen: boolean, height: number, avoid: B
 
   if (anchor) {
     const reach = inflate(anchor, AVOID_GAP * 2)
-    const cluster = avoid.filter((box) => intersects(box, reach)).reduce(union, anchor)
+    const cluster = avoid.filter((box) => intersects(box, reach)).reduce((acc, box) => union(acc, box), anchor)
     const others = boxes.filter((box) => !isBig(box) && box !== anchor)
     return pick([...around(cluster), ...others.flatMap(around), ...corners])
   }
@@ -848,7 +848,7 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist, onFini
   const hintAreas = modalOpen ? [] : hintBoxes(demo ?? hint)
   const smallTargets = boxes.filter((box) => !isBig(box))
   const avoidAreas = modalOpen ? boxes.slice(0, 1) : [...smallTargets, ...focusBoxes, ...hintAreas, ...(inspectorBox ? [inspectorBox] : [])]
-  const anchorBox = modalOpen ? null : focusBoxes[0] ?? smallTargets[0] ?? (hintAreas.length > 0 ? hintAreas.reduce(union) : null)
+  const anchorBox = modalOpen ? null : focusBoxes[0] ?? smallTargets[0] ?? (hintAreas.length > 0 ? hintAreas.reduce((acc, box) => union(acc, box)) : null)
   const pos = placePopover(centered && !modalOpen ? [] : boxes, modalOpen, popHeight, avoidAreas, anchorBox)
   placeRef.current = { left: pos.left, top: pos.top, height: popHeight }
   const shown = clampShift(shift, pos, popHeight)
