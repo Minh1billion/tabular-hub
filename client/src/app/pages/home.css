@@ -14,7 +14,7 @@
 .hm h1 mark.drag-mark:hover { transform: translate(-1px, -1px); background: var(--brand); box-shadow: 3px 3px 0 var(--outline); }
 .hm h1 mark.drag-mark.dragging { cursor: grabbing; background: var(--brand); box-shadow: 5px 5px 0 var(--outline); transition: box-shadow 0.2s var(--ease-out), background-color 0.2s; }
 @media (prefers-reduced-motion: reduce) { .hm h1 mark.drag-mark { transition: none; } }
-.hm-lead { max-width: 52ch; margin: 0 0 28px; font-size: 15px; line-height: 1.7; color: var(--slate); }
+.hm-lead { max-width: 52ch; margin: 0 0 28px; font-size: 15px; line-height: 1.7; color: var(--slate); text-align: justify; text-justify: inter-word; }
 .hm-lead a:not([class]) { font-weight: 600; color: var(--ink); text-decoration: underline; text-decoration-color: var(--brand); text-underline-offset: 3px; }
 .hm-lead a:not([class]):hover { color: var(--brand-hover); }
 .hm-cta { display: grid; grid-template-columns: repeat(auto-fit, minmax(272px, 1fr)); gap: 12px; max-width: 580px; margin-bottom: 32px; padding-bottom: 3px; }
@@ -71,7 +71,7 @@
 .hm-step-n { display: grid; place-items: center; flex: none; width: 34px; height: 34px; font-family: var(--font-mono); font-size: 12.5px; font-weight: 600; background: var(--brand-tint-2); border: var(--edge-thin); border-radius: 9px; transition: transform 0.2s var(--ease-spring), background-color 0.15s; }
 .hm-step:hover .hm-step-n { transform: translateY(-3px) rotate(-6deg); background: var(--brand); }
 .hm-step h3 { margin: 2px 0 4px; font-size: 15px; font-weight: 700; }
-.hm-step p { max-width: 46ch; margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--slate); }
+.hm-step p { max-width: 46ch; margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--slate); text-align: justify; text-justify: inter-word; }
 
 .hm-feats { display: grid; gap: 20px; margin-top: 32px; }
 @media (min-width: 640px) { .hm-feats { grid-template-columns: repeat(2, 1fr); } }
@@ -82,10 +82,10 @@
 .hm-feat:hover .cat-tile { transform: translateY(-3px) rotate(-5deg); }
 .hm-feat .cat-tile svg { width: 17px; height: 17px; }
 .hm-feat h3 { margin: 0; font-size: 14.5px; font-weight: 700; }
-.hm-feat p { margin: 0; font-size: 13px; line-height: 1.6; color: var(--slate); }
+.hm-feat p { margin: 0; font-size: 13px; line-height: 1.6; color: var(--slate); text-align: justify; text-justify: inter-word; }
 
 .hm-os { max-width: 62ch; margin-bottom: 32px; }
-.hm-os p { margin: 0; font-size: 14px; line-height: 1.7; color: var(--slate); }
+.hm-os p { margin: 0; font-size: 14px; line-height: 1.7; color: var(--slate); text-align: justify; text-justify: inter-word; }
 .hm-os p a:not([class]) { font-weight: 600; color: var(--ink); text-decoration: underline; text-decoration-color: var(--brand); text-underline-offset: 3px; }
 .hm-os p a:not([class]):hover { color: var(--brand-hover); }
 .hm-repos { display: grid; gap: 24px; }
@@ -98,7 +98,7 @@
 .hm-repo-ico { display: grid; place-items: center; flex: none; width: 36px; height: 36px; background: var(--ink); color: var(--white); border-radius: 9px; transition: transform 0.25s var(--ease-spring); }
 .hm-repo:hover .hm-repo-ico { transform: rotate(-12deg) scale(1.08); }
 .hm-repo-ico svg { width: 20px; height: 20px; }
-.hm-repo p { flex: 1; margin: 0 0 16px; font-size: 13.5px; line-height: 1.6; color: var(--slate); }
+.hm-repo p { flex: 1; margin: 0 0 16px; font-size: 13.5px; line-height: 1.6; color: var(--slate); text-align: justify; text-justify: inter-word; }
 .hm-repo-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
 .hm-repo-tags .badge { background: var(--surface-2); }
 .hm-repo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
