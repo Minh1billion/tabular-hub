@@ -56,6 +56,7 @@
   .tl-scroll { overflow: visible; padding-right: 0; }
 }
 .tl-fail { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; font-size: 13px; line-height: 1.55; color: var(--warn); background: var(--warn-tint); border: 1px solid var(--warn); border-radius: var(--r-m); animation: pop-in 0.22s var(--ease-out); }
+.tl-fail .tl-upgrade { flex: none; align-self: center; margin-left: auto; text-decoration: none; }
 .tl-fail svg { flex: none; width: 18px; height: 18px; margin-top: 1px; }
 .tl-fail code { padding: 0 6px; font-family: var(--font-mono); font-size: 12px; background: var(--white); border: 1px solid var(--warn); border-radius: 5px; }
 .tl-prog { display: flex; flex-direction: column; gap: 5px; padding: 10px 12px; background: var(--white); border: var(--edge-soft); border-radius: var(--r-m); }

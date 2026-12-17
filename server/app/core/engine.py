@@ -5,6 +5,7 @@ from datetime import timedelta
 from fastapi import FastAPI, HTTPException
 
 from tabular_manner.engine.bootstrap import Engine
+from tabular_manner.engine.infrastructure.spill import SpillArea, SpillConfig
 from tabular_manner.engine.infrastructure.tmp_journal import TmpJournal
 from tabular_manner.engine.lifecycle import EngineLifecycle, EngineSettings
 
@@ -117,3 +118,26 @@ def drain_events(events) -> dict:
     for event in events:
         result = event
     return result
+
+def run_spill_config(run_id: str, *, memory_budget_bytes: int | None, disk_budget_bytes: int | None) -> SpillConfig:
+    """Out-of-core settings and spill folder of one run.
+
+    Args:
+        run_id (str): Run id, the name of the run's spill folder.
+        memory_budget_bytes (int | None): Memory at which Polars starts spilling; None keeps the Polars default.
+        disk_budget_bytes (int | None): Spilled data above this fails the run; None keeps the Polars default.
+    Returns:
+        SpillConfig: Settings to apply while the run's process is started.
+    """
+    configured = replace(
+        _build_engine_settings(), memory_budget_bytes=memory_budget_bytes, disk_budget_bytes=disk_budget_bytes
+    )
+    return configured.spill_config(run_id)
+
+def purge_run_spill(run_id: str) -> None:
+    """Delete the spill files left behind by a run.
+
+    Args:
+        run_id (str): Id of the run whose spill folder should be purged.
+    """
+    SpillArea(_build_engine_settings().spill_root).purge(run_id)

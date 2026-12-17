@@ -6,7 +6,7 @@ from sqlalchemy import func
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.modules.billing import service as billing_service
-from app.modules.billing.plans import run_memory_limit_bytes
+from app.modules.billing.plans import run_memory_budget_bytes, run_memory_limit_bytes, run_spill_limit_bytes
 from app.core.config import settings
 from app.core import staging
 from app.core.engine import EngineLifecycle, drain_events
@@ -237,7 +237,13 @@ def _apply_completion_limits(engine_lifecycle: EngineLifecycle, db, run: Run, li
     # Fail open: if limits could not be verified keep the successful result, but flag it.
     return {**event, "warning": "Plan limits could not be verified for this run"}
 
-def _run_events(engine_lifecycle: EngineLifecycle, run: Run, run_id: str, memory_limit_bytes: int | None = None):
+def _run_events(
+    engine_lifecycle: EngineLifecycle,
+    run: Run,
+    run_id: str,
+    memory_limit_bytes: int | None = None,
+    spill_limit_bytes: int | None = None,
+):
     # In-process mode shares the worker's engine and cannot enforce memory limits or force-kill a run.
     """Start executing a run and return its event stream.
 
@@ -246,16 +252,20 @@ def _run_events(engine_lifecycle: EngineLifecycle, run: Run, run_id: str, memory
         run (Run): Run to execute.
         run_id (str): Run id.
         memory_limit_bytes (int | None): Memory cap (enforced in subprocess mode only).
+        spill_limit_bytes (int | None): Cap on data spilled to disk (subprocess mode only).
     Returns:
         Iterator[dict]: Events; isolated in a subprocess when `RUN_ISOLATION` is `subprocess`.
     """
     if settings.RUN_ISOLATION == "subprocess":
+        spill = settings.RUN_SPILL_ENABLED and bool(memory_limit_bytes)
         return run_in_subprocess(
             run_id=run_id,
             kind=run.kind,
             spec=run.spec,
             bucket=str(run.workspace_id),
             memory_limit_bytes=memory_limit_bytes,
+            memory_budget_bytes=run_memory_budget_bytes(memory_limit_bytes) if spill else None,
+            spill_limit_bytes=spill_limit_bytes if spill else None,
         )
     return execute_events(
         kind=run.kind,
@@ -327,6 +337,7 @@ def process_task(engine_lifecycle: EngineLifecycle, run_id: str, reclaimed: bool
         run = db.query(Run).filter(Run.id == run_id).first()
         limits = billing_service.get_plan_limits(db, run.workspace.owner_id)
         memory_limit = run_memory_limit_bytes(limits)
+        spill_limit = run_spill_limit_bytes(limits)
         seq = 0
         progress_state: dict[str, tuple[float, float | None]] = {}
 
@@ -334,7 +345,7 @@ def process_task(engine_lifecycle: EngineLifecycle, run_id: str, reclaimed: bool
         deadline = time.monotonic() + settings.RUN_MAX_SECONDS
         try:
             with RunHeartbeat(run.id, run.attempt) as heartbeat:
-                events = _run_events(engine_lifecycle, run, run_id, memory_limit)
+                events = _run_events(engine_lifecycle, run, run_id, memory_limit, spill_limit)
                 for event in events:
                     # The run is no longer ours (e.g. the watchdog finalized it); stop writing to it.
                     if heartbeat.lost:

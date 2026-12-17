@@ -20,6 +20,7 @@ PLAN_LIMITS = {
         "max_resource_size_bytes": 100 * MB,
         "max_total_storage_bytes": 1 * GB,
         "max_run_memory_bytes": 1 * GB,
+        "max_run_spill_bytes": 2 * GB,
         "max_active_runs": 2,
         "max_export_bytes": 200 * MB,
     },
@@ -29,6 +30,7 @@ PLAN_LIMITS = {
         "max_resource_size_bytes": 1 * GB,
         "max_total_storage_bytes": 50 * GB,
         "max_run_memory_bytes": 2 * GB,
+        "max_run_spill_bytes": 10 * GB,
         "max_active_runs": 4,
         "max_export_bytes": 2 * GB,
     },
@@ -38,6 +40,7 @@ PLAN_LIMITS = {
         "max_resource_size_bytes": 2 * GB,
         "max_total_storage_bytes": 500 * GB,
         "max_run_memory_bytes": 3 * GB,
+        "max_run_spill_bytes": 30 * GB,
         "max_active_runs": 8,
         "max_export_bytes": 5 * GB,
     },
@@ -89,6 +92,7 @@ def machine_limits() -> dict:
         "max_resource_size_bytes": disk,
         "max_total_storage_bytes": disk,
         "max_run_memory_bytes": _machine_memory_bytes(),
+        "max_run_spill_bytes": disk,
         "max_active_runs": os.cpu_count() or 1,
         "max_export_bytes": disk,
     }
@@ -116,6 +120,31 @@ def run_memory_limit_bytes(limits: dict) -> int:
     """
     limit = limits["max_run_memory_bytes"]
     ceiling_mb = settings.RUN_MEMORY_CEILING_MB
+    if ceiling_mb > 0:
+        limit = min(limit, ceiling_mb * MB)
+    return limit
+
+def run_memory_budget_bytes(memory_limit_bytes: int) -> int:
+    """Memory at which Polars starts spilling to disk.
+
+    Args:
+        memory_limit_bytes (int): The run's memory limit, as returned by `run_memory_limit_bytes`.
+    Returns:
+        int: `RUN_SPILL_MEMORY_FRACTION` of the limit, at least 1. Polars goes somewhat over its budget, so this has to
+        stay clearly below the limit the worker enforces.
+    """
+    return max(int(memory_limit_bytes * settings.RUN_SPILL_MEMORY_FRACTION), 1)
+
+def run_spill_limit_bytes(limits: dict) -> int:
+    """Per-run cap on data spilled to disk.
+
+    Args:
+        limits (dict): Plan limits (uses `max_run_spill_bytes`).
+    Returns:
+        int: Plan cap in bytes, lowered to `RUN_SPILL_CEILING_MB` when that is set (> 0).
+    """
+    limit = limits["max_run_spill_bytes"]
+    ceiling_mb = settings.RUN_SPILL_CEILING_MB
     if ceiling_mb > 0:
         limit = min(limit, ceiling_mb * MB)
     return limit

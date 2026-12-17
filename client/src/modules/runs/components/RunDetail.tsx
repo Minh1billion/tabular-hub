@@ -5,7 +5,8 @@ import { CheckIcon, CloseIcon, CopyIcon } from '@/shared/components/ui/icons'
 import { useLocale } from '@/shared/hooks/useLocale'
 import { ApiError } from '@/shared/lib/api-client'
 import { resourcesQueryKey } from '@/modules/resources/hooks'
-import { workspacesQueryKey } from '@/modules/workspace/hooks'
+import { useWorkspace, workspacesQueryKey } from '@/modules/workspace/hooks'
+import { useFeatures } from '@/modules/features/hooks'
 import { useRunEvents } from '../hooks-events'
 import { useCancelRun, useRun } from '../hooks'
 import { TERMINAL_RUN_EVENTS } from '../types'
@@ -40,6 +41,8 @@ interface RunDetailProps {
 export function RunDetail({ workspaceId, runId, readOnly = false, live = false, onBack }: RunDetailProps) {
   const { t, dateLocale } = useLocale()
   const queryClient = useQueryClient()
+  const { billing_enabled } = useFeatures()
+  const { data: workspace } = useWorkspace(workspaceId)
   const { data: run, isLoading, isError, error } = useRun(workspaceId, runId)
   const { events, latestEvent, refresh } = useRunEvents(workspaceId, runId)
   const cancelRun = useCancelRun(workspaceId)
@@ -166,7 +169,7 @@ export function RunDetail({ workspaceId, runId, readOnly = false, live = false, 
           </div>
         )}
       </div>
-      <RunEventTimeline events={events} nodes={run?.nodes} finished={finished} />
+      <RunEventTimeline events={events} nodes={run?.nodes} finished={finished} canUpgrade={billing_enabled && workspace?.role === 'owner'} />
     </div>
   )
 }

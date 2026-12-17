@@ -9,7 +9,7 @@ import { tr } from '@/shared/lib/i18n'
 import { ApiError } from '@/shared/lib/api-client'
 import { Badge } from '@/shared/components/ui/Badge'
 import { Button } from '@/shared/components/ui/Button'
-import { AlertIcon, BracesIcon, CompassIcon, CopyIcon, DownloadIcon, KeyboardIcon, PlayIcon, PlayOutlineIcon, ShareIcon, TableIcon, UploadIcon } from '@/shared/components/ui/icons'
+import { AlertIcon, CompassIcon, CopyIcon, DownloadIcon, KeyboardIcon, PlayIcon, PlayOutlineIcon, ShareIcon, SlidersIcon, TableIcon, UploadIcon } from '@/shared/components/ui/icons'
 import { IconButton } from '@/shared/components/ui/IconButton'
 import { cn } from '@/shared/lib/cn'
 import { useUpdateWorkspace, useWorkspace, workspaceQueryKey, workspacesQueryKey } from '@/modules/workspace/hooks'
@@ -35,6 +35,7 @@ import { DATASET_KEY, PIPELINE_PARAMS, PIPELINE_TYPES, PipelineType, RESULT_KEY,
 import { NODE_DROP_EVENT, NODE_TILE, NODE_WIDTH, PaletteDrop } from '@/modules/editor/nodes/lib/usePaletteDrag'
 import { TopbarPortal } from '@/app/layouts/TopbarSlot'
 import { ActionMenu, ActionMenuItem } from '@/app/layouts/components/ActionMenu'
+import { Segmented } from '@/shared/components/ui/Segmented'
 import { ContextMenuItem } from '@/shared/components/ui/ContextMenu'
 import { HelpMenu } from '@/app/layouts/components/HelpMenu'
 import { GraphSpec } from '../types'
@@ -637,6 +638,14 @@ export function EditorPage() {
     { label: t('Tải .json', 'Download .json'), icon: <DownloadIcon className="w-4 h-4" />, onSelect: downloadSpecJson },
   ]
 
+  const progressNodes = spec?.nodes.filter((node) => descriptorFor.get(node.type)?.descriptor.optional.progress) ?? []
+  const progressModes = new Set(progressNodes.map((node) => String(node.params.progress ?? 'auto')))
+  const progressMode = progressModes.size > 1 ? '' : ([...progressModes][0] ?? 'auto')
+
+  function setProgressMode(mode: string) {
+    progressNodes.forEach((node) => actionsRef.current?.updateParams(node.id, { ...node.params, progress: mode }))
+  }
+
   const showMetaGroup = readOnly || (!isMobile && (workspace?.role === 'member' || collab.status !== 'connecting' || (auth_enabled && workspace?.role === 'owner')))
 
   const paneMenuItems: ContextMenuItem[] = [
@@ -721,7 +730,21 @@ export function EditorPage() {
               <CompassIcon className="w-4 h-4" />
             </IconButton>
           )}
-          <ActionMenu icon={<BracesIcon className="w-4 h-4" />} label="Advance" items={jsonMenuItems} />
+          <ActionMenu icon={<SlidersIcon className="w-4 h-4" />} label="Advance" itemsLabel="JSON" items={jsonMenuItems}>
+            <div className="menu-progress" onClick={(event) => event.stopPropagation()}>
+              <span className="menu-label">{t('Tiến độ', 'Progress')}</span>
+              <Segmented
+                value={progressMode}
+                onChange={setProgressMode}
+                disabled={readOnly || progressNodes.length === 0}
+                options={[
+                  { value: 'auto', label: 'Auto' },
+                  { value: 'exact', label: 'Exact' },
+                  { value: 'off', label: 'Off' },
+                ]}
+              />
+            </div>
+          </ActionMenu>
           <HelpMenu
             items={[
               ...(isMobile ? [{ label: t('Hướng dẫn nhanh', 'Product tour'), icon: <CompassIcon className="w-4 h-4" />, onSelect: tour.start }] : []),

@@ -15,11 +15,12 @@ interface ActionMenuProps {
   icon: ReactNode
   label: string
   text?: string
+  itemsLabel?: string
   items?: ActionMenuItem[]
   children?: ReactNode
 }
 
-export function ActionMenu({ icon, label, text, items = [], children }: ActionMenuProps) {
+export function ActionMenu({ icon, label, text, itemsLabel, items = [], children }: ActionMenuProps) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useClickOutside(ref, () => setOpen(false), open)
@@ -42,6 +43,7 @@ export function ActionMenu({ icon, label, text, items = [], children }: ActionMe
       </button>
       {open && (
         <div className="user-list help-list" role="menu" onClick={() => setOpen(false)}>
+          {itemsLabel && <span className="menu-label">{itemsLabel}</span>}
           {items.map((item) => (
             <button key={item.label} type="button" role="menuitem" disabled={item.disabled} title={item.title} onClick={item.onSelect}>
               {item.icon}

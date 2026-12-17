@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { AlertIcon, ArrowRightIcon } from '@/shared/components/ui/icons'
 import { useLocale } from '@/shared/hooks/useLocale'
 import { cn } from '@/shared/lib/cn'
@@ -9,6 +10,7 @@ interface RunEventTimelineProps {
   events: RunStreamEvent[]
   nodes?: RunNode[]
   finished?: boolean
+  canUpgrade?: boolean
 }
 
 function nodeNamer(nodes: RunNode[]) {
@@ -59,7 +61,7 @@ function NodeProgressBar({ nodeId, label, progress, stopped }: { nodeId: string;
   )
 }
 
-export function RunEventTimeline({ events, nodes = [], finished = false }: RunEventTimelineProps) {
+export function RunEventTimeline({ events, nodes = [], finished = false, canUpgrade = false }: RunEventTimelineProps) {
   const { t } = useLocale()
   const { name: nameOf, isSink } = nodeNamer(nodes)
   const failedEvent = events.find((event) => event.event === 'failed')
@@ -87,6 +89,11 @@ export function RunEventTimeline({ events, nodes = [], finished = false }: RunEv
             </span>
           ) : (
             <span>{failedEvent.error as string}</span>
+          )}
+          {canUpgrade && String(failedEvent.error).includes('upgrade your plan') && (
+            <Link to="/billing" className="btn btn-outline btn-sm tl-upgrade">
+              Upgrade
+            </Link>
           )}
         </div>
       )}
