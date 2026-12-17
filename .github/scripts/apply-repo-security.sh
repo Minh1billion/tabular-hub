@@ -17,7 +17,7 @@ JSON
 echo "secret scanning and push protection enabled on $repo"
 
 existing="$(gh api "repos/$repo/rulesets" --jq ".[] | select(.name==\"$ruleset_name\") | .id")"
-if [ -n "$existing" ]; then
+if [[ -n "$existing" ]]; then
   gh api -X PUT "repos/$repo/rulesets/$existing" --input "$ruleset_file" >/dev/null
   echo "ruleset $ruleset_name updated (id $existing)"
 else
