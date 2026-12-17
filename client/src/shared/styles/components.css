@@ -48,7 +48,7 @@
 }
 .input::placeholder { color: var(--muted); opacity: 1; }
 .input:hover { border-color: var(--muted); }
-.input:focus { border-color: var(--outline); box-shadow: var(--ring); }
+.input:focus { border-color: var(--muted); }
 textarea.input { resize: vertical; }
 select.input {
   appearance: none; cursor: pointer; padding-right: 36px;
@@ -193,7 +193,7 @@ select.input {
 .sel-search { position: relative; flex: none; padding: 6px; border-bottom: var(--edge-soft); }
 .sel-search svg { position: absolute; left: 16px; top: 50%; width: 13px; height: 13px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .sel-search input { width: 100%; font: inherit; font-size: 13px; color: var(--ink); background: var(--white); border: 1px solid var(--line-2); border-radius: 6px; padding: 6px 8px 6px 28px; outline: none; }
-.sel-search input:focus { border-color: var(--outline); }
+.sel-search input:focus { border-color: var(--muted); }
 .sel-list { display: flex; flex-direction: column; gap: 2px; padding: 4px; overflow-y: auto; }
 .sel-opt { display: flex; align-items: center; gap: 8px; padding: 6px 8px; font-size: 13px; font-weight: 500; border-radius: 6px; cursor: pointer; }
 .sel-opt.active { background: var(--brand-tint); }

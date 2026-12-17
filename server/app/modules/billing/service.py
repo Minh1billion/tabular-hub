@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.exceptions import OverQuotaReadOnlyError
 from app.modules.billing.models import Subscription
-from app.modules.billing.plans import PLAN_LIMITS, machine_limits, run_memory_limit_bytes
+from app.modules.billing.plans import PLAN_LIMITS, machine_limits, run_memory_limit_bytes, run_spill_limit_bytes
 from app.modules.billing.schemas import SubscriptionRead
 from app.modules.resources.models import ResourceUsage
 from app.modules.workspace.models import Workspace
@@ -156,7 +156,7 @@ def public_limits(limits: dict) -> dict:
     Args:
         limits (dict): Plan limits.
     Returns:
-        dict: Workspace, size, storage, run, memory (after the ceiling) and export limits.
+        dict: Workspace, size, storage, run, memory and spill (after their ceilings) and export limits.
     """
     return {
         "max_workspaces": limits["max_workspaces"],
@@ -164,6 +164,7 @@ def public_limits(limits: dict) -> dict:
         "max_total_storage_bytes": limits["max_total_storage_bytes"],
         "max_active_runs": limits["max_active_runs"],
         "max_run_memory_bytes": run_memory_limit_bytes(limits),
+        "max_run_spill_bytes": run_spill_limit_bytes(limits),
         "max_export_bytes": limits["max_export_bytes"],
     }
 

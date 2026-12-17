@@ -241,7 +241,7 @@
 .bin-line .input { flex: 1; min-width: 0; }
 .bin-op { flex: none; min-width: 28px; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 12px; text-align: right; color: var(--slate); }
 .kv-add { align-self: flex-start; }
-.insp-name-input { font: inherit; font-size: 14px; font-weight: 700; background: var(--white); border: 1px solid var(--outline); border-radius: 6px; padding: 1px 6px; outline: none; box-shadow: var(--ring); }
+.insp-name-input { font: inherit; font-size: 14px; font-weight: 700; background: var(--white); border: 1px solid var(--muted); border-radius: 6px; padding: 1px 6px; outline: none; }
 
 .tk-p { color: var(--muted); }
 
@@ -381,7 +381,7 @@ body.pal-dragging, body.pal-dragging * { cursor: grabbing !important; user-selec
 @keyframes nx-hl { 0%, 100% { box-shadow: 0 4px 0 var(--warn), 0 0 0 4px color-mix(in srgb, var(--warn) 35%, transparent); } 50% { box-shadow: 0 4px 0 var(--warn), 0 0 0 9px color-mix(in srgb, var(--warn) 10%, transparent); } }
 .nx-label { width: 100%; margin-top: 7px; text-align: center; font-size: 12.5px; font-weight: 600; line-height: 1.25; letter-spacing: -0.005em; }
 .nx-label span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; cursor: text; }
-.nx-label input { width: 100%; padding: 0; font: inherit; font-weight: 600; text-align: center; color: var(--ink); background: var(--white); border: 0; border-bottom: 2px solid var(--brand); outline: none; }
+.nx-label input { width: 100%; padding: 0; font: inherit; font-weight: 600; text-align: center; color: var(--ink); background: var(--white); border: 0; border-bottom: 2px solid var(--muted); outline: none; }
 .nx-type { max-width: 100%; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); }
 .nx-badge { position: absolute; top: -8px; right: -8px; z-index: 2; display: grid; place-items: center; width: 20px; height: 20px; font-size: 11px; font-weight: 700; line-height: 1; color: var(--on-solid); border: 2px solid var(--bg); border-radius: 50%; }
 .nx-badge.err { background: var(--warn); }
@@ -563,7 +563,7 @@ body.pal-dragging, body.pal-dragging * { cursor: grabbing !important; user-selec
 .tk-more.sel-trigger { padding: 0 2px; color: var(--muted); opacity: 0; }
 .tk-lit { display: inline-flex; align-items: center; }
 .tk-lit input { height: 28px; padding: 0 2px; font: inherit; text-align: center; color: var(--ink); background: transparent; border: 0; border-bottom: 1.5px solid var(--line-2); outline: none; }
-.tk-lit input:focus { border-bottom-color: var(--brand); }
+.tk-lit input:focus { border-bottom-color: var(--muted); }
 .tk-lit input[aria-invalid='true'] { border-bottom-color: var(--warn); }
 .tk-lit:hover .tk-more, .tk-lit:focus-within .tk-more, .tk-more.open { opacity: 1; }
 .fx-x { color: var(--muted); background: none; border: 0; cursor: pointer; }
@@ -583,7 +583,7 @@ body.pal-dragging, body.pal-dragging * { cursor: grabbing !important; user-selec
 .fx-glyph { display: inline-block; width: 18px; font-family: var(--font-mono); text-align: center; }
 .fx-text { display: flex; flex-direction: column; gap: 6px; }
 .fx-text textarea { padding: 10px 12px; font-family: var(--font-mono); font-size: 13px; line-height: 1.6; color: var(--ink); background: var(--white); border: var(--edge-soft); border-radius: var(--r-s); outline: none; resize: vertical; }
-.fx-text textarea:focus { border-color: var(--brand); }
+.fx-text textarea:focus { border-color: var(--muted); }
 .fx-text textarea[aria-invalid='true'] { border-color: var(--warn); }
 .fx-suggest { display: flex; flex-wrap: wrap; gap: 4px; }
 .fx-suggest button { padding: 2px 8px; font: inherit; font-size: 12px; color: var(--ink); background: var(--brand-tint); border: 0; border-radius: 6px; cursor: pointer; }

@@ -4,6 +4,7 @@ import multiprocessing
 import os
 import signal
 import time
+from contextlib import nullcontext
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterator
 
@@ -101,6 +102,42 @@ def memory_limit_message(limit_bytes: int) -> str:
         f"Run used more than {format_bytes(limit_bytes)} of memory, the limit on your plan, and was stopped. "
         "Filter rows or drop columns earlier in the pipeline, or upgrade your plan."
     )
+
+# Message Polars fails with when a run spills more than its disk budget.
+SPILL_DISK_MARKER = "out-of-core disk budget"
+
+def spill_limit_message(limit_bytes: int | None) -> str:
+    """Build the user-facing error for a run that spilled too much data to disk.
+
+    Args:
+        limit_bytes (int | None): The disk limit that was exceeded.
+    Returns:
+        str: Message naming the limit and how to fix it (mentions the plan only when billing is enabled).
+    """
+    amount = f"{format_bytes(limit_bytes)} " if limit_bytes else ""
+    if not settings.BILLING_ENABLED:
+        return (
+            f"Run spilled more than {amount}to disk, the limit of this server, and was stopped. "
+            "Filter rows or drop columns earlier in the pipeline."
+        )
+    return (
+        f"Run spilled more than {amount}to disk, the limit on your plan, and was stopped. "
+        "Filter rows or drop columns earlier in the pipeline, or upgrade your plan."
+    )
+
+def _as_spill_failure(event: dict[str, Any], limit_bytes: int | None) -> dict[str, Any]:
+    """Replace Polars' disk budget error with the user-facing spill limit failure.
+
+    Args:
+        event (dict[str, Any]): Event from the child.
+        limit_bytes (int | None): The disk limit of the run.
+    Returns:
+        dict[str, Any]: A `SpillLimitExceeded` failure if the event is a failure caused by the disk budget; otherwise the
+        event unchanged.
+    """
+    if event.get("event") == "failed" and SPILL_DISK_MARKER in str(event.get("error", "")):
+        return {**event, "error": spill_limit_message(limit_bytes), "error_type": "SpillLimitExceeded"}
+    return event
 
 def _on_sigterm(signum, frame):
     # 143 = 128 + SIGTERM. Exiting via SystemExit lets finally-blocks and cleanup run.
@@ -226,6 +263,19 @@ def _purge_run_journal(run_id: str) -> None:
     except Exception:
         logger.warning("failed to purge temporary files of run %s", run_id, exc_info=True)
 
+def _purge_run_spill(run_id: str) -> None:
+    """Delete a run's spill files, logging (not raising) on failure.
+
+    Args:
+        run_id (str): Run id.
+    """
+    from app.core.engine import purge_run_spill
+
+    try:
+        purge_run_spill(run_id)
+    except Exception:
+        logger.warning("failed to purge spill files of run %s", run_id, exc_info=True)
+
 def run_in_subprocess(
     *,
     run_id: str,
@@ -239,6 +289,8 @@ def run_in_subprocess(
     cancel_requested: Callable[[], bool] | None = None,
     executor: str = DEFAULT_EXECUTOR,
     memory_limit_bytes: int | None = None,
+    memory_budget_bytes: int | None = None,
+    spill_limit_bytes: int | None = None,
 ) -> Iterator[dict[str, Any]]:
     """Execute a run in a separate process and stream its events, enforcing time, memory and cancellation.
 
@@ -255,9 +307,11 @@ def run_in_subprocess(
         cancel_requested (Callable[[], bool] | None): Cancel probe; defaults to the Redis cancel flag.
         executor (str): `module:function` the child runs; defaults to the engine executor.
         memory_limit_bytes (int | None): Anonymous-memory cap; None or 0 disables the check.
+        memory_budget_bytes (int | None): Memory at which Polars starts spilling to disk; None leaves Polars alone.
+        spill_limit_bytes (int | None): Most the run may spill to disk; None leaves Polars alone.
     Yields:
         dict[str, Any]: Events from the child, plus synthesized terminal events when the run is stopped or dies:
-        `failed` (MemoryLimitExceeded, RunTimeout, ProcessCrashed) or a forced `cancelled`.
+        `failed` (MemoryLimitExceeded, SpillLimitExceeded, RunTimeout, ProcessCrashed) or a forced `cancelled`.
     """
     from app.core.config import settings
 
@@ -285,7 +339,19 @@ def run_in_subprocess(
         name=f"run-{run_id}",
         daemon=True,
     )
-    proc.start()
+    spill = None
+    if memory_budget_bytes or spill_limit_bytes:
+        from app.core.engine import run_spill_config
+
+        spill = run_spill_config(run_id, memory_budget_bytes=memory_budget_bytes, disk_budget_bytes=spill_limit_bytes)
+    try:
+        # Polars reads its spill settings when the child imports it, so they must be set before the child starts.
+        with spill.applied() if spill is not None else nullcontext():
+            proc.start()
+    except BaseException:
+        if spill is not None:
+            _purge_run_spill(run_id)
+        raise
     # Close the parent's copy of the child's pipe end so EOF is seen when the child exits.
     child_conn.close()
 
@@ -374,8 +440,11 @@ def run_in_subprocess(
                     if message[_CONTROL] == "done":
                         finished = True
                         break
-                    yield _event("failed", error=message["error"], error_type=message["error_type"])
+                    yield _as_spill_failure(
+                        _event("failed", error=message["error"], error_type=message["error_type"]), spill_limit_bytes
+                    )
                     return
+                message = _as_spill_failure(message, spill_limit_bytes)
                 yield message
                 if message.get("event") in _TERMINAL:
                     terminal_seen = True
@@ -405,3 +474,5 @@ def run_in_subprocess(
         parent_conn.close()
         if executor == DEFAULT_EXECUTOR:
             _purge_run_journal(run_id)
+        if spill is not None:
+            _purge_run_spill(run_id)

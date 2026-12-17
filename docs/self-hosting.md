@@ -41,11 +41,13 @@ All settings live in `.env` (see [`.env.example`](../.env.example)).
 | Feature flags | `AUTH_ENABLED`, `BILLING_ENABLED` (both default to `true`) |
 | Auth | `JWT_SECRET`, `SESSION_SECRET`, `GOOGLE_CLIENT_ID/SECRET`, `GITHUB_CLIENT_ID/SECRET`, `OAUTH_REDIRECT_BASE_URL`, `FRONTEND_URL`, `COOKIE_SECURE` |
 | Storage | `DATABASE_URL`, `REDIS_URL`, `ENGINE_S3_*` (datasets), `STAGING_S3_*` (uploads and exports) |
-| Workers | `WORKER_REPLICAS`, `WORKER_MEM_LIMIT`, `WORKER_CPUS`, `RUN_MAX_SECONDS`, `RUN_MAX_ATTEMPTS`, `RUN_MEMORY_CEILING_MB` |
+| Workers | `WORKER_REPLICAS`, `WORKER_MEM_LIMIT`, `WORKER_CPUS`, `RUN_MAX_SECONDS`, `RUN_MAX_ATTEMPTS`, `RUN_MEMORY_CEILING_MB`, `RUN_SPILL_ENABLED`, `RUN_SPILL_MEMORY_FRACTION`, `RUN_SPILL_CEILING_MB` |
 | Billing | `STRIPE_*`, `PAST_DUE_GRACE_DAYS`, `OVER_QUOTA_CLEANUP_DAYS` |
 | Email | `SMTP_*`, `INVITATION_TTL_DAYS`. Optional: without SMTP, invitations are created but no email is sent |
 
 Memory per run is capped by the plan and, when set, by `RUN_MEMORY_CEILING_MB`. With `BILLING_ENABLED=false` the cap is the memory of the machine instead.
+
+A run that needs more memory than that does not have to be killed. With `RUN_SPILL_ENABLED=true` (the default) Polars starts spilling sorts, group-bys, joins and window functions to disk once the run uses `RUN_SPILL_MEMORY_FRACTION` (default 0.5) of its memory limit. Spilling is slower than working in memory. The amount a run may spill is capped by the plan and, when set, by `RUN_SPILL_CEILING_MB`; a run over it fails with `SpillLimitExceeded`. Spill files live in `.spill/<run id>/` under `ENGINE_STORAGE_ROOT` (the `tm_storage` volume) and are removed when the run ends. Several runs can spill at the same time, so the volume needs room for the sum of the limits of the runs your workers can start. A run can still be killed for memory: Polars goes somewhat over its budget, and a few steps, such as dropping duplicates without `low_memory`, do not spill.
 
 ## Payments
 
@@ -75,6 +77,7 @@ With billing off, the limits are:
 | Limit | Value |
 | --- | --- |
 | Memory per run | The container or host memory, capped by `RUN_MEMORY_CEILING_MB` when set |
+| Disk spill per run | The size of the server's disk, capped by `RUN_SPILL_CEILING_MB` when set |
 | Concurrent runs | The number of CPU cores |
 | Dataset size, total storage and export size | The size of the server's disk |
 | Workspaces | Unlimited |
@@ -130,7 +133,7 @@ Create a GitHub Environment named `production`, then add the following. Docker H
 | `SMTP_HOST`, `SMTP_FROM_EMAIL` | optional | without `SMTP_HOST`, invitations are created but no email is sent. Also `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_FROM_NAME`, `SMTP_USE_STARTTLS`, `SMTP_USE_SSL` |
 | `VPS_DEPLOY_PATH` | no | defaults to `/opt/tabular-hub` |
 | `POSTGRES_USER`, `POSTGRES_DB`, `MINIO_ROOT_USER` | no | default `tm`, `tm`, `tm-minio` |
-| `WORKER_REPLICAS`, `WORKER_MEM_LIMIT`, `WORKER_CPUS`, `WORKER_POLARS_THREADS`, `WORKER_RUN_MEMORY_CEILING_MB`, `RUN_MAX_SECONDS`, `RUN_MAX_ATTEMPTS`, `ACCESS_TOKEN_EXPIRE_MINUTES`, `PAST_DUE_GRACE_DAYS`, `OVER_QUOTA_CLEANUP_DAYS`, `INVITATION_TTL_DAYS` | no | defaults match `.env.example` |
+| `WORKER_REPLICAS`, `WORKER_MEM_LIMIT`, `WORKER_CPUS`, `WORKER_POLARS_THREADS`, `WORKER_RUN_MEMORY_CEILING_MB`, `WORKER_RUN_SPILL_CEILING_MB`, `RUN_MAX_SECONDS`, `RUN_MAX_ATTEMPTS`, `ACCESS_TOKEN_EXPIRE_MINUTES`, `PAST_DUE_GRACE_DAYS`, `OVER_QUOTA_CLEANUP_DAYS`, `INVITATION_TTL_DAYS` | no | defaults match `.env.example` |
 
 These values are always set by the workflow and cannot be overridden: `NODE_ENV=production`, `COOKIE_SECURE=true`, the internal Postgres, Redis and MinIO addresses, and `DATABASE_URL` and the S3 credentials (derived from the values above). Values must not contain `$`, quotes, backticks, backslashes or `#`; the deploy fails with a clear error if they do.
 

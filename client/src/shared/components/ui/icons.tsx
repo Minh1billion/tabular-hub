@@ -94,9 +94,11 @@ export const ExternalIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M7 17 17 7M8 7h9v9" />
   </Icon>
 )
-export const BracesIcon = (p: SVGProps<SVGSVGElement>) => (
+export const SlidersIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}>
-    <path d="M8 4C6 4 5 5 5 7v2c0 1.5-.8 2.6-2 3 1.2.4 2 1.5 2 3v2c0 2 1 3 3 3M16 4c2 0 3 1 3 3v2c0 1.5.8 2.6 2 3-1.2.4-2 1.5-2 3v2c0 2-1 3-3 3" />
+    <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+    <circle cx="15" cy="7" r="2" />
+    <circle cx="9" cy="17" r="2" />
   </Icon>
 )
 export const DownloadIcon = (p: SVGProps<SVGSVGElement>) => (
