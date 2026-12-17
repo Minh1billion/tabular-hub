@@ -30,6 +30,16 @@ _presign_client = boto3.client(
 )
 
 
+def _owner_params() -> dict:
+    """Return the ``ExpectedBucketOwner`` argument for S3 calls when an owner account is configured.
+
+    Returns:
+        dict: ``{"ExpectedBucketOwner": <account id>}`` when configured, otherwise an empty dict.
+    """
+    owner = settings.STAGING_S3_EXPECTED_BUCKET_OWNER
+    return {"ExpectedBucketOwner": owner} if owner else {}
+
+
 def is_local() -> bool:
     """Tell which staging backend is active.
 
@@ -121,7 +131,7 @@ def delete(key: str) -> None:
     if is_local():
         local_path(key).unlink(missing_ok=True)
         return
-    _client.delete_object(Bucket=settings.STAGING_S3_BUCKET_NAME, Key=key)
+    _client.delete_object(Bucket=settings.STAGING_S3_BUCKET_NAME, Key=key, **_owner_params())
 
 
 def exists(key: str) -> bool:
@@ -135,7 +145,7 @@ def exists(key: str) -> bool:
     if is_local():
         return local_path(key).is_file()
     try:
-        _client.head_object(Bucket=settings.STAGING_S3_BUCKET_NAME, Key=key)
+        _client.head_object(Bucket=settings.STAGING_S3_BUCKET_NAME, Key=key, **_owner_params())
         return True
     except ClientError:
         return False
@@ -151,7 +161,7 @@ def size(key: str) -> int:
     """
     if is_local():
         return local_path(key).stat().st_size
-    head = _client.head_object(Bucket=settings.STAGING_S3_BUCKET_NAME, Key=key)
+    head = _client.head_object(Bucket=settings.STAGING_S3_BUCKET_NAME, Key=key, **_owner_params())
     return head["ContentLength"]
 
 def s3_reader_params(key: str) -> dict:
