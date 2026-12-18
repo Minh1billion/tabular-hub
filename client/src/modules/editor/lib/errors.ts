@@ -2,7 +2,7 @@ const PREFIX = /^Node '.*?' \(.*?\) failed schema inference:\s*/
 
 function clean(text: string) {
   return text
-    .replace(/\s+for node '[^']*'/i, '')
+    .replace(/\sfor node '[^']*'/i, '')
     .replace(/\bnode '[0-9a-f]{8}-[0-9a-f-]{27}'/gi, 'this node')
     .trim()
 }

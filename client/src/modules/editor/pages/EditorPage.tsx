@@ -301,7 +301,7 @@ export function EditorPage() {
         return
       }
       case 'run':
-        handleRun()
+        void handleRun()
         return
     }
   }
@@ -356,7 +356,7 @@ export function EditorPage() {
     ...bind(
       'run',
       () => {
-        handleRun()
+        void handleRun()
       },
       true,
     ),
@@ -485,7 +485,7 @@ export function EditorPage() {
   useEffect(() => {
     if (readOnly) return
     if (!debouncedSpec && saveTick === 0) return
-    flushSave()
+    void flushSave()
   }, [debouncedSpec, saveTick, readOnly])
 
   const resourcesSignature = resourcesLoaded ? resourceKeys.join('\u0000') : null
@@ -731,7 +731,7 @@ export function EditorPage() {
             </IconButton>
           )}
           <ActionMenu icon={<SlidersIcon className="w-4 h-4" />} label="Advance" itemsLabel="JSON" items={jsonMenuItems}>
-            <div className="menu-progress" onClick={(event) => event.stopPropagation()}>
+            <div className="menu-progress" role="presentation" onClick={(event) => event.stopPropagation()}>
               <span className="menu-label">{t('Tiến độ', 'Progress')}</span>
               <Segmented
                 value={progressMode}

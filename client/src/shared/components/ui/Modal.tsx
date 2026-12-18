@@ -19,7 +19,7 @@ export function Modal({ onClose, title, children, className, ...props }: ModalPr
   }, [onClose])
 
   return createPortal(
-    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="overlay" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-label={title} className={cn('modal', className)} {...props}>
         <div className="modal-head">
           <h2>{title}</h2>

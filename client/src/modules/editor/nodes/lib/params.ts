@@ -70,7 +70,7 @@ export function numberError(text: string, typeName: string, minimum: number | un
 export function parseNumber(text: string, typeName: string): number | undefined {
   const trimmed = text.trim()
   if (trimmed === '') return undefined
-  return typeName === 'int' ? parseInt(trimmed, 10) : parseFloat(trimmed)
+  return typeName === 'int' ? Number.parseInt(trimmed, 10) : Number.parseFloat(trimmed)
 }
 
 export function emptyColumnsText(schema: NodeSchema | undefined, dtype: string | undefined, inPorts?: string[] | null): string {

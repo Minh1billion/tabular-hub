@@ -54,6 +54,7 @@ export function FormulaSlot(props: SlotProps) {
   }
   return (
     <div
+      role="presentation"
       className={props.picked === props.path.join('.') ? 'fx-node on' : 'fx-node'}
       data-tour={`fx-slot-${props.path.length > 0 ? props.path.join('-') : 'root'}`}
       data-kind={props.node.k}

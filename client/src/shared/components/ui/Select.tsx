@@ -184,6 +184,7 @@ export function Select({ value, options, onChange, placeholder, emptyText, searc
           <div
             ref={menuRef}
             tabIndex={-1}
+            role="listbox"
             className="sel-menu"
             style={{ left: position.left, width: position.width, top: position.top, bottom: position.bottom, maxHeight: position.maxHeight }}
             onKeyDown={onMenuKey}
@@ -210,6 +211,7 @@ export function Select({ value, options, onChange, placeholder, emptyText, searc
                   <div
                     key={option.value}
                     role="option"
+                    tabIndex={-1}
                     aria-selected={option.value === value}
                     data-index={index}
                     data-value={option.value.replace('\u0000', '@')}

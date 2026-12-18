@@ -12,6 +12,10 @@ import { isMobileViewport } from '@/shared/hooks/useIsMobile'
 import { useLocale } from '@/shared/hooks/useLocale'
 import { nodeLabel } from '../nodes/lib/nodeMeta'
 
+function focusOnMount(el: HTMLInputElement | null) {
+  el?.focus()
+}
+
 export interface PipelineNodeData {
   label: string
   nodeType: string
@@ -149,7 +153,7 @@ function PipelineNodeView({ id, data, selected, dragging }: NodeProps) {
       <div className="nx-label">
         {isEditing ? (
           <input
-            autoFocus
+            ref={focusOnMount}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onBlur={submitRename}

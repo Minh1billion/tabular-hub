@@ -39,6 +39,7 @@ export function ContextMenu({ x, y, items, onClose, ignoreOutside }: ContextMenu
       ref={ref}
       style={{ top: y, left: x }}
       className="menu-pop"
+      role="presentation"
       onClick={(e) => e.stopPropagation()}
       onContextMenu={(e) => {
         e.preventDefault()

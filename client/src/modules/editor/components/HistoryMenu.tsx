@@ -44,7 +44,7 @@ export function HistoryMenu({ getVersions, onJump }: HistoryMenuProps) {
   }
 
   return (
-    <div ref={wrapRef} className="hist" onKeyDown={onKeyDown}>
+    <div ref={wrapRef} className="hist" role="presentation" onKeyDown={onKeyDown}>
       <IconButton
         ref={triggerRef}
         className="hist-trigger"

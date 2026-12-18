@@ -96,7 +96,7 @@ function intersects(a: Box, b: Box) {
 }
 
 function currentTranslate(el: Element): Point {
-  const [x, y] = getComputedStyle(el).translate.split(' ').map(parseFloat)
+  const [x, y] = getComputedStyle(el).translate.split(' ').map(Number.parseFloat)
   return { x: Number.isFinite(x) ? x : 0, y: Number.isFinite(y) ? y : 0 }
 }
 
@@ -245,7 +245,7 @@ function CopyChip({ text }: { text: string }) {
 
 function renderRich(text: string): ReactNode[] {
   return text
-    .split(/(\*\*[^*]+\*\*|`[^`]+`|\{[^}]+\}|\[[^\]]+\])/g)
+    .split(/(\*\*[^*]{1,500}\*\*|`[^`]{1,500}`|\{[^}]{1,500}\}|\[[^\]]{1,500}\])/g)
     .filter(Boolean)
     .map((part, i) => {
       if (part.startsWith('**')) return <strong key={i} className="tk-ui">{part.slice(2, -2)}</strong>
@@ -848,7 +848,7 @@ export function TourOverlay({ step, index, ctx, onGoTo, onStop, onAssist, onFini
   const hintAreas = modalOpen ? [] : hintBoxes(demo ?? hint)
   const smallTargets = boxes.filter((box) => !isBig(box))
   const avoidAreas = modalOpen ? boxes.slice(0, 1) : [...smallTargets, ...focusBoxes, ...hintAreas, ...(inspectorBox ? [inspectorBox] : [])]
-  const anchorBox = modalOpen ? null : focusBoxes[0] ?? smallTargets[0] ?? (hintAreas.length > 0 ? hintAreas.reduce((acc, box) => union(acc, box)) : null)
+  const anchorBox = modalOpen ? null : focusBoxes[0] ?? smallTargets[0] ?? (hintAreas.length > 0 ? hintAreas.slice(1).reduce((acc, box) => union(acc, box), hintAreas[0]) : null)
   const pos = placePopover(centered && !modalOpen ? [] : boxes, modalOpen, popHeight, avoidAreas, anchorBox)
   placeRef.current = { left: pos.left, top: pos.top, height: popHeight }
   const shown = clampShift(shift, pos, popHeight)

@@ -6,6 +6,39 @@ import path from 'path'
 const PUBLIC_PATHS = ['/', '/faq/', '/guide']
 const PRIVATE_PATHS = ['/app', '/billing']
 
+function stripTrailingSlashes(value: string): string {
+  let end = value.length
+  while (end > 0 && value[end - 1] === '/') end--
+  return value.slice(0, end)
+}
+
+const SEO_START = '<!--seo-public:start-->'
+const SEO_END = '<!--seo-public:end-->'
+
+// Removes html[start, end) plus the indentation before it and one newline after it.
+function cutRange(html: string, start: number, end: number): string {
+  while (start > 0 && (html[start - 1] === ' ' || html[start - 1] === '\t')) start--
+  if (html[end] === '\n') end++
+  return html.slice(0, start) + html.slice(end)
+}
+
+function stripSeoMarkers(html: string, dropPublicBlock: boolean): string {
+  let out = html
+  if (dropPublicBlock) {
+    for (let s = out.indexOf(SEO_START); s !== -1; s = out.indexOf(SEO_START)) {
+      const e = out.indexOf(SEO_END, s)
+      if (e === -1) break
+      out = cutRange(out, s, e + SEO_END.length)
+    }
+  }
+  for (const marker of [SEO_START, SEO_END]) {
+    for (let i = out.indexOf(marker); i !== -1; i = out.indexOf(marker)) {
+      out = cutRange(out, i, i + marker.length)
+    }
+  }
+  return out
+}
+
 function llmsTxt(siteUrl: string): string {
   return `# Tabular Hub
 
@@ -38,9 +71,7 @@ function seo(siteUrl: string): Plugin {
   return {
     name: 'tabular-seo',
     transformIndexHtml: (html) => {
-      if (!enabled) html = html.replace(/[ \t]*<!--seo-public:start-->[\s\S]*?<!--seo-public:end-->\n?/g, '')
-      html = html.replace(/[ \t]*<!--seo-public:(start|end)-->\n?/g, '')
-      return html
+      return stripSeoMarkers(html, !enabled)
         .split('__ROBOTS__')
         .join(enabled ? 'index, follow, max-image-preview:large' : 'noindex, nofollow')
         .split('__SITE_URL__')
@@ -78,7 +109,7 @@ function seo(siteUrl: string): Plugin {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
-  const siteUrl = (process.env.VITE_SITE_URL || env.VITE_SITE_URL || '').trim().replace(/\/+$/, '')
+  const siteUrl = stripTrailingSlashes((process.env.VITE_SITE_URL || env.VITE_SITE_URL || '').trim())
 
   return {
     plugins: [react(), seo(siteUrl)],
