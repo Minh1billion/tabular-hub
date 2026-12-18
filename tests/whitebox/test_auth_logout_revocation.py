@@ -39,7 +39,12 @@ def test_revoke_stores_jti_with_token_expiry(db):
     row = db.query(RevokedToken).one()
     claims = decode_token_claims(token)
     assert row.jti == claims["jti"]
-    assert int(row.expires_at.timestamp()) == claims["exp"]
+    expires_at = (
+        row.expires_at
+        if row.expires_at.tzinfo is not None
+        else row.expires_at.replace(tzinfo=timezone.utc)
+    )
+    assert int(expires_at.timestamp()) == claims["exp"]
     assert service.is_token_revoked(db, claims["jti"]) is True
 
 
