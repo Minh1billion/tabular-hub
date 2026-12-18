@@ -20,13 +20,13 @@ WORKDIR /code
 RUN groupadd --system --gid 10001 app \
     && useradd --system --uid 10001 --gid app --home-dir /code --no-create-home --shell /usr/sbin/nologin app \
     && mkdir -p /code/.tm \
-    && chown -R app:app /code
+    && chown app:app /code/.tm
 
 COPY --from=builder /opt/venv /opt/venv
-COPY --chown=app:app app ./app
-COPY --chown=app:app alembic ./alembic
-COPY --chown=app:app alembic.ini ./
-COPY --chown=app:app --chmod=755 entrypoint.sh ./
+COPY app ./app
+COPY alembic ./alembic
+COPY alembic.ini ./
+COPY --chmod=755 entrypoint.sh ./
 
 ENV PATH="/opt/venv/bin:${PATH}"
 USER app
