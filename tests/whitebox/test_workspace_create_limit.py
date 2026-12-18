@@ -18,6 +18,7 @@ def limit_two(monkeypatch):
     )
 
 
+@pytest.mark.test_id("WB-294")
 def test_creates_workspace_under_limit(db, limit_two):
     owner = make_owner(db)
     created = service.create_workspace(db, owner_id=owner.id, name="a")
@@ -25,6 +26,7 @@ def test_creates_workspace_under_limit(db, limit_two):
     assert db.query(Workspace).filter_by(owner_id=owner.id).count() == 1
 
 
+@pytest.mark.test_id("WB-295")
 def test_rejects_at_limit_and_creates_nothing(db, limit_two):
     owner = make_owner(db)
     service.create_workspace(db, owner_id=owner.id, name="a")
@@ -34,6 +36,7 @@ def test_rejects_at_limit_and_creates_nothing(db, limit_two):
     assert db.query(Workspace).filter_by(owner_id=owner.id).count() == 2
 
 
+@pytest.mark.test_id("WB-296")
 def test_subscription_is_locked_before_counting(db, limit_two, monkeypatch):
     owner = make_owner(db)
     order = []
@@ -45,6 +48,7 @@ def test_subscription_is_locked_before_counting(db, limit_two, monkeypatch):
     assert order == ["lock", "count"]
 
 
+@pytest.mark.test_id("WB-297")
 def test_lock_creates_free_subscription_once(db):
     owner = make_owner(db)
     first = billing_service.lock_subscription(db, owner.id)
@@ -55,6 +59,7 @@ def test_lock_creates_free_subscription_once(db):
     assert db.query(Subscription).filter_by(user_id=owner.id).count() == 1
 
 
+@pytest.mark.test_id("WB-298")
 def test_lost_insert_race_reuses_the_winning_row(db, monkeypatch):
     owner = make_owner(db)
     winner = Subscription(user_id=owner.id, tier="pro", status="active")
@@ -75,6 +80,7 @@ def test_lost_insert_race_reuses_the_winning_row(db, monkeypatch):
     assert db.query(Subscription).filter_by(user_id=owner.id).count() == 1
 
 
+@pytest.mark.test_id("WB-299")
 def test_other_owners_workspaces_are_not_counted(db, limit_two):
     a, b = make_owner(db), make_owner(db)
     service.create_workspace(db, owner_id=a.id, name="a1")

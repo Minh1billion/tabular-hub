@@ -22,6 +22,7 @@ def make_run(status):
     return SimpleNamespace(id=uuid.uuid4(), status=status)
 
 
+@pytest.mark.test_id("WB-128")
 def test_already_cancelling_is_idempotent():
     db = make_db(1)
     run = make_run("cancelling")
@@ -30,6 +31,7 @@ def test_already_cancelling_is_idempotent():
     db.query.assert_not_called()
 
 
+@pytest.mark.test_id("WB-129")
 def test_cancel_queued_run():
     db = make_db(1)
     run = make_run("queued")
@@ -41,6 +43,7 @@ def test_cancel_queued_run():
     db.refresh.assert_called_once_with(run)
 
 
+@pytest.mark.test_id("WB-130")
 def test_cancel_running_run():
     db = make_db(1)
     run = make_run("running")
@@ -49,6 +52,7 @@ def test_cancel_running_run():
     db.commit.assert_called_once()
 
 
+@pytest.mark.test_id("WB-131")
 @pytest.mark.parametrize("status", ["completed", "failed", "cancelled", "pending_upload"])
 def test_cancel_in_other_status_conflicts(status):
     db = make_db(1)
@@ -59,6 +63,7 @@ def test_cancel_in_other_status_conflicts(status):
     db.commit.assert_not_called()
 
 
+@pytest.mark.test_id("WB-132")
 def test_race_condition_on_queued_run():
     db = make_db(0)
     run = make_run("queued")
@@ -67,6 +72,7 @@ def test_race_condition_on_queued_run():
     db.commit.assert_called_once()
 
 
+@pytest.mark.test_id("WB-133")
 def test_race_condition_on_running_run():
     db = make_db(0)
     run = make_run("running")

@@ -17,7 +17,8 @@ from app.core.security import create_access_token
 from app.main import app
 from app.modules.auth.models import User
 from app.modules.resources.models import ResourceUsage
-from app.modules.run.models import Run
+from app.modules.run.models import Run, RunEvent
+from app.modules.workspace.models import WorkspaceMember
 
 MB = 1024 * 1024
 
@@ -121,6 +122,17 @@ class Harness:
         r = client.post("/workspaces", json={"name": name})
         assert r.status_code == 201, r.text
         return r.json()
+
+    def add_member(self, workspace_id, user, role):
+        with self.Session() as s:
+            s.add(WorkspaceMember(workspace_id=uuid.UUID(workspace_id), user_id=user.id, role=role))
+            s.commit()
+
+    def add_event(self, run_id, attempt, seq, event):
+        with self.Session() as s:
+            s.add(RunEvent(run_id=uuid.UUID(run_id), attempt=attempt, seq=seq, event=event, data={},
+                           ts=datetime.now(timezone.utc)))
+            s.commit()
 
     def add_usage(self, workspace_id, size, key="old.csv"):
         with self.Session() as s:
@@ -674,4 +686,105 @@ def tc_35(h):
     return c
 
 
-CASES = [globals()[f"tc_{i:02d}"] for i in range(1, 36)]
+ROLE_PRE = ["Owner A, member M and viewer V exist and are logged in", "M and V were added to A's workspace"]
+
+
+def _team(h):
+    owner, member, viewer = h.user("owner@example.com"), h.user("m@example.com"), h.user("v@example.com")
+    co = h.client(owner)
+    ws = h.workspace(co, "A's workspace")
+    h.add_member(ws["id"], member, "member")
+    h.add_member(ws["id"], viewer, "viewer")
+    return co, h.client(member), h.client(viewer), member, ws
+
+
+def tc_36(h):
+    c = Case("TC_36", "Verify only the owner can invite, list or remove members and revoke invitations",
+             "Equivalence partitioning (role) - negative", ROLE_PRE,
+             ['invited email = "x@example.com"', 'role = "member"'])
+    co, cm, cv, member, ws = _team(h)
+    base = f"/workspaces/{ws['id']}"
+    for who, cl in (("Member M", cm), ("Viewer V", cv)):
+        r = cl.post(f"{base}/members", json={"email": "x@example.com", "role": "member"})
+        check(c, f"{who} sends POST /workspaces/{{id}}/members.",
+              'The API returns HTTP 403 with detail = "Only the workspace owner can do this".', r, 403,
+              "Only the workspace owner can do this")
+        r = cl.get(f"{base}/members")
+        check(c, f"{who} sends GET /workspaces/{{id}}/members.", "The API returns HTTP 403.", r, 403)
+        r = cl.delete(f"{base}/members/{member.id}")
+        check(c, f"{who} sends DELETE /workspaces/{{id}}/members/{{user_id}}.", "The API returns HTTP 403.", r, 403)
+        r = cl.delete(f"{base}/invitations/{uuid.uuid4()}")
+        check(c, f"{who} sends DELETE /workspaces/{{id}}/invitations/{{id}}.", "The API returns HTTP 403.", r, 403)
+    r = co.get(f"{base}/members")
+    check(c, "Owner A sends GET /workspaces/{id}/members (control).", "The API returns HTTP 200.", r, 200)
+    return c
+
+
+def tc_37(h):
+    c = Case("TC_37", "Verify a shared workspace is listed with the caller's role and a viewer is read-only",
+             "Equivalence partitioning (role)", ROLE_PRE, ['new name = "x"', "content_length = 10"])
+    co, cm, cv, member, ws = _team(h)
+    base = f"/workspaces/{ws['id']}"
+    for who, cl, role in (("M", cm, "member"), ("V", cv, "viewer")):
+        r = cl.get("/workspaces")
+        check(c, f"{who} sends GET /workspaces.", f'The API returns HTTP 200 with the shared workspace and role = "{role}".',
+              r, 200, also=[(w["id"], w["role"]) for w in r.json()] == [(ws["id"], role)])
+        r = cl.get(base)
+        check(c, f"{who} sends GET /workspaces/{{id}}.", f'The API returns HTTP 200 with role = "{role}".', r, 200,
+              also=r.json().get("role") == role)
+    r = cv.patch(base, json={"name": "x"})
+    check(c, "V sends PATCH /workspaces/{id}.", 'The API returns HTTP 403 with detail "view-only".', r, 403, "view-only")
+    r = h.presign(cv, ws["id"], 10)
+    check(c, "V sends POST /workspaces/{id}/resources/presign-upload.", "The API returns HTTP 403.", r, 403)
+    r = cm.patch(base, json={"name": "x"})
+    check(c, "M sends PATCH /workspaces/{id} with a new name.",
+          'The API returns HTTP 403 with detail "Only the workspace owner can rename this workspace".', r, 403,
+          "Only the workspace owner can rename")
+    r = h.presign(cm, ws["id"], 10)
+    check(c, "M sends POST /workspaces/{id}/resources/presign-upload (control).", "The API returns HTTP 201.", r, 201)
+    return c
+
+
+def tc_38(h):
+    c = Case("TC_38", "Verify run events are returned in order and only to people who can access the workspace",
+             "Equivalence partitioning (access) and error guessing",
+             ["Owner A and viewer V exist; stranger S has no access", "A run exists with events stored out of order"],
+             ["events (attempt, seq): (2,1), (1,2), (1,1)"])
+    co, cm, cv, member, ws = _team(h)
+    run_id = h.make_run(ws["id"], "completed")
+    for attempt, seq, event in [(2, 1, "started"), (1, 2, "node_done"), (1, 1, "started")]:
+        h.add_event(run_id, attempt, seq, event)
+    url = f"/workspaces/{ws['id']}/runs/{run_id}/events/history"
+    r = co.get(url)
+    check(c, "Owner A sends GET /workspaces/{id}/runs/{run_id}/events/history.",
+          "The API returns HTTP 200 with events ordered by attempt then seq: (1,1), (1,2), (2,1).", r, 200,
+          also=[(e["attempt"], e["seq"]) for e in r.json()] == [(1, 1), (1, 2), (2, 1)])
+    r = cv.get(url)
+    check(c, "Viewer V sends the same request.", "The API returns HTTP 200 (read access is enough).", r, 200)
+    r = h.client(h.user("s@example.com")).get(url)
+    check(c, "Stranger S sends the same request.", "The API returns HTTP 403.", r, 403)
+    r = co.get(f"/workspaces/{ws['id']}/runs/{uuid.uuid4()}/events/history")
+    check(c, "Owner A requests the history of a nonexistent run.", "The API returns HTTP 404.", r, 404)
+    return c
+
+
+def tc_39(h):
+    c = Case("TC_39", "Verify the boundaries of limit and offset when previewing a dataset (limit 1..1000)",
+             "Boundary value analysis", ["User A is logged in and owns a workspace"],
+             ["limit = 0, 1, 1000, 1001", "offset = -1"])
+    co = h.client(h.user())
+    ws = h.workspace(co)
+    url = f"/workspaces/{ws['id']}/resources/missing"
+    for limit in (0, 1001):
+        r = co.get(url, params={"limit": limit})
+        check(c, f"Send GET {url} with limit = {limit}.", "The API returns HTTP 422 (outside 1..1000).", r, 422)
+    for limit in (1, 1000):
+        r = co.get(url, params={"limit": limit})
+        check(c, f"Send GET {url} with limit = {limit}.",
+              "The limit is accepted: the API answers HTTP 404 because the dataset does not exist, not HTTP 422.", r, 404)
+    r = co.get(url, params={"offset": -1})
+    check(c, f"Send GET {url} with offset = -1.", "The API returns HTTP 422.", r, 422)
+    return c
+
+
+CASES = [globals()[f"tc_{i:02d}"] for i in range(1, 40)]

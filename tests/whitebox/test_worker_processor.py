@@ -117,12 +117,14 @@ def env(db, monkeypatch):
     assert unexpected_executions == [], "a run that must be skipped was executed"
 
 
+@pytest.mark.test_id("WB-226")
 def test_unknown_run_is_acknowledged_without_executing(db, env):
     env.forbid_execution()
     assert processor.process_task(env.lifecycle, str(uuid.uuid4())) is True
     assert env.published == []
 
 
+@pytest.mark.test_id("WB-227")
 @pytest.mark.parametrize("status", ["completed", "failed", "cancelled"])
 def test_terminal_runs_are_left_alone(db, env, workspace, status):
     run = make_run(db, workspace, status=status)
@@ -132,6 +134,7 @@ def test_terminal_runs_are_left_alone(db, env, workspace, status):
     assert (reloaded.status, reloaded.attempt) == (status, 1)
 
 
+@pytest.mark.test_id("WB-228")
 def test_a_run_owned_by_another_worker_is_not_executed_again(db, env, workspace):
     run = make_run(db, workspace, status="running", heartbeat_age=1)
     env.forbid_execution()
@@ -141,6 +144,7 @@ def test_a_run_owned_by_another_worker_is_not_executed_again(db, env, workspace)
     assert persisted(db, run) == [] and env.published == []
 
 
+@pytest.mark.test_id("WB-229")
 def test_pipeline_run_is_persisted_published_and_completed(db, env, workspace):
     run = make_run(db, workspace)
     env.feed(
@@ -161,6 +165,7 @@ def test_pipeline_run_is_persisted_published_and_completed(db, env, workspace):
     assert env.cleared == [str(run.id)]
 
 
+@pytest.mark.test_id("WB-230")
 def test_progress_events_are_throttled_in_the_database_but_always_published(db, env, workspace):
     run = make_run(db, workspace)
     env.feed(
@@ -173,6 +178,7 @@ def test_progress_events_are_throttled_in_the_database_but_always_published(db, 
     assert len(env.published) == 3
 
 
+@pytest.mark.test_id("WB-231")
 def test_completed_import_records_usage_and_cleans_up_the_staged_file(db, env, workspace):
     spec = {"key": "sales", "size_bytes": 1234, "staging_key": "ws/abc-sales.csv", "format": "csv"}
     run = make_run(db, workspace, kind="import", spec=spec)
@@ -186,6 +192,7 @@ def test_completed_import_records_usage_and_cleans_up_the_staged_file(db, env, w
     assert reload(db, run).status == "completed"
 
 
+@pytest.mark.test_id("WB-232")
 def test_completed_export_is_checked_against_plan_limits_without_notifying(db, env, workspace):
     run = make_run(db, workspace, kind="export", spec={"key": "k", "format": "csv", "staging_key": "ws/x.csv"})
     checked = MagicMock(return_value=None)
@@ -198,6 +205,7 @@ def test_completed_export_is_checked_against_plan_limits_without_notifying(db, e
     assert reload(db, run).status == "completed"
 
 
+@pytest.mark.test_id("WB-233")
 def test_result_over_plan_limits_is_turned_into_a_failure(db, env, workspace):
     run = make_run(db, workspace)
     over_limit = ev("failed", error="too big", error_type="StorageLimitExceeded")
@@ -210,6 +218,7 @@ def test_result_over_plan_limits_is_turned_into_a_failure(db, env, workspace):
     assert env.workspace_events == []
 
 
+@pytest.mark.test_id("WB-234")
 def test_unverifiable_limits_do_not_fail_the_run_but_are_flagged(db, env, workspace):
     run = make_run(db, workspace)
     env.monkeypatch.setattr(processor, "_verify_completion_limits", MagicMock(side_effect=RuntimeError("engine down")))
@@ -219,6 +228,7 @@ def test_unverifiable_limits_do_not_fail_the_run_but_are_flagged(db, env, worksp
     assert "could not be verified" in persisted(db, run)[-1][2]["warning"]
 
 
+@pytest.mark.test_id("WB-235")
 def test_publishing_the_resource_notification_never_fails_the_run(db, env, workspace):
     run = make_run(db, workspace)
 
@@ -234,6 +244,7 @@ def test_publishing_the_resource_notification_never_fails_the_run(db, env, works
 # --- process_task: abnormal endings ----------------------------------------------------------------------------------
 
 
+@pytest.mark.test_id("WB-236")
 def test_engine_crash_marks_the_run_failed_with_the_exception(db, env, workspace):
     run = make_run(db, workspace)
     env.feed(ev("compiled", data={"execution_id": "e"}), error=ValueError("boom"))
@@ -245,6 +256,7 @@ def test_engine_crash_marks_the_run_failed_with_the_exception(db, env, workspace
     assert env.published[-1]["event"] == "failed"
 
 
+@pytest.mark.test_id("WB-237")
 def test_stream_without_terminal_event_is_a_failure(db, env, workspace):
     run = make_run(db, workspace)
     env.feed(ev("compiled", data={"execution_id": "e"}))
@@ -253,6 +265,7 @@ def test_stream_without_terminal_event_is_a_failure(db, env, workspace):
     assert persisted(db, run)[-1][2]["error_type"] == "MissingTerminalEvent"
 
 
+@pytest.mark.test_id("WB-238")
 def test_stream_that_ends_while_cancelling_is_finalized_as_cancelled(db, env, workspace):
     run = make_run(db, workspace)
 
@@ -268,6 +281,7 @@ def test_stream_that_ends_while_cancelling_is_finalized_as_cancelled(db, env, wo
     assert reloaded.status == "cancelled" and reloaded.cancelled_at is not None
 
 
+@pytest.mark.test_id("WB-239")
 def test_run_taken_away_from_this_worker_is_abandoned_untouched(db, env, workspace):
     run = make_run(db, workspace)
     env.monkeypatch.setattr(FakeHeartbeat, "lost", True)
@@ -277,6 +291,7 @@ def test_run_taken_away_from_this_worker_is_abandoned_untouched(db, env, workspa
     assert reload(db, run).status == "running"
 
 
+@pytest.mark.test_id("WB-240")
 def test_run_exceeding_the_time_limit_is_failed(db, env, workspace):
     run = make_run(db, workspace)
     env.monkeypatch.setattr(settings, "RUN_MAX_SECONDS", -1)
@@ -287,6 +302,7 @@ def test_run_exceeding_the_time_limit_is_failed(db, env, workspace):
     assert data["error_type"] == "RunTimeout" and "time limit" in data["error"]
 
 
+@pytest.mark.test_id("WB-241")
 def test_the_event_stream_is_always_closed(db, env, workspace):
     run = make_run(db, workspace)
     closed = []
@@ -306,6 +322,7 @@ def test_the_event_stream_is_always_closed(db, env, workspace):
 # --- process_task: redelivered messages ------------------------------------------------------------------------------
 
 
+@pytest.mark.test_id("WB-242")
 def test_redelivery_of_a_run_with_a_live_heartbeat_stays_pending(db, env, workspace):
     run = make_run(db, workspace, status="running", heartbeat_age=1)
     env.forbid_execution()
@@ -314,6 +331,7 @@ def test_redelivery_of_a_run_with_a_live_heartbeat_stays_pending(db, env, worksp
     assert (reloaded.status, reloaded.attempt) == ("running", 1)
 
 
+@pytest.mark.test_id("WB-243")
 def test_redelivery_of_a_cancelling_run_with_a_dead_worker_cancels_it(db, env, workspace):
     run = make_run(db, workspace, status="cancelling", heartbeat_age=600)
     env.forbid_execution()
@@ -321,6 +339,7 @@ def test_redelivery_of_a_cancelling_run_with_a_dead_worker_cancels_it(db, env, w
     assert reload(db, run).status == "cancelled"
 
 
+@pytest.mark.test_id("WB-244")
 def test_redelivery_gives_up_after_the_maximum_number_of_attempts(db, env, workspace):
     run = make_run(db, workspace, status="running", attempt=settings.RUN_MAX_ATTEMPTS + 1, heartbeat_age=600)
     env.forbid_execution()
@@ -329,6 +348,7 @@ def test_redelivery_gives_up_after_the_maximum_number_of_attempts(db, env, works
     assert persisted(db, run)[-1][2]["error_type"] == "MaxAttemptsExceeded"
 
 
+@pytest.mark.test_id("WB-245")
 def test_redelivery_takes_over_a_run_whose_worker_died(db, env, workspace):
     run = make_run(db, workspace, status="running", attempt=1, heartbeat_age=600)
     env.feed(ev("completed"))
@@ -340,6 +360,7 @@ def test_redelivery_takes_over_a_run_whose_worker_died(db, env, workspace):
 # --- finalize_run ----------------------------------------------------------------------------------------------------
 
 
+@pytest.mark.test_id("WB-246")
 def test_finalize_run_records_the_final_event_and_notifies(db, env, workspace):
     run = make_run(db, workspace, status="running")
     assert processor.finalize_run(db, str(run.id), "failed", error="nope") is True
@@ -350,12 +371,14 @@ def test_finalize_run_records_the_final_event_and_notifies(db, env, workspace):
     assert env.cleared == [str(run.id)]
 
 
+@pytest.mark.test_id("WB-247")
 def test_finalize_run_keeps_a_specific_error_type(db, env, workspace):
     run = make_run(db, workspace, status="running")
     processor.finalize_run(db, str(run.id), "failed", error="slow", error_type="RunTimeout")
     assert persisted(db, run)[0][2]["error_type"] == "RunTimeout"
 
 
+@pytest.mark.test_id("WB-248")
 def test_finalize_run_stamps_cancellation_time(db, env, workspace):
     run = make_run(db, workspace, status="cancelling")
     assert processor.finalize_run(db, str(run.id), "cancelled") is True
@@ -364,6 +387,7 @@ def test_finalize_run_stamps_cancellation_time(db, env, workspace):
     assert "error" not in persisted(db, run)[0][2]
 
 
+@pytest.mark.test_id("WB-249")
 @pytest.mark.parametrize("status", ["completed", "failed", "cancelled"])
 def test_finalize_run_never_overwrites_a_finished_run(db, env, workspace, status):
     run = make_run(db, workspace, status=status)
@@ -372,6 +396,7 @@ def test_finalize_run_never_overwrites_a_finished_run(db, env, workspace, status
     assert persisted(db, run) == [] and env.published == []
 
 
+@pytest.mark.test_id("WB-250")
 def test_finalize_run_continues_the_event_sequence(db, env, workspace):
     run = make_run(db, workspace, status="running")
     for seq in (0, 1):
@@ -381,6 +406,7 @@ def test_finalize_run_continues_the_event_sequence(db, env, workspace):
     assert [seq for seq, _, _ in persisted(db, run)] == [0, 1, 2]
 
 
+@pytest.mark.test_id("WB-251")
 def test_finalize_run_survives_a_failing_publish(db, env, workspace):
     run = make_run(db, workspace, status="running")
 
@@ -392,6 +418,7 @@ def test_finalize_run_survives_a_failing_publish(db, env, workspace):
     assert reload(db, run).status == "completed"
 
 
+@pytest.mark.test_id("WB-252")
 def test_next_seq_starts_at_zero_and_is_scoped_to_the_attempt(db, workspace):
     run = make_run(db, workspace, status="running", attempt=2)
     assert processor._next_seq(db, run) == 0
@@ -405,6 +432,7 @@ def test_next_seq_starts_at_zero_and_is_scoped_to_the_attempt(db, workspace):
 # --- cleanup / usage helpers -----------------------------------------------------------------------------------------
 
 
+@pytest.mark.test_id("WB-253")
 def test_cleanup_failures_are_swallowed(env):
     def boom(arg):
         raise RuntimeError("down")
@@ -415,6 +443,7 @@ def test_cleanup_failures_are_swallowed(env):
     processor._cleanup_after_terminal(run, "r1")  # must not raise
 
 
+@pytest.mark.test_id("WB-254")
 def test_cleanup_only_deletes_staged_files_of_imports(env):
     processor._cleanup_after_terminal(SimpleNamespace(kind="export", spec={"staging_key": "k"}), "r1")
     assert env.staged_deletes == []
@@ -422,6 +451,7 @@ def test_cleanup_only_deletes_staged_files_of_imports(env):
     assert env.staged_deletes == ["k"]
 
 
+@pytest.mark.test_id("WB-255")
 def test_failed_usage_recording_rolls_back_but_keeps_the_status(env):
     def boom(*args, **kwargs):
         raise RuntimeError("db error")
@@ -447,17 +477,20 @@ def apply_limits(monkeypatch, verify):
     return processor._apply_completion_limits(None, db, RUN, {}, EVENT), db
 
 
+@pytest.mark.test_id("WB-256")
 def test_limits_pass_the_event_through_when_nothing_is_exceeded(monkeypatch):
     result, db = apply_limits(monkeypatch, lambda *args: None)
     assert result is EVENT
     db.rollback.assert_not_called()
 
 
+@pytest.mark.test_id("WB-257")
 def test_limits_replace_the_event_when_exceeded(monkeypatch):
     failure = {"event": "failed"}
     assert apply_limits(monkeypatch, lambda *args: failure)[0] is failure
 
 
+@pytest.mark.test_id("WB-258")
 def test_limits_retry_once_after_a_database_error(monkeypatch):
     calls = []
 
@@ -472,6 +505,7 @@ def test_limits_retry_once_after_a_database_error(monkeypatch):
     db.rollback.assert_called_once()
 
 
+@pytest.mark.test_id("WB-259")
 def test_limits_give_up_after_two_database_errors(monkeypatch):
     def always(*args):
         raise SQLAlchemyError("down")
@@ -481,6 +515,7 @@ def test_limits_give_up_after_two_database_errors(monkeypatch):
     assert db.rollback.call_count == 2
 
 
+@pytest.mark.test_id("WB-260")
 def test_limits_do_not_retry_unexpected_errors(monkeypatch):
     calls = []
 
@@ -493,6 +528,7 @@ def test_limits_do_not_retry_unexpected_errors(monkeypatch):
     db.rollback.assert_called_once()
 
 
+@pytest.mark.test_id("WB-261")
 def test_pipeline_limit_check_delegates_with_engine_backed_callbacks(env):
     seen = {}
 
@@ -512,6 +548,7 @@ def test_pipeline_limit_check_delegates_with_engine_backed_callbacks(env):
     assert seen["size"] == 99 and deleted == [(str(ws_id), "out")]
 
 
+@pytest.mark.test_id("WB-262")
 def test_export_limit_check_uses_the_staged_file(env):
     seen = {}
 
@@ -529,6 +566,7 @@ def test_export_limit_check_uses_the_staged_file(env):
     assert seen["size"] == 5 and deleted == ["ws/out.csv"]
 
 
+@pytest.mark.test_id("WB-263")
 @pytest.mark.parametrize(
     "result, message",
     [(None, "no result"), ({"event": "failed", "error": "denied"}, "denied")],
@@ -540,6 +578,7 @@ def test_delete_dataset_raises_when_the_engine_does_not_confirm(env, result, mes
         processor._delete_dataset(engine, "bucket", "key")
 
 
+@pytest.mark.test_id("WB-264")
 def test_delete_dataset_accepts_a_completed_result(env):
     env.monkeypatch.setattr(processor, "drain_events", lambda events: {"event": "completed"})
     engine = SimpleNamespace(data_resource=SimpleNamespace(delete=lambda key, bucket: iter(())))
@@ -549,6 +588,7 @@ def test_delete_dataset_accepts_a_completed_result(env):
 # --- execution mode --------------------------------------------------------------------------------------------------
 
 
+@pytest.mark.test_id("WB-265")
 def test_subprocess_mode_passes_the_memory_limit(env):
     captured = {}
     env.monkeypatch.setattr(settings, "RUN_ISOLATION", "subprocess")
@@ -563,6 +603,7 @@ def test_subprocess_mode_passes_the_memory_limit(env):
     }
 
 
+@pytest.mark.test_id("WB-266")
 def test_subprocess_mode_passes_the_spill_budgets(env):
     captured = {}
     env.monkeypatch.setattr(settings, "RUN_ISOLATION", "subprocess")
@@ -576,6 +617,7 @@ def test_subprocess_mode_passes_the_spill_budgets(env):
     assert captured["spill_limit_bytes"] == 5000
 
 
+@pytest.mark.test_id("WB-267")
 def test_subprocess_mode_without_a_memory_limit_does_not_spill_settings(env):
     captured = {}
     env.monkeypatch.setattr(settings, "RUN_ISOLATION", "subprocess")
@@ -586,6 +628,7 @@ def test_subprocess_mode_without_a_memory_limit_does_not_spill_settings(env):
     assert captured["memory_budget_bytes"] is None and captured["spill_limit_bytes"] is None
 
 
+@pytest.mark.test_id("WB-268")
 def test_in_process_mode_uses_the_shared_engine_and_cancel_flag(env):
     captured = {}
     env.monkeypatch.setattr(settings, "RUN_ISOLATION", "inprocess")

@@ -1,10 +1,10 @@
 // Load test for the Tabular Hub API. See tests/README.md for usage.
 //
-// Scenarios (choose with SCENARIOS, default: all)
-//   browse   readheavy traffic: lists, dataset preview, run history, account
-//   runs     start a pipeline, wait for it to finish, remove its output
-//   imports  upload a CSV through presign > upload > confirm and wait for the import
-//   crud     create, rename and delete a workspace
+// Scenarios (choose with SCENARIOS, default: all). Each one has a test id.
+//   PF-01 browse   readheavy traffic: lists, dataset preview, run history, account
+//   PF-02 runs     start a pipeline, wait for it to finish, remove its output
+//   PF-03 imports  upload a CSV through presign > upload > confirm and wait for the import
+//   PF-04 crud     create, rename and delete a workspace
 //
 // Profiles (choose with PROFILE, default: load)
 //   smoke    ~30s, checks the script and the stack work

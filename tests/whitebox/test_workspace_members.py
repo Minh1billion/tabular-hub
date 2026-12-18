@@ -79,10 +79,12 @@ def sent_mail(monkeypatch):
 # --- normalize_email ------------------------------------------------------------------------------------------------
 
 
+@pytest.mark.test_id("WB-305")
 def test_normalize_email_trims_and_lowercases():
     assert members.normalize_email("  Alice@Example.COM ") == "alice@example.com"
 
 
+@pytest.mark.test_id("WB-306")
 @pytest.mark.parametrize("bad", ["", "plain", "a@b", "a b@c.d", "@c.d", "a@.", "a@@b.c"])
 def test_normalize_email_rejects_malformed_addresses(bad):
     with pytest.raises(AppError):
@@ -92,12 +94,14 @@ def test_normalize_email_rejects_malformed_addresses(bad):
 # --- search_users ---------------------------------------------------------------------------------------------------
 
 
+@pytest.mark.test_id("WB-307")
 def test_search_requires_at_least_two_characters(db, ws):
     make_user(db, email="zed@t.invalid")
     assert members.search_users(db, workspace=ws, query=" z ") == []
     assert members.search_users(db, workspace=ws, query="") == []
 
 
+@pytest.mark.test_id("WB-308")
 def test_search_matches_email_or_display_name_case_insensitively(db, ws):
     make_user(db, email="bob@t.invalid", name="Robert")
     make_user(db, email="carol@t.invalid", name="Bobby Tables")
@@ -106,6 +110,7 @@ def test_search_matches_email_or_display_name_case_insensitively(db, ws):
     assert [item.email for item in found] == ["bob@t.invalid", "carol@t.invalid"]
 
 
+@pytest.mark.test_id("WB-309")
 def test_search_excludes_owner_and_existing_members(db, ws):
     member = make_user(db, email="member@t.invalid")
     add_member(db, ws, member)
@@ -114,6 +119,7 @@ def test_search_excludes_owner_and_existing_members(db, ws):
     assert [item.email for item in found] == ["candidate@t.invalid"]
 
 
+@pytest.mark.test_id("WB-310")
 def test_search_respects_the_limit(db, ws):
     for index in range(5):
         make_user(db, email=f"user{index}@t.invalid")
@@ -123,6 +129,7 @@ def test_search_respects_the_limit(db, ws):
 # --- list_members ---------------------------------------------------------------------------------------------------
 
 
+@pytest.mark.test_id("WB-311")
 def test_list_members_reports_owner_members_and_open_invitations(db, ws, owner):
     viewer = make_user(db, email="viewer@t.invalid")
     add_member(db, ws, viewer, ROLE_VIEWER)
@@ -139,28 +146,33 @@ def test_list_members_reports_owner_members_and_open_invitations(db, ws, owner):
 # --- invite_member --------------------------------------------------------------------------------------------------
 
 
+@pytest.mark.test_id("WB-312")
 def test_invite_rejects_roles_that_cannot_be_assigned(db, ws, owner, sent_mail):
     with pytest.raises(AppError, match="role"):
         members.invite_member(db, workspace=ws, inviter=owner, email="x@t.invalid", role=ROLE_OWNER)
     assert sent_mail.calls == []
 
 
+@pytest.mark.test_id("WB-313")
 def test_invite_rejects_invalid_email(db, ws, owner, sent_mail):
     with pytest.raises(AppError, match="email"):
         members.invite_member(db, workspace=ws, inviter=owner, email="nope", role=ROLE_MEMBER)
 
 
+@pytest.mark.test_id("WB-314")
 def test_invite_rejects_the_inviters_own_email_in_any_case(db, ws, owner, sent_mail):
     with pytest.raises(AppError, match="already own"):
         members.invite_member(db, workspace=ws, inviter=owner, email=" OWNER@t.invalid ")
 
 
+@pytest.mark.test_id("WB-315")
 def test_invite_rejects_the_workspace_owner_when_invited_by_someone_else(db, ws, sent_mail):
     editor = make_user(db, email="editor@t.invalid")
     with pytest.raises(AppError, match="already own"):
         members.invite_member(db, workspace=ws, inviter=editor, email="owner@t.invalid")
 
 
+@pytest.mark.test_id("WB-316")
 def test_inviting_an_existing_user_adds_them_directly(db, ws, owner, sent_mail):
     guest = make_user(db, email="guest@t.invalid", name="Gwen")
     make_invitation(db, ws, owner, "guest@t.invalid")  # stale invitation from before they signed up
@@ -177,6 +189,7 @@ def test_inviting_an_existing_user_adds_them_directly(db, ws, owner, sent_mail):
     assert call["inviter_name"] == "Olivia Owner" and call["workspace_name"] == ws.name
 
 
+@pytest.mark.test_id("WB-317")
 def test_inviting_an_existing_member_conflicts(db, ws, owner, sent_mail):
     guest = make_user(db, email="guest@t.invalid")
     add_member(db, ws, guest)
@@ -185,6 +198,7 @@ def test_inviting_an_existing_member_conflicts(db, ws, owner, sent_mail):
     assert sent_mail.calls == []
 
 
+@pytest.mark.test_id("WB-318")
 def test_inviting_an_unknown_email_creates_a_pending_invitation(db, ws, owner, sent_mail):
     before = datetime.now(timezone.utc)
     result = members.invite_member(db, workspace=ws, inviter=owner, email=" New@T.invalid ", role=ROLE_VIEWER)
@@ -197,6 +211,7 @@ def test_inviting_an_unknown_email_creates_a_pending_invitation(db, ws, owner, s
     assert sent_mail.calls[0]["has_account"] is False and sent_mail.calls[0]["to_email"] == "new@t.invalid"
 
 
+@pytest.mark.test_id("WB-319")
 @pytest.mark.parametrize("delivered", [True, False])
 def test_invitation_reports_whether_the_email_went_out(db, ws, owner, sent_mail, delivered):
     sent_mail.state["result"] = delivered
@@ -205,6 +220,7 @@ def test_invitation_reports_whether_the_email_went_out(db, ws, owner, sent_mail,
     assert result.invite_url  # always usable as a manual fallback
 
 
+@pytest.mark.test_id("WB-320")
 def test_reinviting_refreshes_the_existing_invitation(db, ws, owner, sent_mail):
     other = make_user(db, email="other@t.invalid")
     old = make_invitation(
@@ -225,6 +241,7 @@ def test_reinviting_refreshes_the_existing_invitation(db, ws, owner, sent_mail):
 # --- role changes / removal / revocation ----------------------------------------------------------------------------
 
 
+@pytest.mark.test_id("WB-321")
 def test_update_member_role(db, ws):
     guest = make_user(db, email="guest@t.invalid")
     add_member(db, ws, guest, ROLE_MEMBER)
@@ -233,6 +250,7 @@ def test_update_member_role(db, ws):
     assert db.query(WorkspaceMember).filter_by(user_id=guest.id).one().role == ROLE_VIEWER
 
 
+@pytest.mark.test_id("WB-322")
 def test_update_member_role_validates_role_and_membership(db, ws):
     guest = make_user(db)
     add_member(db, ws, guest)
@@ -242,6 +260,7 @@ def test_update_member_role_validates_role_and_membership(db, ws):
         members.update_member_role(db, workspace=ws, user_id=uuid.uuid4(), role=ROLE_VIEWER)
 
 
+@pytest.mark.test_id("WB-323")
 def test_remove_member(db, ws):
     guest = make_user(db)
     add_member(db, ws, guest)
@@ -251,6 +270,7 @@ def test_remove_member(db, ws):
         members.remove_member(db, workspace=ws, user_id=guest.id)
 
 
+@pytest.mark.test_id("WB-324")
 def test_remove_member_is_scoped_to_the_workspace(db, ws, owner):
     other_ws = make_workspace(db, owner=owner)
     guest = make_user(db)
@@ -260,6 +280,7 @@ def test_remove_member_is_scoped_to_the_workspace(db, ws, owner):
     assert db.query(WorkspaceMember).filter_by(workspace_id=other_ws.id).count() == 1
 
 
+@pytest.mark.test_id("WB-325")
 def test_revoke_invitation_is_scoped_to_the_workspace(db, ws, owner):
     other_ws = make_workspace(db, owner=owner)
     invitation = make_invitation(db, other_ws, owner, "x@t.invalid")
@@ -272,11 +293,13 @@ def test_revoke_invitation_is_scoped_to_the_workspace(db, ws, owner):
 # --- accept_pending_invitations -------------------------------------------------------------------------------------
 
 
+@pytest.mark.test_id("WB-326")
 def test_accept_without_invitations_returns_nothing(db, owner):
     user = make_user(db)
     assert members.accept_pending_invitations(db, user=user, email=user.email) == []
 
 
+@pytest.mark.test_id("WB-327")
 def test_accept_turns_pending_invitations_into_memberships(db, ws, owner):
     second_ws = make_workspace(db, owner=owner)
     user = make_user(db, email="new@t.invalid")
@@ -290,6 +313,7 @@ def test_accept_turns_pending_invitations_into_memberships(db, ws, owner):
     assert all(i.status == INVITATION_ACCEPTED and i.accepted_at is not None for i in invitations)
 
 
+@pytest.mark.test_id("WB-328")
 def test_accept_marks_overdue_invitations_expired_without_joining(db, ws, owner):
     user = make_user(db, email="late@t.invalid")
     invitation = make_invitation(db, ws, owner, "late@t.invalid", expires_in_days=-1)
@@ -299,6 +323,7 @@ def test_accept_marks_overdue_invitations_expired_without_joining(db, ws, owner)
     assert db.query(WorkspaceMember).count() == 0
 
 
+@pytest.mark.test_id("WB-329")
 def test_accept_expires_invitations_to_deleted_workspaces(db, ws, owner):
     user = make_user(db, email="new@t.invalid")
     invitation = make_invitation(db, ws, owner, "new@t.invalid")
@@ -309,6 +334,7 @@ def test_accept_expires_invitations_to_deleted_workspaces(db, ws, owner):
     assert invitation.status == INVITATION_EXPIRED
 
 
+@pytest.mark.test_id("WB-330")
 def test_accept_for_the_owner_marks_accepted_without_a_membership(db, ws, owner):
     invitation = make_invitation(db, ws, owner, "owner@t.invalid")
     assert members.accept_pending_invitations(db, user=owner, email="owner@t.invalid") == []
@@ -317,6 +343,7 @@ def test_accept_for_the_owner_marks_accepted_without_a_membership(db, ws, owner)
     assert db.query(WorkspaceMember).count() == 0
 
 
+@pytest.mark.test_id("WB-331")
 def test_accept_does_not_duplicate_an_existing_membership(db, ws, owner):
     user = make_user(db, email="new@t.invalid")
     add_member(db, ws, user, ROLE_VIEWER)
@@ -326,6 +353,7 @@ def test_accept_does_not_duplicate_an_existing_membership(db, ws, owner):
     assert [(m.role) for m in memberships] == [ROLE_VIEWER]
 
 
+@pytest.mark.test_id("WB-332")
 def test_accept_ignores_invitations_for_other_emails(db, ws, owner):
     user = make_user(db, email="me@t.invalid")
     make_invitation(db, ws, owner, "someone-else@t.invalid")

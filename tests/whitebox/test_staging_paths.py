@@ -9,11 +9,13 @@ from app.core.paths import staging_root
 from app.main import app
 
 
+@pytest.mark.test_id("WB-192")
 def test_local_path_stays_inside_staging_root():
     p = staging.local_path("ws/abc-file.csv")
     assert staging_root() in p.parents
 
 
+@pytest.mark.test_id("WB-193")
 @pytest.mark.parametrize(
     "key",
     [
@@ -31,6 +33,7 @@ def test_local_path_rejects_escape(key):
         staging.local_path(key)
 
 
+@pytest.mark.test_id("WB-194")
 def test_staging_routes_reject_absolute_paths(tmp_path):
     secret = tmp_path / "secret.txt"
     secret.write_text("TOP-SECRET")
@@ -46,6 +49,7 @@ def test_staging_routes_reject_absolute_paths(tmp_path):
     assert not target.exists()
 
 
+@pytest.mark.test_id("WB-195")
 def test_staging_routes_still_work_for_normal_keys():
     client = TestClient(app)
     key = "ws-test/00000000-0000-0000-0000-000000000000-ok.csv"
@@ -57,11 +61,13 @@ def test_staging_routes_still_work_for_normal_keys():
         staging.delete(key)
 
 
+@pytest.mark.test_id("WB-196")
 def test_engine_allowed_roots_local_is_staging_only():
     assert _allowed_roots() == (str(staging_root()),)
     assert _build_engine_settings().allowed_roots == (str(staging_root()),)
 
 
+@pytest.mark.test_id("WB-197")
 def test_engine_allowed_roots_s3_blocks_all_file_access(monkeypatch):
     from app.core.config import settings
 
@@ -69,6 +75,7 @@ def test_engine_allowed_roots_s3_blocks_all_file_access(monkeypatch):
     assert _allowed_roots() == ()
 
 
+@pytest.mark.test_id("WB-198")
 def test_engine_rejects_file_reads_outside_staging(tmp_path):
     from tabular_manner.engine.lifecycle import EngineLifecycle
 

@@ -4,7 +4,7 @@ import { brokenPipeline, copyPipeline, summaryPipeline } from '../support/pipeli
 const runBadge = (page: import('@playwright/test').Page) => page.locator('.rn-hero .badge').first()
 
 test.describe('Pipelines', () => {
-  test('loads a saved pipeline onto the canvas', async ({ page, api, loadedWorkspace }) => {
+  test('E2E-34 loads a saved pipeline onto the canvas', async ({ page, api, loadedWorkspace }) => {
     await api.saveSpec(loadedWorkspace.id, summaryPipeline('category_summary'))
     await openEditor(page, loadedWorkspace.id)
 
@@ -16,7 +16,7 @@ test.describe('Pipelines', () => {
     await expect(page.locator('.react-flow__edge')).toHaveCount(5)
   })
 
-  test('runs a pipeline from the editor and shows the result dataset', async ({ page, api, loadedWorkspace }) => {
+  test('E2E-35 runs a pipeline from the editor and shows the result dataset', async ({ page, api, loadedWorkspace }) => {
     await api.saveSpec(loadedWorkspace.id, summaryPipeline('category_summary'))
     await openEditor(page, loadedWorkspace.id)
 
@@ -36,7 +36,7 @@ test.describe('Pipelines', () => {
     expect(Number(rows[0].inventory_value)).toBeCloseTo(29725.87, 1)
   })
 
-  test('records the run in the workspace card', async ({ page, api, loadedWorkspace }) => {
+  test('E2E-36 records the run in the workspace card', async ({ page, api, loadedWorkspace }) => {
     const run = await api.createRun(loadedWorkspace.id, copyPipeline('products_copy'))
     expect((await api.waitForRun(loadedWorkspace.id, run.id)).status).toBe('completed')
 
@@ -46,7 +46,7 @@ test.describe('Pipelines', () => {
     await expect(card).toContainText('2 datasets')
   })
 
-  test('reports problems in the Errors tab and does not start a run', async ({ page, api, workspace }) => {
+  test('E2E-37 reports problems in the Errors tab and does not start a run', async ({ page, api, workspace }) => {
     await api.saveSpec(workspace.id, brokenPipeline())
     await openEditor(page, workspace.id)
 
@@ -60,7 +60,7 @@ test.describe('Pipelines', () => {
     await expect(page.getByText('No run yet')).toBeVisible()
   })
 
-  test('shows a failed run with its error in the run history', async ({ page, api, workspace }) => {
+  test('E2E-38 shows a failed run with its error in the run history', async ({ page, api, workspace }) => {
     const run = await api.createRun(workspace.id, brokenPipeline())
     expect((await api.waitForRun(workspace.id, run.id)).status).toBe('failed')
 
@@ -72,7 +72,7 @@ test.describe('Pipelines', () => {
     await expect(page.locator('.rn-item')).toHaveCount(1)
   })
 
-  test('cancels a run that has not finished', async ({ page, api, loadedWorkspace }) => {
+  test('E2E-39 cancels a run that has not finished', async ({ page, api, loadedWorkspace }) => {
     const run = await api.createRun(loadedWorkspace.id, summaryPipeline('cancel_target'))
     const cancel = await api.cancelRun(loadedWorkspace.id, run.id)
     // The run may already be done by the time the request arrives.
@@ -86,7 +86,7 @@ test.describe('Pipelines', () => {
     await expect(runBadge(page)).toHaveText(final.status)
   })
 
-  test('keeps edits made on the canvas after a reload', async ({ page, api, loadedWorkspace }) => {
+  test('E2E-40 keeps edits made on the canvas after a reload', async ({ page, api, loadedWorkspace }) => {
     await api.saveSpec(loadedWorkspace.id, copyPipeline('products_copy'))
     await openEditor(page, loadedWorkspace.id)
 

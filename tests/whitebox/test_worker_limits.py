@@ -55,6 +55,7 @@ def run_isolated(executor, memory_limit_bytes):
 needs_proc = pytest.mark.skipif(not os.path.exists("/proc/self/status"), reason="needs Linux /proc")
 
 
+@pytest.mark.test_id("WB-203")
 @needs_proc
 def test_run_over_memory_limit_is_killed():
     started = time.monotonic()
@@ -65,12 +66,14 @@ def test_run_over_memory_limit_is_killed():
     assert "150.0 MB" in events[0]["error"]
 
 
+@pytest.mark.test_id("WB-204")
 @needs_proc
 @pytest.mark.parametrize("limit", [150 * MB, None])
 def test_run_under_or_without_memory_limit_completes(limit):
     assert [e["event"] for e in run_isolated("light", limit)] == ["completed"]
 
 
+@pytest.mark.test_id("WB-205")
 def test_memory_breach_needs_consecutive_polls():
     limit = 1000
     strikes = 0
@@ -80,6 +83,7 @@ def test_memory_breach_needs_consecutive_polls():
     assert strikes == 3
 
 
+@pytest.mark.test_id("WB-206")
 def test_memory_breach_resets_when_back_under_limit():
     _, strikes = isolation.memory_breach(1100, 1000, 0, 3)
     _, strikes = isolation.memory_breach(1100, 1000, strikes, 3)
@@ -89,15 +93,18 @@ def test_memory_breach_resets_when_back_under_limit():
     assert (exceeded, strikes) == (False, 1)
 
 
+@pytest.mark.test_id("WB-207")
 def test_memory_breach_far_over_limit_kills_immediately():
     exceeded, _ = isolation.memory_breach(1300, 1000, 0, 3)
     assert exceeded is True
 
 
+@pytest.mark.test_id("WB-208")
 def test_memory_breach_unreadable_rss_is_not_a_breach():
     assert isolation.memory_breach(None, 1000, 2, 3) == (False, 0)
 
 
+@pytest.mark.test_id("WB-209")
 def test_memory_ceiling_caps_plan_limit(monkeypatch):
     limits = {"max_run_memory_bytes": 3 * 1024 * MB}
     monkeypatch.setattr(settings, "RUN_MEMORY_CEILING_MB", 0)
@@ -133,6 +140,7 @@ def usage(db):
     return {row.key: row.size_bytes for row in db.query(ResourceUsage).all()}
 
 
+@pytest.mark.test_id("WB-210")
 def test_output_keys_only_from_push_nodes():
     def push(i, key):
         return {"id": f"o{i}", "type": "push_internal", "params": {"key": key}}
@@ -141,6 +149,7 @@ def test_output_keys_only_from_push_nodes():
     assert output_keys(spec) == ["a", "b"]
 
 
+@pytest.mark.test_id("WB-211")
 def test_output_is_counted_and_rerun_replaces_previous_size(env):
     db, ws = env
     run = pipeline_run(ws, "out")
@@ -150,12 +159,14 @@ def test_output_is_counted_and_rerun_replaces_previous_size(env):
     assert usage(db) == {"out": 10 * MB}
 
 
+@pytest.mark.test_id("WB-212")
 def test_missing_output_is_ignored(env):
     db, ws = env
     assert settle(db, pipeline_run(ws, "out"), {}) == (None, [])
     assert usage(db) == {}
 
 
+@pytest.mark.test_id("WB-213")
 def test_output_above_dataset_limit_is_removed(env):
     db, ws = env
     event, deleted = settle(db, pipeline_run(ws, "out"), {"out": 150 * MB})
@@ -166,6 +177,7 @@ def test_output_above_dataset_limit_is_removed(env):
     assert usage(db) == {}
 
 
+@pytest.mark.test_id("WB-214")
 def test_output_above_total_storage_is_removed(env):
     db, ws = env
     db.add(ResourceUsage(workspace_id=ws.id, key="old", size_bytes=250 * MB))
@@ -177,6 +189,7 @@ def test_output_above_total_storage_is_removed(env):
     assert usage(db) == {"old": 250 * MB}
 
 
+@pytest.mark.test_id("WB-215")
 def test_failed_delete_keeps_the_usage_record(env):
     db, ws = env
     deleted = []
@@ -192,6 +205,7 @@ def test_failed_delete_keeps_the_usage_record(env):
     assert usage(db) == {"b": 150 * MB}
 
 
+@pytest.mark.test_id("WB-216")
 @pytest.mark.parametrize("size, ok", [(50 * MB, True), (51 * MB, False)])
 def test_export_size_limit(size, ok):
     deleted = []
@@ -204,6 +218,7 @@ def test_export_size_limit(size, ok):
         assert deleted == [1]
 
 
+@pytest.mark.test_id("WB-217")
 def test_upsert_inserts_then_updates(env):
     db, ws = env
     upsert_resource_usage(db, workspace_id=ws.id, key="a", size_bytes=10)
@@ -212,6 +227,7 @@ def test_upsert_inserts_then_updates(env):
     assert usage(db) == {"a": 25}
 
 
+@pytest.mark.test_id("WB-218")
 def test_upsert_survives_a_row_inserted_by_another_session(env):
     db, ws = env
     other = sessionmaker(bind=db.get_bind())()
@@ -223,6 +239,7 @@ def test_upsert_survives_a_row_inserted_by_another_session(env):
     assert usage(db) == {"a": 40}
 
 
+@pytest.mark.test_id("WB-219")
 @pytest.mark.parametrize(
     "events, error",
     [
@@ -263,29 +280,34 @@ def apply_limits(monkeypatch, outcomes):
     return processor._apply_completion_limits(MagicMock(), db, run, LIMITS, EVENT), db
 
 
+@pytest.mark.test_id("WB-220")
 def test_limit_violation_replaces_event(monkeypatch):
     violation = {"event": "failed", "error": "too big"}
     result, _ = apply_limits(monkeypatch, [violation])
     assert result is violation
 
 
+@pytest.mark.test_id("WB-221")
 def test_limits_retry_once_on_database_error(monkeypatch):
     result, db = apply_limits(monkeypatch, [db_error(), None])
     assert result == EVENT
     db.rollback.assert_called_once()
 
 
+@pytest.mark.test_id("WB-222")
 def test_limits_database_error_twice_is_flagged(monkeypatch):
     result, _ = apply_limits(monkeypatch, [db_error(), db_error()])
     assert result["event"] == "completed"
     assert result["warning"] == UNVERIFIED
 
 
+@pytest.mark.test_id("WB-223")
 def test_limits_other_errors_do_not_retry_but_are_flagged(monkeypatch):
     result, _ = apply_limits(monkeypatch, [RuntimeError("boom")])
     assert result["warning"] == UNVERIFIED
 
 
+@pytest.mark.test_id("WB-224")
 def test_import_usage_failure_does_not_fail_the_run(monkeypatch):
     def boom(*args, **kwargs):
         raise RuntimeError("db down")
@@ -298,6 +320,7 @@ def test_import_usage_failure_does_not_fail_the_run(monkeypatch):
     assert run.status == "completed"
 
 
+@pytest.mark.test_id("WB-225")
 def test_import_usage_success_records_row(env):
     db, ws = env
     run = SimpleNamespace(workspace_id=ws.id, spec={"key": "k", "size_bytes": 5}, status="completed")

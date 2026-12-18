@@ -46,12 +46,14 @@ def terminal(events):
     return events[-1]
 
 
+@pytest.mark.test_id("WB-138")
 def test_cancel_before_commit_is_vetoed_without_killing():
     events = run("waits_for_cancel_then_commits", cancel_requested=lambda: True, cancel_grace=30, max_seconds=60)
     assert terminal(events)["event"] == "cancelled"
     assert "forced" not in terminal(events)["data"]
 
 
+@pytest.mark.test_id("WB-139")
 def test_cancel_during_commit_waits_for_the_commit(tmp_path):
     marker = tmp_path / "committing"
     events = run(
@@ -64,12 +66,14 @@ def test_cancel_during_commit_waits_for_the_commit(tmp_path):
     assert terminal(events)["event"] == "completed"
 
 
+@pytest.mark.test_id("WB-140")
 def test_timeout_during_commit_waits_for_the_commit(tmp_path):
     marker = tmp_path / "committing"
     events = run("slow_commit", {"marker": str(marker), "seconds": 4.0}, cancel_requested=lambda: False, max_seconds=2.5)
     assert terminal(events)["event"] == "completed"
 
 
+@pytest.mark.test_id("WB-141")
 def test_commit_that_outlives_the_commit_grace_is_stopped(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "RUN_COMMIT_GRACE_SECONDS", 1.0)
     marker = tmp_path / "committing"
@@ -86,6 +90,7 @@ def test_commit_that_outlives_the_commit_grace_is_stopped(tmp_path, monkeypatch)
     assert time.monotonic() - started < 30
 
 
+@pytest.mark.test_id("WB-142")
 def test_cancel_outside_commit_still_forces_the_stop():
     started = time.monotonic()
     events = run("ignores_cancel", cancel_requested=lambda: True, cancel_grace=0.5, max_seconds=60)
@@ -93,12 +98,14 @@ def test_cancel_outside_commit_still_forces_the_stop():
     assert time.monotonic() - started < 30
 
 
+@pytest.mark.test_id("WB-143")
 def test_timeout_outside_commit_fails_the_run():
     events = run("ignores_cancel", cancel_requested=lambda: False, max_seconds=1.0)
     assert terminal(events)["event"] == "failed"
     assert terminal(events)["error_type"] == "RunTimeout"
 
 
+@pytest.mark.test_id("WB-144")
 def test_run_scoped_engine_has_no_cleaner_and_its_own_journal(monkeypatch):
     monkeypatch.setattr(engine_module, "engine_lifecycle", engine_module.engine_lifecycle)
     engine_module.scope_to_run("run-xyz")
@@ -107,6 +114,7 @@ def test_run_scoped_engine_has_no_cleaner_and_its_own_journal(monkeypatch):
     assert scoped.journal_scope == "run-xyz"
 
 
+@pytest.mark.test_id("WB-145")
 def test_purge_run_journal_removes_recorded_temporary_files(tmp_path, monkeypatch):
     from tabular_manner.engine.infrastructure.tmp_journal import TmpJournal
 

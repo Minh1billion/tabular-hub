@@ -6,7 +6,7 @@ import { signSessionToken } from '../support/jwt'
 test.describe('Anonymous visitor', () => {
   test.use({ signedIn: false })
 
-  test('is sent to the home page with a sign-in prompt when opening the workspaces page', async ({ page }) => {
+  test('E2E-01 is sent to the home page with a sign-in prompt when opening the workspaces page', async ({ page }) => {
     await page.goto('/app')
 
     await expect(page).toHaveURL(`${BASE_URL}/`)
@@ -16,21 +16,21 @@ test.describe('Anonymous visitor', () => {
     await expect(dialog.getByRole('link', { name: 'Continue with GitHub' })).toHaveAttribute('href', `${API_URL}/auth/github/login`)
   })
 
-  test('cannot open an editor link without signing in', async ({ page }) => {
+  test('E2E-02 cannot open an editor link without signing in', async ({ page }) => {
     await page.goto('/app/00000000-0000-0000-0000-000000000000')
 
     await expect(page).toHaveURL(`${BASE_URL}/`)
     await expect(page.getByRole('dialog', { name: 'Sign in to Tabular Hub' })).toBeVisible()
   })
 
-  test('sees a call to action on the home page that opens the same prompt', async ({ page }) => {
+  test('E2E-03 sees a call to action on the home page that opens the same prompt', async ({ page }) => {
     await page.goto('/')
     await page.locator('.hm-hero').getByRole('button').first().click()
 
     await expect(page.getByRole('dialog', { name: 'Sign in to Tabular Hub' })).toBeVisible()
   })
 
-  test('is rejected by the API', async ({ playwright }) => {
+  test('E2E-04 is rejected by the API', async ({ playwright }) => {
     const anonymous = await playwright.request.newContext({ baseURL: API_URL })
     for (const path of ['/auth/me', '/workspaces']) {
       expect((await anonymous.get(path)).status(), path).toBe(401)
@@ -40,7 +40,7 @@ test.describe('Anonymous visitor', () => {
 })
 
 test.describe('Signed-in user', () => {
-  test('lands on the workspaces page and sees their account', async ({ page }) => {
+  test('E2E-05 lands on the workspaces page and sees their account', async ({ page }) => {
     await page.goto('/app')
 
     await expect(page.getByRole('heading', { name: 'Your workspaces' })).toBeVisible()
@@ -48,14 +48,14 @@ test.describe('Signed-in user', () => {
     await expect(page.getByRole('menu')).toContainText('e2e@tabular-hub.local')
   })
 
-  test('is taken straight to their workspaces from the home page', async ({ page }) => {
+  test('E2E-06 is taken straight to their workspaces from the home page', async ({ page }) => {
     await page.goto('/')
 
     await page.getByRole('link', { name: 'Open workspaces' }).first().click()
     await expect(page).toHaveURL(/\/app$/)
   })
 
-  test('can log out, after which the session no longer works', async ({ browser, api }) => {
+  test('E2E-07 can log out, after which the session no longer works', async ({ browser, api }) => {
     const secret = process.env.E2E_JWT_SECRET
     test.skip(!secret, 'Set E2E_JWT_SECRET to the API JWT_SECRET so this test can use its own, disposable session')
 

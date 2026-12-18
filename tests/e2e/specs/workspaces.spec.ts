@@ -11,7 +11,7 @@ async function openCardMenu(page: Page, name: string) {
 }
 
 test.describe('Workspaces page', () => {
-  test('creates a workspace and opens it in the editor', async ({ page, api }) => {
+  test('E2E-08 creates a workspace and opens it in the editor', async ({ page, api }) => {
     const name = uniqueName('created')
     await page.goto('/app')
 
@@ -30,7 +30,7 @@ test.describe('Workspaces page', () => {
     await api.deleteWorkspace(id)
   })
 
-  test('does not allow creating a workspace without a name', async ({ page }) => {
+  test('E2E-09 does not allow creating a workspace without a name', async ({ page }) => {
     await page.goto('/app')
     await page.getByRole('button', { name: 'Create workspace' }).first().click()
 
@@ -44,7 +44,7 @@ test.describe('Workspaces page', () => {
     await expect(page).toHaveURL(/\/app$/)
   })
 
-  test('lists a new workspace with its status and opens it from the card', async ({ page, workspace }) => {
+  test('E2E-10 lists a new workspace with its status and opens it from the card', async ({ page, workspace }) => {
     await page.goto('/app')
 
     const item = card(page, workspace.name)
@@ -58,7 +58,7 @@ test.describe('Workspaces page', () => {
     await expect(page.locator('[data-tour="run-btn"]')).toBeVisible()
   })
 
-  test('filters workspaces by name', async ({ page, api, workspace }) => {
+  test('E2E-11 filters workspaces by name', async ({ page, api, workspace }) => {
     const other = await api.createWorkspace(uniqueName('other'))
     try {
       await page.goto('/app')
@@ -81,7 +81,7 @@ test.describe('Workspaces page', () => {
     }
   })
 
-  test('renames a workspace from its card menu', async ({ page, api, workspace }) => {
+  test('E2E-12 renames a workspace from its card menu', async ({ page, api, workspace }) => {
     const renamed = uniqueName('renamed')
     await page.goto('/app')
 
@@ -97,7 +97,7 @@ test.describe('Workspaces page', () => {
     expect((await api.listWorkspaces()).find((w) => w.id === workspace.id)?.name).toBe(renamed)
   })
 
-  test('deletes a workspace only after confirmation', async ({ page, api }) => {
+  test('E2E-13 deletes a workspace only after confirmation', async ({ page, api }) => {
     const doomed = await api.createWorkspace(uniqueName('doomed'))
     try {
       await page.goto('/app')
@@ -120,7 +120,7 @@ test.describe('Workspaces page', () => {
     }
   })
 
-  test('shows a clear message for a workspace that does not exist', async ({ page }) => {
+  test('E2E-14 shows a clear message for a workspace that does not exist', async ({ page }) => {
     await page.goto('/app/00000000-0000-4000-8000-000000000000')
 
     await expect(page.getByRole('heading', { name: 'Workspace not found' })).toBeVisible()
@@ -130,7 +130,7 @@ test.describe('Workspaces page', () => {
 })
 
 test.describe('Workspace switcher', () => {
-  test('switches to another workspace', async ({ page, api, workspace }) => {
+  test('E2E-15 switches to another workspace', async ({ page, api, workspace }) => {
     const other = await api.createWorkspace(uniqueName('second'))
     try {
       await openEditor(page, workspace.id)
@@ -146,7 +146,7 @@ test.describe('Workspace switcher', () => {
     }
   })
 
-  test('creates a workspace from the switcher', async ({ page, api, workspace }) => {
+  test('E2E-16 creates a workspace from the switcher', async ({ page, api, workspace }) => {
     const name = uniqueName('from-switcher')
     await openEditor(page, workspace.id)
 
@@ -162,7 +162,7 @@ test.describe('Workspace switcher', () => {
     await api.deleteWorkspace(page.url().split('/').pop()!)
   })
 
-  test('deletes the current workspace and returns to the list', async ({ page, api }) => {
+  test('E2E-17 deletes the current workspace and returns to the list', async ({ page, api }) => {
     const doomed = await api.createWorkspace(uniqueName('delete-current'))
     try {
       await openEditor(page, doomed.id)

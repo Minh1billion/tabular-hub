@@ -1,3 +1,4 @@
+import pytest
 from datetime import datetime, timedelta, timezone
 
 from fastapi import FastAPI
@@ -21,6 +22,7 @@ def stored_updated_at(db, ws):
     return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
 
 
+@pytest.mark.test_id("WB-117")
 def test_recent_touch_does_not_write(db):
     ws = make_workspace(db, updated_at=datetime.now(timezone.utc) - timedelta(seconds=5))
     before = stored_updated_at(db, ws)
@@ -28,6 +30,7 @@ def test_recent_touch_does_not_write(db):
     assert stored_updated_at(db, ws) == before
 
 
+@pytest.mark.test_id("WB-118")
 def test_stale_touch_updates(db):
     stale = datetime.now(timezone.utc) - timedelta(seconds=settings.WORKSPACE_TOUCH_MIN_INTERVAL_SECONDS + 30)
     ws = make_workspace(db, updated_at=stale)
@@ -36,6 +39,7 @@ def test_stale_touch_updates(db):
     assert stored_updated_at(db, ws) > stale + timedelta(seconds=settings.WORKSPACE_TOUCH_MIN_INTERVAL_SECONDS)
 
 
+@pytest.mark.test_id("WB-119")
 def test_pool_timeout_returns_503():
     app = FastAPI()
     register_exception_handlers(app)
@@ -50,6 +54,7 @@ def test_pool_timeout_returns_503():
     assert response.json()["code"] == "server_busy"
 
 
+@pytest.mark.test_id("WB-120")
 def test_list_runs_defers_spec_but_still_works(db):
     ws = make_workspace(db)
     for i in range(3):
