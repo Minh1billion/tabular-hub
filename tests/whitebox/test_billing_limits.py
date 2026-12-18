@@ -21,6 +21,7 @@ def billing_settings(monkeypatch):
     monkeypatch.setattr(service.settings, "RUN_MEMORY_CEILING_MB", 0)
 
 
+@pytest.mark.test_id("WB-037")
 def test_public_limits_expose_every_enforced_limit():
     exposed = service.public_limits(PRO)
     assert set(exposed) <= set(PlanRead.model_fields)
@@ -28,11 +29,13 @@ def test_public_limits_expose_every_enforced_limit():
     assert set(exposed) == {k for k in PRO if k != "stripe_price_id"}
 
 
+@pytest.mark.test_id("WB-038")
 def test_public_limits_apply_run_memory_ceiling(monkeypatch):
     monkeypatch.setattr(service.settings, "RUN_MEMORY_CEILING_MB", 512)
     assert service.public_limits(plans.PLAN_LIMITS["team"])["max_run_memory_bytes"] == 512 * plans.MB
 
 
+@pytest.mark.test_id("WB-039")
 def test_list_plans_include_all_limits(monkeypatch):
     price = SimpleNamespace(
         product=SimpleNamespace(name="Paid"),
@@ -56,27 +59,32 @@ def make_sub(status, since=None, tier="pro"):
     return SimpleNamespace(tier=tier, status=status, past_due_since=since)
 
 
+@pytest.mark.test_id("WB-040")
 def test_active_and_trialing_use_plan_limits():
     for status in ("active", "trialing"):
         assert service.effective_limits(make_sub(status), NOW) is PRO
 
 
+@pytest.mark.test_id("WB-041")
 def test_past_due_within_grace_keeps_plan_limits():
     sub = make_sub("past_due", NOW - timedelta(days=6, hours=23))
     assert service.effective_limits(sub, NOW) is PRO
     assert service.grace_period_ends_at(sub) == sub.past_due_since + timedelta(days=7)
 
 
+@pytest.mark.test_id("WB-042")
 def test_past_due_after_grace_falls_back_to_free():
     sub = make_sub("past_due", NOW - timedelta(days=7, seconds=1))
     assert service.effective_limits(sub, NOW) is FREE
 
 
+@pytest.mark.test_id("WB-043")
 def test_past_due_without_timestamp_falls_back_to_free():
     assert service.effective_limits(make_sub("past_due"), NOW) is FREE
     assert service.grace_period_ends_at(make_sub("past_due")) is None
 
 
+@pytest.mark.test_id("WB-044")
 @pytest.mark.parametrize("status", ["unpaid", "canceled", "incomplete", "incomplete_expired"])
 def test_other_statuses_fall_back_to_free(status):
     sub = make_sub(status, NOW)
@@ -84,6 +92,7 @@ def test_other_statuses_fall_back_to_free(status):
     assert service.grace_period_ends_at(sub) is None
 
 
+@pytest.mark.test_id("WB-045")
 def test_naive_timestamp_is_treated_as_utc():
     assert service.effective_limits(make_sub("past_due", datetime(2026, 12, 6)), NOW) is PRO
 
@@ -98,6 +107,7 @@ def stripe_sub(status):
     }
 
 
+@pytest.mark.test_id("WB-046")
 def test_grace_starts_once_and_clears_on_recovery(monkeypatch):
     monkeypatch.setattr(stripe_sync, "tier_for_price", lambda pid: "pro")
     sub = make_sub("active")
@@ -134,6 +144,7 @@ def usage(monkeypatch, sub, workspaces, storage_used):
     monkeypatch.setattr(service, "get_storage_used", lambda db, uid: storage_used)
 
 
+@pytest.mark.test_id("WB-047")
 def test_within_limits_has_no_deadline_and_clears_marker():
     db = MagicMock()
     sub = make_over_sub(over_since=NOW - timedelta(days=3))
@@ -145,6 +156,7 @@ def test_within_limits_has_no_deadline_and_clears_marker():
     db.commit.assert_called_once()
 
 
+@pytest.mark.test_id("WB-048")
 def test_first_detection_starts_the_cleanup_period():
     db = MagicMock()
     sub = make_over_sub()
@@ -154,6 +166,7 @@ def test_first_detection_starts_the_cleanup_period():
     db.commit.assert_called_once()
 
 
+@pytest.mark.test_id("WB-049")
 def test_deadline_does_not_move_while_still_over():
     db = MagicMock()
     since = NOW - timedelta(days=10)
@@ -164,6 +177,7 @@ def test_deadline_does_not_move_while_still_over():
     db.commit.assert_not_called()
 
 
+@pytest.mark.test_id("WB-050")
 @pytest.mark.parametrize("days_over, blocked", [(29, False), (30, True)])
 def test_writes_are_blocked_only_after_deadline(monkeypatch, days_over, blocked):
     sub = make_over_sub(over_since=NOW - timedelta(days=days_over))
@@ -175,6 +189,7 @@ def test_writes_are_blocked_only_after_deadline(monkeypatch, days_over, blocked)
         service.assert_owner_writable(MagicMock(), "u1", NOW)
 
 
+@pytest.mark.test_id("WB-051")
 def test_cleaning_up_restores_writes(monkeypatch):
     sub = make_over_sub(over_since=NOW - timedelta(days=90))
     usage(monkeypatch, sub, workspaces=5, storage_used=0)
@@ -182,6 +197,7 @@ def test_cleaning_up_restores_writes(monkeypatch):
     assert sub.over_quota_since is None
 
 
+@pytest.mark.test_id("WB-052")
 def test_cancelled_paid_plan_is_measured_against_free_limits(monkeypatch):
     sub = make_over_sub(tier="pro", status="canceled")
     usage(monkeypatch, sub, workspaces=20, storage_used=0)
@@ -189,6 +205,7 @@ def test_cancelled_paid_plan_is_measured_against_free_limits(monkeypatch):
     assert sub.over_quota_since == NOW
 
 
+@pytest.mark.test_id("WB-053")
 def test_expired_past_due_grace_starts_cleanup(monkeypatch):
     sub = make_over_sub(tier="pro", status="past_due", past_due_since=NOW - timedelta(days=8))
     usage(monkeypatch, sub, workspaces=12, storage_used=0)
@@ -196,6 +213,7 @@ def test_expired_past_due_grace_starts_cleanup(monkeypatch):
     assert sub.over_quota_since == NOW
 
 
+@pytest.mark.test_id("WB-054")
 def test_overview_reports_deadline_and_read_only(monkeypatch):
     sub = make_over_sub(over_since=datetime.now(timezone.utc) - timedelta(days=31))
     usage(monkeypatch, sub, workspaces=9, storage_used=0)

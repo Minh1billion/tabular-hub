@@ -13,24 +13,24 @@ function spec(nodes: GraphNode[], connections: GraphSpec['connections'] = []): G
 }
 
 describe('describeChange', () => {
-  it('describes added and removed nodes', () => {
+  it('UI-01 describes added and removed nodes', () => {
     expect(describeChange(spec([]), spec([node('a')]), t)).toBe('Add node “A”')
     expect(describeChange(spec([node('a'), node('b')]), spec([]), t)).toBe('Delete 2 nodes')
   })
 
-  it('describes connections', () => {
+  it('UI-02 describes connections', () => {
     const nodes = [node('a'), node('b')]
     expect(describeChange(spec(nodes), spec(nodes, [{ from: 'a', to: 'b' }]), t)).toBe('Connect “A” → “B”')
     expect(describeChange(spec(nodes, [{ from: 'a', to: 'b' }]), spec(nodes), t)).toBe('Remove connection “A” → “B”')
   })
 
-  it('describes renames, param edits and moves in that priority', () => {
+  it('UI-03 describes renames, param edits and moves in that priority', () => {
     expect(describeChange(spec([node('a')]), spec([node('a', { name: 'Z' })]), t)).toBe('Rename “A” → “Z”')
     expect(describeChange(spec([node('a')]), spec([node('a', { params: { x: 1 } })]), t)).toBe('Edit “A”')
     expect(describeChange(spec([node('a')]), spec([node('a', { position: { x: 5, y: 0 } })]), t)).toBe('Move “A”')
   })
 
-  it('falls back when nothing differs', () => {
+  it('UI-04 falls back when nothing differs', () => {
     expect(describeChange(spec([node('a')]), spec([node('a')]), t)).toBe('Change')
   })
 })

@@ -17,7 +17,7 @@ function csvWithRows(count: number) {
 }
 
 test.describe('Importing a dataset', () => {
-  test('imports a CSV file and previews its rows', async ({ page, api, workspace }) => {
+  test('E2E-18 imports a CSV file and previews its rows', async ({ page, api, workspace }) => {
     await openEditor(page, workspace.id)
     await openResources(page)
     await expect(page.locator('.rs-empty')).toContainText('No datasets yet')
@@ -42,7 +42,7 @@ test.describe('Importing a dataset', () => {
     expect(await api.listResources(workspace.id)).toEqual([DATASET_KEY])
   })
 
-  test('lets the user choose a different name for the dataset', async ({ page, api, workspace }) => {
+  test('E2E-19 lets the user choose a different name for the dataset', async ({ page, api, workspace }) => {
     await openEditor(page, workspace.id)
 
     const dialog = await openImportDialog(page)
@@ -55,7 +55,7 @@ test.describe('Importing a dataset', () => {
     expect(await api.listResources(workspace.id)).toEqual(['raw_products'])
   })
 
-  test('refuses to replace an existing dataset unless overwrite is on', async ({ page, api, loadedWorkspace }) => {
+  test('E2E-20 refuses to replace an existing dataset unless overwrite is on', async ({ page, api, loadedWorkspace }) => {
     await openEditor(page, loadedWorkspace.id)
     const dialog = await openImportDialog(page)
     await dialog.locator('input[type="file"]').setInputFiles({ name: 'sample_products.csv', mimeType: 'text/csv', buffer: csvWithRows(3) })
@@ -74,7 +74,7 @@ test.describe('Importing a dataset', () => {
     expect((await api.preview(loadedWorkspace.id, DATASET_KEY)).row_count).toBe(3)
   })
 
-  test('rejects files that cannot be imported', async ({ page, api, workspace }) => {
+  test('E2E-21 rejects files that cannot be imported', async ({ page, api, workspace }) => {
     await openEditor(page, workspace.id)
     const dialog = await openImportDialog(page)
     const input = dialog.locator('input[type="file"]')
@@ -98,7 +98,7 @@ test.describe('Importing a dataset', () => {
     expect(await api.listResources(workspace.id)).toEqual([])
   })
 
-  test('can be cancelled without importing anything', async ({ page, api, workspace }) => {
+  test('E2E-22 can be cancelled without importing anything', async ({ page, api, workspace }) => {
     await openEditor(page, workspace.id)
     const dialog = await openImportDialog(page)
     await dialog.locator('input[type="file"]').setInputFiles(SAMPLE_CSV)
@@ -112,7 +112,7 @@ test.describe('Importing a dataset', () => {
 })
 
 test.describe('Working with a dataset', () => {
-  test('pages through a larger dataset', async ({ page, api, workspace }) => {
+  test('E2E-23 pages through a larger dataset', async ({ page, api, workspace }) => {
     await api.importCsv(workspace.id, 'big_table', csvWithRows(45))
     await openEditor(page, workspace.id)
     await openResources(page)
@@ -133,7 +133,7 @@ test.describe('Working with a dataset', () => {
     await expect(preview.getByRole('button', { name: 'Next' })).toBeDisabled()
   })
 
-  test('closes the preview', async ({ page, loadedWorkspace }) => {
+  test('E2E-24 closes the preview', async ({ page, loadedWorkspace }) => {
     await openEditor(page, loadedWorkspace.id)
     await openResources(page)
     await datasetItem(page, DATASET_KEY).click()
@@ -145,7 +145,7 @@ test.describe('Working with a dataset', () => {
   })
 
   for (const format of ['csv', 'parquet'] as const) {
-    test(`exports a dataset as ${format}`, async ({ page, loadedWorkspace }) => {
+    test(`E2E-${format === 'csv' ? '25' : '26'} exports a dataset as ${format}`, async ({ page, loadedWorkspace }) => {
       await openEditor(page, loadedWorkspace.id)
       await openResources(page)
       await datasetItem(page, DATASET_KEY).hover()
@@ -173,7 +173,7 @@ test.describe('Working with a dataset', () => {
     })
   }
 
-  test('deletes a dataset after confirmation', async ({ page, api, loadedWorkspace }) => {
+  test('E2E-27 deletes a dataset after confirmation', async ({ page, api, loadedWorkspace }) => {
     await openEditor(page, loadedWorkspace.id)
     await openResources(page)
     await datasetItem(page, DATASET_KEY).hover()

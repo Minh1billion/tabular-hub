@@ -20,6 +20,7 @@ def _run_all_calls():
     staging.size("ws/key.csv")
 
 
+@pytest.mark.test_id("WB-190")
 @pytest.mark.parametrize("owner", [None, ""])
 def test_bucket_owner_omitted_when_not_configured(s3, monkeypatch, owner):
     monkeypatch.setattr(staging.settings, "STAGING_S3_EXPECTED_BUCKET_OWNER", owner)
@@ -28,6 +29,7 @@ def test_bucket_owner_omitted_when_not_configured(s3, monkeypatch, owner):
     assert "ExpectedBucketOwner" not in s3.head_object.call_args.kwargs
 
 
+@pytest.mark.test_id("WB-191")
 def test_bucket_owner_sent_when_configured(s3, monkeypatch):
     monkeypatch.setattr(staging.settings, "STAGING_S3_EXPECTED_BUCKET_OWNER", "123456789012")
     _run_all_calls()

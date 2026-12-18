@@ -28,23 +28,27 @@ def _replay(existing, spec, kind="pipeline"):
     return run_service.create_run(_db_returning(existing), workspace=workspace, spec=spec, idempotency_key="k", kind=kind)
 
 
+@pytest.mark.test_id("WB-155")
 def test_same_key_same_spec_returns_existing():
     existing = SimpleNamespace(kind="pipeline", spec={"nodes": [1], "edges": []}, status="queued")
     assert _replay(existing, {"edges": [], "nodes": [1]}) is existing
 
 
+@pytest.mark.test_id("WB-156")
 def test_same_key_different_spec_conflicts():
     existing = SimpleNamespace(kind="pipeline", spec={"nodes": [1]}, status="queued")
     with pytest.raises(ConflictError):
         _replay(existing, {"nodes": [2]})
 
 
+@pytest.mark.test_id("WB-157")
 def test_same_key_different_kind_conflicts():
     existing = SimpleNamespace(kind="export", spec={"key": "a", "format": "csv"}, status="queued")
     with pytest.raises(ConflictError):
         _replay(existing, {"key": "a", "format": "csv"}, kind="import")
 
 
+@pytest.mark.test_id("WB-158")
 def test_staging_key_and_size_ignored_in_comparison():
     existing = SimpleNamespace(
         kind="export", spec={"key": "a", "format": "csv", "staging_key": "old", "size_bytes": 5}, status="queued"
@@ -77,6 +81,7 @@ def _presign():
     )
 
 
+@pytest.mark.test_id("WB-159")
 def test_presign_retry_reuses_original_staging_key(presign_env):
     presign_env.run = SimpleNamespace(status="pending_upload", spec={"staging_key": "original-key"})
     _, _, staging_key = _presign()
@@ -84,6 +89,7 @@ def test_presign_retry_reuses_original_staging_key(presign_env):
     assert presign_env.presigned == ["original-key"]
 
 
+@pytest.mark.test_id("WB-160")
 def test_presign_after_upload_confirmed_conflicts(presign_env):
     presign_env.run = SimpleNamespace(status="queued", spec={"staging_key": "original-key"})
     with pytest.raises(ConflictError):
@@ -103,6 +109,7 @@ def create(db, ws, key=None, spec=None, kind="pipeline", status="queued", max_ac
     )
 
 
+@pytest.mark.test_id("WB-161")
 def test_allows_up_to_limit_then_rejects(db):
     ws = make_workspace(db)
     create(db, ws)
@@ -114,6 +121,7 @@ def test_allows_up_to_limit_then_rejects(db):
     assert db.query(Run).count() == 2
 
 
+@pytest.mark.test_id("WB-162")
 @pytest.mark.parametrize("status", ["running", "cancelling"])
 def test_running_and_cancelling_count_as_active(db, status):
     ws = make_workspace(db)
@@ -122,6 +130,7 @@ def test_running_and_cancelling_count_as_active(db, status):
         create(db, ws, max_active=1)
 
 
+@pytest.mark.test_id("WB-163")
 @pytest.mark.parametrize("status", ["completed", "pending_upload"])
 def test_finished_or_pending_runs_do_not_count(db, status):
     ws = make_workspace(db)
@@ -129,6 +138,7 @@ def test_finished_or_pending_runs_do_not_count(db, status):
     create(db, ws, max_active=1)
 
 
+@pytest.mark.test_id("WB-164")
 @pytest.mark.parametrize("kind", ["import", "export"])
 def test_non_pipeline_kinds_do_not_count(db, kind):
     ws = make_workspace(db)
@@ -136,6 +146,7 @@ def test_non_pipeline_kinds_do_not_count(db, kind):
     create(db, ws, max_active=1)
 
 
+@pytest.mark.test_id("WB-165")
 def test_limit_is_per_owner_across_workspaces(db):
     owner = make_owner(db)
     ws_a, ws_b = make_workspace(db, owner), make_workspace(db, owner)
@@ -147,6 +158,7 @@ def test_limit_is_per_owner_across_workspaces(db):
         create(db, ws_a, max_active=2)
 
 
+@pytest.mark.test_id("WB-166")
 def test_replay_at_limit_returns_existing_run(db):
     ws = make_workspace(db)
     first = create(db, ws, key="k1", max_active=1)
@@ -155,6 +167,7 @@ def test_replay_at_limit_returns_existing_run(db):
     assert db.query(Run).count() == 1
 
 
+@pytest.mark.test_id("WB-167")
 def test_replay_with_different_spec_conflicts_even_at_limit(db):
     ws = make_workspace(db)
     create(db, ws, key="k1", spec={"nodes": [1]}, max_active=1)
@@ -178,12 +191,14 @@ def add_run(db, workspace, status="queued", offset=0, kind="pipeline"):
     return run
 
 
+@pytest.mark.test_id("WB-168")
 def test_position_follows_fifo_order(db, workspace):
     first, second, third = (add_run(db, workspace, offset=o) for o in (0, 10, 20))
     run_service.annotate_queue_info(db, [third, first, second])
     assert [first.queue_position, second.queue_position, third.queue_position] == [1, 2, 3]
 
 
+@pytest.mark.test_id("WB-169")
 def test_position_counts_all_kinds_and_other_workspaces(db, workspace):
     other = Workspace(name="o", owner_id=workspace.owner_id)
     db.add(other)
@@ -195,12 +210,14 @@ def test_position_counts_all_kinds_and_other_workspaces(db, workspace):
     assert mine.queue_position == 3
 
 
+@pytest.mark.test_id("WB-170")
 def test_ties_are_broken_deterministically(db, workspace):
     runs = [add_run(db, workspace, offset=0) for _ in range(4)]
     run_service.annotate_queue_info(db, runs)
     assert sorted(run.queue_position for run in runs) == [1, 2, 3, 4]
 
 
+@pytest.mark.test_id("WB-171")
 def test_running_count_includes_running_and_cancelling_only(db, workspace):
     for status in ("running", "cancelling", "completed", "pending_upload"):
         add_run(db, workspace, status=status, offset=0)
@@ -210,6 +227,7 @@ def test_running_count_includes_running_and_cancelling_only(db, workspace):
     assert mine.running_count == 2
 
 
+@pytest.mark.test_id("WB-172")
 def test_non_queued_runs_are_not_annotated(db, workspace):
     done = add_run(db, workspace, status="completed")
     queued = add_run(db, workspace, offset=10)

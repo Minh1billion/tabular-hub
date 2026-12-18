@@ -3,7 +3,7 @@ import { test, expect, openEditor } from '../support/fixtures'
 import { copyPipeline } from '../support/pipelines'
 
 test.describe('Pipeline editor', () => {
-  test('adds a node by dragging it from the palette and saves it automatically', async ({ page, api, workspace }) => {
+  test('E2E-28 adds a node by dragging it from the palette and saves it automatically', async ({ page, api, workspace }) => {
     await openEditor(page, workspace.id)
     await expect(page.locator('.react-flow__node')).toHaveCount(0)
 
@@ -23,7 +23,7 @@ test.describe('Pipeline editor', () => {
       .toEqual(['filter'])
   })
 
-  test('removes the selected node with the Delete key', async ({ page, api, loadedWorkspace }) => {
+  test('E2E-29 removes the selected node with the Delete key', async ({ page, api, loadedWorkspace }) => {
     await api.saveSpec(loadedWorkspace.id, copyPipeline('products_copy'))
     await openEditor(page, loadedWorkspace.id)
     await expect(page.locator('.react-flow__node')).toHaveCount(2)
@@ -36,7 +36,7 @@ test.describe('Pipeline editor', () => {
     await expect.poll(async () => (await api.getSpec(loadedWorkspace.id))?.nodes.length).toBe(1)
   })
 
-  test('downloads the pipeline as JSON', async ({ page, api, loadedWorkspace }) => {
+  test('E2E-30 downloads the pipeline as JSON', async ({ page, api, loadedWorkspace }) => {
     await api.saveSpec(loadedWorkspace.id, copyPipeline('products_copy', 'My Pipeline'))
     await openEditor(page, loadedWorkspace.id)
     await expect(page.locator('.react-flow__node')).toHaveCount(2)
@@ -52,7 +52,7 @@ test.describe('Pipeline editor', () => {
     expect(spec.connections).toEqual([{ from: 'n1', to: 'n2' }])
   })
 
-  test('replaces the pipeline by importing a JSON file', async ({ page, api, workspace }) => {
+  test('E2E-31 replaces the pipeline by importing a JSON file', async ({ page, api, workspace }) => {
     await openEditor(page, workspace.id)
     await expect(page.locator('.react-flow__node')).toHaveCount(0)
 
@@ -69,7 +69,7 @@ test.describe('Pipeline editor', () => {
     await expect.poll(async () => (await api.getSpec(workspace.id))?.nodes.length).toBe(2)
   })
 
-  test('rejects a JSON file that is not a pipeline', async ({ page, workspace }) => {
+  test('E2E-32 rejects a JSON file that is not a pipeline', async ({ page, workspace }) => {
     await openEditor(page, workspace.id)
 
     await page.getByRole('button', { name: 'Advance' }).click()
@@ -84,7 +84,7 @@ test.describe('Pipeline editor', () => {
     await expect(page.locator('.react-flow__node')).toHaveCount(0)
   })
 
-  test('opens the node settings by double-clicking a node', async ({ page, api, loadedWorkspace }) => {
+  test('E2E-33 opens the node settings by double-clicking a node', async ({ page, api, loadedWorkspace }) => {
     await api.saveSpec(loadedWorkspace.id, copyPipeline('products_copy'))
     await openEditor(page, loadedWorkspace.id)
 

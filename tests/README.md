@@ -3,7 +3,7 @@
 | Folder | What it covers | Needs |
 | --- | --- | --- |
 | `whitebox/` | Unit tests for server internals: billing and webhooks, runs and the worker (processor, queue, isolation, limits), the collaboration hub, workspace membership and invitations, auth and plan limits | Nothing external |
-| `blackbox/` | 35 API test cases driven through FastAPI's `TestClient` | Nothing external (in-memory SQLite and fakeredis) |
+| `blackbox/` | 39 API test cases driven through FastAPI's `TestClient` | Nothing external (in-memory SQLite and fakeredis) |
 | `e2e/` | Playwright browser tests: sign-in, workspaces, datasets, pipelines, editor | Running stack and a JWT |
 | `load/` | k6 load test (p95 < 500 ms, < 1% failures) | Running stack and `k6` |
 
@@ -22,9 +22,32 @@ On Windows activate with `.venv\Scripts\activate`. Run from the repository root.
 
 ## Naming
 
-- Whitebox files are named `test_<area>_<topic>.py` (for example `test_billing_webhook.py`) and each test function describes the behavior it checks (`test_duplicate_event_is_ignored`). Numeric IDs are not used in names.
+- Whitebox files are named `test_<area>_<topic>.py` (for example `test_billing_webhook.py`) and each test function describes the behavior it checks (`test_duplicate_event_is_ignored`). Function names carry no numbers; the test ID is a marker (see Test IDs below).
 - Blackbox cases are rows in `blackbox/cases.py`; their `TC_NN` IDs belong to that table, not to function names.
 - Run one area with `pytest tests/whitebox/test_<area>_*.py` or select by behavior with `pytest -k <words>`.
+
+## Test IDs
+
+Every test has a short, stable ID, so it can be referred to without a path or a long function name. The ID is the same in the code, in the test output and in any document that mentions the test.
+
+| ID | Layer | Where the ID lives |
+| --- | --- | --- |
+| `WB-nnn` | Whitebox | `@pytest.mark.test_id("WB-022")` above the test function |
+| `TC_nn` | Black-box API case | The case id in `blackbox/cases.py` |
+| `E2E-nn` | Playwright | Start of the test title: `E2E-08 creates a workspace ...` |
+| `PF-nn` | k6 scenario | Scenario list at the top of `load/k6_tabular_hub.js` |
+| `UI-nn` | Vitest (client) | Start of the test title: `UI-05 writes simple arithmetic` |
+| `UT-nnn`, `IT-nnn` | Unit and integration tests of Tabular Manner | The same marker, in that repository |
+
+One ID belongs to one test function; the cases a parametrized function expands into share it. IDs are never reused or renumbered: a new test takes the next free number of its prefix (find it with `python tests/list_ids.py`), and a deleted test leaves its number unused.
+
+```bash
+python tests/list_ids.py          # every ID with its file and test name
+python tests/list_ids.py --check  # fails on a duplicate, a malformed ID or a test without one
+pytest -m test_id                 # run only tests that carry the marker (all of them)
+```
+
+The script also reads Tabular Manner when it sits next to this repository (`../tabular-manner`, or pass `--manner PATH`).
 
 ## E2E
 

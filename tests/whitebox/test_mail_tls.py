@@ -14,12 +14,14 @@ def _message() -> EmailMessage:
     return msg
 
 
+@pytest.mark.test_id("WB-110")
 def test_tls_context_verifies_certificate_and_hostname():
     ctx = service._tls_context()
     assert ctx.verify_mode == ssl.CERT_REQUIRED
     assert ctx.check_hostname is True
 
 
+@pytest.mark.test_id("WB-111")
 @pytest.mark.parametrize("use_ssl", [True, False])
 def test_deliver_passes_verifying_context(monkeypatch, use_ssl):
     monkeypatch.setattr(service.settings, "SMTP_HOST", "smtp.example.com")

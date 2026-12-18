@@ -15,32 +15,32 @@ function model(stored: string, want: 'value' | 'cond' = 'value'): Node {
 }
 
 describe('serialize', () => {
-  it('writes simple arithmetic', () => {
+  it('UI-05 writes simple arithmetic', () => {
     expect(toStored({ k: 'bin', op: '*', left: col('revenue'), right: num('1.2') })).toBe('df.revenue * 1.2')
   })
 
-  it('copies a single column', () => {
+  it('UI-06 copies a single column', () => {
     expect(toStored(col('revenue_tax'))).toBe('df.revenue_tax')
   })
 
-  it('quotes unusual column names and Python keywords', () => {
+  it('UI-07 quotes unusual column names and Python keywords', () => {
     expect(reference('is')).toBe('pl.col("is")')
     expect(reference('net revenue')).toBe('pl.col("net revenue")')
     expect(reference('a"b')).toBe('pl.col("a\\"b")')
   })
 
-  it('keeps evaluation order with parentheses', () => {
+  it('UI-08 keeps evaluation order with parentheses', () => {
     const sum: Node = { k: 'bin', op: '+', left: col('a'), right: col('b') }
     expect(toStored({ k: 'bin', op: '*', left: sum, right: col('c') })).toBe('(df.a + df.b) * df.c')
     expect(toStored({ k: 'bin', op: '-', left: col('a'), right: { k: 'bin', op: '-', left: col('b'), right: col('c') } })).toBe('df.a - (df.b - df.c)')
   })
 
-  it('parenthesises a comparison nested in a comparison', () => {
+  it('UI-09 parenthesises a comparison nested in a comparison', () => {
     const inner: Node = { k: 'cmp', ops: ['>'], operands: [col('a'), num('1')] }
     expect(toStored({ k: 'cmp', ops: ['=='], operands: [inner, col('flag')] })).toBe('(df.a > 1) == df.flag')
   })
 
-  it('wraps string results in pl.lit so polars does not read them as columns', () => {
+  it('UI-10 wraps string results in pl.lit so polars does not read them as columns', () => {
     const when: Node = {
       k: 'when',
       branches: [{ cond: { k: 'cmp', ops: ['>='], operands: [col('score'), num('50')] }, then: str('pass') }],
@@ -50,7 +50,7 @@ describe('serialize', () => {
     expect(toStored(when)).toBe('pl.when(df.score >= 50).then(pl.lit("pass")).otherwise(pl.lit("fail"))')
   })
 
-  it('nests an if block inside a calculation', () => {
+  it('UI-11 nests an if block inside a calculation', () => {
     const when: Node = {
       k: 'when',
       branches: [{ cond: { k: 'cmp', ops: ['=='], operands: [col('country'), str('VN')] }, then: num('1.08') }],
@@ -62,18 +62,18 @@ describe('serialize', () => {
     )
   })
 
-  it('writes whole-column statistics', () => {
+  it('UI-12 writes whole-column statistics', () => {
     const share: Node = { k: 'bin', op: '/', left: col('revenue'), right: { k: 'agg', fn: 'sum', arg: col('revenue') } }
     expect(toStored(share)).toBe('df.revenue / df.revenue.sum()')
     expect(toStored({ k: 'agg', fn: 'mean', arg: { k: 'bin', op: '+', left: col('a'), right: col('b') } })).toBe('(df.a + df.b).mean()')
   })
 
-  it('wraps formulas with no column in pl.lit', () => {
+  it('UI-13 wraps formulas with no column in pl.lit', () => {
     expect(toStored(num('5'))).toBe('pl.lit(5)')
     expect(toStored({ k: 'bool', value: true })).toBe('pl.lit(True)')
   })
 
-  it('stays empty while any block is unfinished or invalid', () => {
+  it('UI-14 stays empty while any block is unfinished or invalid', () => {
     expect(toStored({ k: 'empty' })).toBe('')
     expect(toStored({ k: 'bin', op: '+', left: col('a'), right: { k: 'empty' } })).toBe('')
     expect(toStored({ k: 'bin', op: '+', left: col('a'), right: num('1.') })).toBe('')
@@ -101,47 +101,47 @@ describe('load', () => {
     ['df.a > 1', 'value'],
   ]
 
-  it.each(samples)('round-trips %s', (stored, want) => {
+  it.each(samples)('UI-15 round-trips %s', (stored, want) => {
     const first = model(stored, want)
     const rewritten = toStored(first)
     expect(rewritten).not.toBe('')
     expect(model(rewritten, want)).toEqual(first)
   })
 
-  it('leaves canonical strings unchanged', () => {
+  it('UI-16 leaves canonical strings unchanged', () => {
     for (const [stored, want] of samples) {
       const again = toStored(model(stored, want))
       expect(toStored(model(again, want))).toBe(again)
     }
   })
 
-  it('turns a chained comparison into two comparisons', () => {
+  it('UI-17 turns a chained comparison into two comparisons', () => {
     expect(toStored(model('1 < df.a < 10', 'cond'))).toBe('1 < df.a and df.a < 10')
   })
 
-  it('turns unary minus into a multiplication the builder can show', () => {
+  it('UI-18 turns unary minus into a multiplication the builder can show', () => {
     expect(toStored(model('-df.a', 'value'))).toBe('-1 * df.a')
     expect(toStored(model('df.a * -2', 'value'))).toBe('df.a * -2')
   })
 
-  it('reports syntax it cannot draw instead of dropping it', () => {
+  it('UI-19 reports syntax it cannot draw instead of dropping it', () => {
     expect(load('df.a.sum(1)', 'value')).toHaveProperty('unsupported')
     expect(load('df.a +', 'value')).toHaveProperty('unsupported')
     expect(load('df.a + 1', 'cond')).toHaveProperty('unsupported')
   })
 
-  it('treats an empty string as an empty builder', () => {
+  it('UI-20 treats an empty string as an empty builder', () => {
     expect(model('')).toEqual({ k: 'empty' })
   })
 })
 
 describe('explain', () => {
-  it('describes a complete filter', () => {
+  it('UI-21 describes a complete filter', () => {
     const explained = explainExpression('[rating] >= 4.5', 'filter')
     expect(explained?.math).toBe('rating ≥ 4.5')
   })
 
-  it('keeps parentheses around a comparison inside a comparison', () => {
+  it('UI-22 keeps parentheses around a comparison inside a comparison', () => {
     expect(explainExpression('([a] > 1) == [b]', 'filter')?.math).toBe('(a > 1) = b')
   })
 })

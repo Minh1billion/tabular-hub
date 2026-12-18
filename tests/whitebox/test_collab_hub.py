@@ -174,6 +174,7 @@ def make_conn(user_id="u1", can_edit=True, workspace_id=WS, **socket_kwargs):
     return Connection(FakeWebSocket(**socket_kwargs), workspace_id, user, can_edit=can_edit)
 
 
+@pytest.mark.test_id("WB-074")
 @async_test
 async def test_send_serializes_dicts_and_forwards_strings_as_is():
     conn = make_conn()
@@ -183,6 +184,7 @@ async def test_send_serializes_dicts_and_forwards_strings_as_is():
     assert conn.websocket.messages()[0] == {"type": "pong", "id": str(uuid.UUID(int=1))}
 
 
+@pytest.mark.test_id("WB-075")
 @async_test
 async def test_send_is_a_noop_after_close():
     conn = make_conn()
@@ -191,6 +193,7 @@ async def test_send_is_a_noop_after_close():
     assert conn.websocket.sent == []
 
 
+@pytest.mark.test_id("WB-076")
 @async_test
 async def test_send_failure_marks_connection_closed_without_raising():
     conn = make_conn(fail_send=True)
@@ -198,6 +201,7 @@ async def test_send_failure_marks_connection_closed_without_raising():
     assert conn.closed is True
 
 
+@pytest.mark.test_id("WB-077")
 @async_test
 async def test_close_is_idempotent_and_swallows_errors():
     conn = make_conn()
@@ -209,6 +213,7 @@ async def test_close_is_idempotent_and_swallows_errors():
     assert failing.closed is True
 
 
+@pytest.mark.test_id("WB-078")
 def test_room_user_connections_returns_all_tabs_of_a_user():
     room = Room(WS)
     first, second, other = make_conn("u1"), make_conn("u1"), make_conn("u2")
@@ -218,6 +223,7 @@ def test_room_user_connections_returns_all_tabs_of_a_user():
     assert room.user_connections("nobody") == []
 
 
+@pytest.mark.test_id("WB-079")
 @async_test
 async def test_first_join_creates_room_subscribes_and_announces_presence(store):
     hub = Hub()
@@ -229,6 +235,7 @@ async def test_first_join_creates_room_subscribes_and_announces_presence(store):
     assert store.events_of("presence.joined") == [{"type": "presence.joined", "user": conn.user}]
 
 
+@pytest.mark.test_id("WB-080")
 @async_test
 async def test_second_tab_of_same_user_is_not_announced_again(store):
     hub = Hub()
@@ -237,6 +244,7 @@ async def test_second_tab_of_same_user_is_not_announced_again(store):
     assert len(store.events_of("presence.joined")) == 1
 
 
+@pytest.mark.test_id("WB-081")
 @async_test
 async def test_second_user_reuses_the_room_subscription(store):
     hub = Hub()
@@ -247,6 +255,7 @@ async def test_second_user_reuses_the_room_subscription(store):
     assert len(store.events_of("presence.joined")) == 2
 
 
+@pytest.mark.test_id("WB-082")
 @async_test
 async def test_leave_releases_held_locks_and_ends_presence(store):
     hub = Hub()
@@ -260,6 +269,7 @@ async def test_leave_releases_held_locks_and_ends_presence(store):
     assert await store.locks_list(WS) == []
 
 
+@pytest.mark.test_id("WB-083")
 @async_test
 async def test_leave_keeps_presence_until_the_users_last_tab_closes(store):
     hub = Hub()
@@ -273,6 +283,7 @@ async def test_leave_keeps_presence_until_the_users_last_tab_closes(store):
     assert len(store.events_of("presence.left")) == 1
 
 
+@pytest.mark.test_id("WB-084")
 @async_test
 async def test_last_leave_shuts_the_room_down(store):
     hub = Hub()
@@ -286,6 +297,7 @@ async def test_last_leave_shuts_the_room_down(store):
     assert store.pubsubs[0].closed is True
 
 
+@pytest.mark.test_id("WB-085")
 @async_test
 async def test_leave_survives_store_failures(store, monkeypatch):
     hub = Hub()
@@ -300,6 +312,7 @@ async def test_leave_survives_store_failures(store, monkeypatch):
     assert str(WS) not in hub._rooms
 
 
+@pytest.mark.test_id("WB-086")
 @async_test
 async def test_shutdown_tolerates_pubsub_errors(store):
     hub = Hub()
@@ -314,6 +327,7 @@ async def test_shutdown_tolerates_pubsub_errors(store):
     assert str(WS) not in hub._rooms
 
 
+@pytest.mark.test_id("WB-087")
 @async_test
 async def test_state_lists_users_and_locks(store):
     hub = Hub()
@@ -325,6 +339,7 @@ async def test_state_lists_users_and_locks(store):
     assert state["locks"] == [{"kind": "edge", "id": "a:b", "user_id": "u1", "conn_id": conn.id}]
 
 
+@pytest.mark.test_id("WB-088")
 @async_test
 async def test_heartbeat_replies_pong_and_reannounces_expired_presence(store):
     hub = Hub()
@@ -338,6 +353,7 @@ async def test_heartbeat_replies_pong_and_reannounces_expired_presence(store):
     assert len(store.events_of("presence.joined")) == 2
 
 
+@pytest.mark.test_id("WB-089")
 @async_test
 async def test_view_only_connection_cannot_lock(store):
     hub = Hub()
@@ -347,6 +363,7 @@ async def test_view_only_connection_cannot_lock(store):
     assert conn.held == set()
 
 
+@pytest.mark.test_id("WB-090")
 @async_test
 async def test_acquire_publishes_once_and_tracks_the_lock(store):
     hub = Hub()
@@ -359,6 +376,7 @@ async def test_acquire_publishes_once_and_tracks_the_lock(store):
     assert acquired == [{"type": "lock.acquired", "kind": "node", "id": "n1", "user_id": "u1", "conn_id": conn.id}]
 
 
+@pytest.mark.test_id("WB-091")
 @async_test
 async def test_acquire_is_denied_when_someone_else_holds_the_lock(store):
     hub = Hub()
@@ -372,6 +390,7 @@ async def test_acquire_is_denied_when_someone_else_holds_the_lock(store):
     assert other.held == set()
 
 
+@pytest.mark.test_id("WB-092")
 @async_test
 async def test_acquire_enforces_the_per_connection_limit(store, monkeypatch):
     monkeypatch.setattr(settings, "COLLAB_MAX_LOCKS_PER_CONNECTION", 1)
@@ -384,6 +403,7 @@ async def test_acquire_enforces_the_per_connection_limit(store, monkeypatch):
     assert conn.held == {("node", "n1")}
 
 
+@pytest.mark.test_id("WB-093")
 @async_test
 async def test_release_publishes_only_for_the_owner(store):
     hub = Hub()
@@ -398,6 +418,7 @@ async def test_release_publishes_only_for_the_owner(store):
     assert owner.held == set()
 
 
+@pytest.mark.test_id("WB-094")
 @async_test
 async def test_renew_reports_lost_locks_and_keeps_valid_ones(store):
     hub = Hub()
@@ -410,6 +431,7 @@ async def test_renew_reports_lost_locks_and_keeps_valid_ones(store):
     assert conn.held == {("node", "keep")}
 
 
+@pytest.mark.test_id("WB-095")
 @async_test
 async def test_renew_ignores_items_the_connection_does_not_hold(store):
     hub = Hub()
@@ -420,6 +442,7 @@ async def test_renew_ignores_items_the_connection_does_not_hold(store):
     assert conn.held == {("node", "n1")}
 
 
+@pytest.mark.test_id("WB-096")
 @pytest.mark.parametrize("raw", ["not json", "{}", "[]", "null", '{"type": }'])
 @async_test
 async def test_handle_rejects_malformed_messages(store, raw):
@@ -428,6 +451,7 @@ async def test_handle_rejects_malformed_messages(store, raw):
     assert conn.websocket.messages() == [{"type": "error", "message": "Malformed message"}]
 
 
+@pytest.mark.test_id("WB-097")
 @async_test
 async def test_handle_rejects_unknown_types(store):
     conn = make_conn()
@@ -435,6 +459,7 @@ async def test_handle_rejects_unknown_types(store):
     assert conn.websocket.messages() == [{"type": "error", "message": "Unknown message type 'dance'"}]
 
 
+@pytest.mark.test_id("WB-098")
 @async_test
 async def test_handle_rejects_invalid_payloads(store):
     conn = make_conn()
@@ -442,6 +467,7 @@ async def test_handle_rejects_invalid_payloads(store):
     assert conn.websocket.messages() == [{"type": "error", "message": "Invalid 'lock.acquire' message"}]
 
 
+@pytest.mark.test_id("WB-099")
 @async_test
 async def test_handle_dispatches_every_supported_message(store):
     hub = Hub()
@@ -455,12 +481,14 @@ async def test_handle_dispatches_every_supported_message(store):
     assert conn.websocket.messages() == [{"type": "pong"}]
 
 
+@pytest.mark.test_id("WB-100")
 @async_test
 async def test_publish_spec_updated_broadcasts_version_and_actor(store):
     await Hub().publish_spec_updated(WS, version=4, spec={"nodes": []}, actor_id="u1")
     assert store.events == [{"type": "spec.updated", "version": 4, "spec": {"nodes": []}, "actor_id": "u1"}]
 
 
+@pytest.mark.test_id("WB-101")
 @async_test
 async def test_evict_member_frees_only_that_users_state(store):
     hub = Hub()
@@ -485,6 +513,7 @@ def make_room(*conns):
     return room
 
 
+@pytest.mark.test_id("WB-102")
 @async_test
 async def test_forward_relays_raw_events_and_skips_noise(store):
     first, second = make_conn("u1"), make_conn("u2")
@@ -499,6 +528,7 @@ async def test_forward_relays_raw_events_and_skips_noise(store):
     assert second.websocket.sent == [raw]
 
 
+@pytest.mark.test_id("WB-103")
 @async_test
 async def test_forward_kicks_removed_members_instead_of_relaying(store):
     removed, staying = make_conn("u1"), make_conn("u2")
@@ -511,6 +541,7 @@ async def test_forward_kicks_removed_members_instead_of_relaying(store):
     assert staying.websocket.sent == []
 
 
+@pytest.mark.test_id("WB-104")
 @async_test
 async def test_forward_survives_a_crashing_subscription(store):
     room = make_room(make_conn())
@@ -523,6 +554,7 @@ async def test_forward_survives_a_crashing_subscription(store):
     await Hub()._forward(room)  # logs and returns instead of raising
 
 
+@pytest.mark.test_id("WB-105")
 @async_test
 async def test_reconcile_sends_sync_only_when_state_changes(store, monkeypatch):
     monkeypatch.setattr(settings, "COLLAB_SYNC_INTERVAL_SECONDS", 0.01)
@@ -546,6 +578,7 @@ async def test_reconcile_sends_sync_only_when_state_changes(store, monkeypatch):
             await task
 
 
+@pytest.mark.test_id("WB-106")
 @async_test
 async def test_reconcile_keeps_running_after_a_failed_pass(store, monkeypatch):
     monkeypatch.setattr(settings, "COLLAB_SYNC_INTERVAL_SECONDS", 0.01)
