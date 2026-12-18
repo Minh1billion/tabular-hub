@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Renders the production .env from environment variables and prints it to stdout.
 #
-# Called by the "Deploy to VPS" job in .github/workflows/ci-cd.yml, which maps
+# Called by the "6. Deploy - Staging (VPS)" job in .github/workflows/ci-cd.yml, which maps
 # GitHub secrets/variables to the environment variables read below. The .env on
 # the VPS is fully overwritten on every deploy, so GitHub is the single source
 # of truth. Errors go to stderr as GitHub Actions annotations.

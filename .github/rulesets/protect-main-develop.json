@@ -17,10 +17,12 @@
       "parameters": {
         "strict_required_status_checks_policy": false,
         "required_status_checks": [
-          { "context": "Lint (Ruff & ESLint)" },
-          { "context": "Secret scan (Gitleaks)" },
-          { "context": "Client (Typecheck & Build)" },
-          { "context": "Server (Verify & Test)" }
+          { "context": "1. Build - Client (Typecheck & Vite)" },
+          { "context": "1. Build - Server (Compile & import)" },
+          { "context": "2. Lint - Ruff & ESLint" },
+          { "context": "3. Test - Client (Vitest)" },
+          { "context": "3. Test - Server (pytest & coverage)" },
+          { "context": "4. Security - Secrets (Gitleaks)" }
         ]
       }
     }
