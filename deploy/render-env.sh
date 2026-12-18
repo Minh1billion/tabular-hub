@@ -42,7 +42,7 @@ require_group() {
   done
 }
 
-is_bool() { [[ "${!1:-}" = "true" ]] || [[ "${!1:-}" = "false" ]]; }
+is_bool() { [[ "${!1:-}" == "true" ]] || [[ "${!1:-}" == "false" ]]; }
 
 # --- required ---------------------------------------------------------------
 require POSTGRES_PASSWORD JWT_SECRET SESSION_SECRET MINIO_ROOT_PASSWORD \
@@ -68,7 +68,7 @@ AUTH_ENABLED="${AUTH_ENABLED:-true}"
 is_bool AUTH_ENABLED || fail "AUTH_ENABLED must be true or false"
 is_bool BILLING_ENABLED || fail "BILLING_ENABLED must be set to true or false (repository variable)"
 
-if [[ "$AUTH_ENABLED" = "true" ]]; then
+if [[ "$AUTH_ENABLED" == "true" ]]; then
   if [[ -z "${GOOGLE_CLIENT_ID:-}${GOOGLE_CLIENT_SECRET:-}${OAUTH_GITHUB_CLIENT_ID:-}${OAUTH_GITHUB_CLIENT_SECRET:-}" ]]; then
     fail "AUTH_ENABLED=true needs at least one OAuth provider (Google or GitHub)"
   fi
@@ -80,7 +80,7 @@ if [[ "$AUTH_ENABLED" = "true" ]]; then
   fi
 fi
 
-if [[ "${BILLING_ENABLED:-}" = "true" ]]; then
+if [[ "${BILLING_ENABLED:-}" == "true" ]]; then
   require_group "BILLING_ENABLED=true" STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET \
     STRIPE_PUBLISHABLE_KEY STRIPE_PRICE_ID_PRO STRIPE_PRICE_ID_TEAM
 fi

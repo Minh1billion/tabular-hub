@@ -5,8 +5,8 @@ DEPLOY_USER="${DEPLOY_USER:-deploy}"
 DEPLOY_PATH="${DEPLOY_PATH:-/opt/tabular-hub}"
 PUBKEY="${1:-}"
 
-[ "$(id -u)" -eq 0 ] || { echo "Run as root" >&2; exit 1; }
-[ -n "$PUBKEY" ] || { echo "Usage: $0 \"<ssh public key>\"" >&2; exit 1; }
+[[ "$(id -u)" -eq 0 ]] || { echo "Run as root" >&2; exit 1; }
+[[ -n "$PUBKEY" ]] || { echo "Usage: $0 \"<ssh public key>\"" >&2; exit 1; }
 
 apt-get update
 apt-get install -y ca-certificates curl ufw
