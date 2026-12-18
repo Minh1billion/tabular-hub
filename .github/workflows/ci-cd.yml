@@ -34,7 +34,7 @@ jobs:
           cache-dependency-path: client/package-lock.json
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Typecheck and build
         run: npm run build
@@ -57,9 +57,8 @@ jobs:
 
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
-          pip install uv
-          uv sync --locked --no-dev --no-install-project
+          pip install --only-binary :all: "uv==0.13.12"
+          uv sync --locked --no-dev --no-install-project --no-build
 
       - name: Show tabular-manner engine version
         run: |
@@ -88,7 +87,7 @@ jobs:
 
       - name: Ruff
         run: |
-          pip install ruff==0.17.6
+          pip install --only-binary :all: ruff==0.17.6
           ruff check .
 
       - name: Setup Node.js
@@ -101,7 +100,7 @@ jobs:
       - name: ESLint
         working-directory: client
         run: |
-          npm ci
+          npm ci --ignore-scripts
           npm run lint
 
   static-analysis:
@@ -135,7 +134,7 @@ jobs:
           cache-dependency-path: client/package-lock.json
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Unit tests
         run: npm test
@@ -157,10 +156,9 @@ jobs:
       - name: Install dependencies
         working-directory: server
         run: |
-          python -m pip install --upgrade pip
-          pip install uv
-          uv sync --locked --no-dev --no-install-project
-          uv pip install --python .venv/bin/python pytest fakeredis pytest-cov
+          pip install --only-binary :all: "uv==0.13.12"
+          uv sync --locked --no-dev --no-install-project --no-build
+          uv pip install --no-build --python .venv/bin/python pytest==9.2.0 fakeredis==2.41.0 pytest-cov==7.1.0
           cp ../.env.example .env
 
       - name: Run pytest
@@ -203,7 +201,7 @@ jobs:
       - name: Audit Python dependencies (pip-audit)
         working-directory: server
         run: |
-          pip install uv pip-audit==2.10.1
+          pip install --only-binary :all: "uv==0.13.12" pip-audit==2.10.1
           uv export --frozen --no-dev --no-emit-project --format requirements-txt -o "${RUNNER_TEMP}/requirements-audit.txt"
           # Accepted risk, no upstream fix yet: python-jose / ecdsa (PYSEC-2026-4298, PYSEC-2026-1325).
           # Remove the --ignore-vuln flags once a fixed release exists.

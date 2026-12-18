@@ -29,7 +29,7 @@ opt() { emit "$1" "${!1:-$2}"; }
 require() {
   local name
   for name in "$@"; do
-    [ -n "${!name:-}" ] || fail "$name is not set"
+    [[ -n "${!name:-}" ]] || fail "$name is not set"
   done
 }
 
@@ -38,11 +38,11 @@ require_group() {
   local label="$1"; shift
   local name
   for name in "$@"; do
-    [ -n "${!name:-}" ] || fail "$name is not set (required when $label)"
+    [[ -n "${!name:-}" ]] || fail "$name is not set (required when $label)"
   done
 }
 
-is_bool() { [ "${!1:-}" = "true" ] || [ "${!1:-}" = "false" ]; }
+is_bool() { [[ "${!1:-}" = "true" ]] || [[ "${!1:-}" = "false" ]]; }
 
 # --- required ---------------------------------------------------------------
 require POSTGRES_PASSWORD JWT_SECRET SESSION_SECRET MINIO_ROOT_PASSWORD \
@@ -54,7 +54,7 @@ STAGING_S3_PUBLIC_ENDPOINT_URL="${STAGING_S3_PUBLIC_ENDPOINT_URL:-}"
 STAGING_S3_PUBLIC_ENDPOINT_URL="${STAGING_S3_PUBLIC_ENDPOINT_URL%/}"
 
 for name in FRONTEND_URL API_URL STAGING_S3_PUBLIC_ENDPOINT_URL; do
-  if [ -n "${!name}" ] && ! [[ "${!name}" =~ ^https://[^/]+$ ]]; then
+  if [[ -n "${!name}" ]] && ! [[ "${!name}" =~ ^https://[^/]+$ ]]; then
     fail "$name must look like https://host (no path), got '${!name}'"
   fi
 done
@@ -68,28 +68,28 @@ AUTH_ENABLED="${AUTH_ENABLED:-true}"
 is_bool AUTH_ENABLED || fail "AUTH_ENABLED must be true or false"
 is_bool BILLING_ENABLED || fail "BILLING_ENABLED must be set to true or false (repository variable)"
 
-if [ "$AUTH_ENABLED" = "true" ]; then
-  if [ -z "${GOOGLE_CLIENT_ID:-}${GOOGLE_CLIENT_SECRET:-}${OAUTH_GITHUB_CLIENT_ID:-}${OAUTH_GITHUB_CLIENT_SECRET:-}" ]; then
+if [[ "$AUTH_ENABLED" = "true" ]]; then
+  if [[ -z "${GOOGLE_CLIENT_ID:-}${GOOGLE_CLIENT_SECRET:-}${OAUTH_GITHUB_CLIENT_ID:-}${OAUTH_GITHUB_CLIENT_SECRET:-}" ]]; then
     fail "AUTH_ENABLED=true needs at least one OAuth provider (Google or GitHub)"
   fi
-  if [ -n "${GOOGLE_CLIENT_ID:-}${GOOGLE_CLIENT_SECRET:-}" ]; then
+  if [[ -n "${GOOGLE_CLIENT_ID:-}${GOOGLE_CLIENT_SECRET:-}" ]]; then
     require_group "Google OAuth is used" GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET
   fi
-  if [ -n "${OAUTH_GITHUB_CLIENT_ID:-}${OAUTH_GITHUB_CLIENT_SECRET:-}" ]; then
+  if [[ -n "${OAUTH_GITHUB_CLIENT_ID:-}${OAUTH_GITHUB_CLIENT_SECRET:-}" ]]; then
     require_group "GitHub OAuth is used" OAUTH_GITHUB_CLIENT_ID OAUTH_GITHUB_CLIENT_SECRET
   fi
 fi
 
-if [ "${BILLING_ENABLED:-}" = "true" ]; then
+if [[ "${BILLING_ENABLED:-}" = "true" ]]; then
   require_group "BILLING_ENABLED=true" STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET \
     STRIPE_PUBLISHABLE_KEY STRIPE_PRICE_ID_PRO STRIPE_PRICE_ID_TEAM
 fi
 
-if [ -n "${SMTP_HOST:-}" ]; then
+if [[ -n "${SMTP_HOST:-}" ]]; then
   require_group "SMTP_HOST is set" SMTP_FROM_EMAIL
 fi
 
-[ "$errors" -eq 0 ] || exit 1
+[[ "$errors" -eq 0 ]] || exit 1
 
 # --- derived values ---------------------------------------------------------
 PG_USER="${POSTGRES_USER:-tm}"
@@ -182,4 +182,4 @@ emit SMTP_TIMEOUT_SECONDS 10
 
 opt INVITATION_TTL_DAYS 7
 
-[ "$errors" -eq 0 ] || exit 1
+[[ "$errors" -eq 0 ]] || exit 1
