@@ -141,18 +141,16 @@ def create_run(
     db.refresh(run)
     return run
 
-def annotate_queue_info(db: Session, runs: list[Run]) -> list[Run]:
+def annotate_queue_info(db: Session, runs: list[Run]) -> None:
     """Attach queue position and load to queued runs for display.
 
     Args:
         db (Session): DB session.
-        runs (list[Run]): Runs to annotate in place.
-    Returns:
-        list[Run]: Same list; queued runs get `queue_position` (1-based) and `running_count`.
+        runs (list[Run]): Runs to annotate in place; queued runs get `queue_position` (1-based) and `running_count`.
     """
     queued = [run for run in runs if run.status == "queued"]
     if not queued:
-        return runs
+        return
     # Counted across all workspaces so the user sees overall load.
     running_count = db.query(Run.id).filter(Run.status.in_(("running", "cancelling"))).count()
     for run in queued:
@@ -167,7 +165,6 @@ def annotate_queue_info(db: Session, runs: list[Run]) -> list[Run]:
         )
         run.queue_position = ahead + 1
         run.running_count = running_count
-    return runs
 
 def list_runs(
     db: Session,

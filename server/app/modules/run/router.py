@@ -141,7 +141,8 @@ def list_(
         list[RunRead]: Runs, with queue info for queued ones.
     """
     runs = service.list_runs(db, workspace_id=workspace.id, status=status, kind=kind, limit=limit, offset=offset)
-    return service.annotate_queue_info(db, runs)
+    service.annotate_queue_info(db, runs)
+    return runs
 
 @router.get("/{run_id}", response_model=RunRead)
 def get(
