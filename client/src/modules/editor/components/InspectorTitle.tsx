@@ -5,6 +5,10 @@ import { GraphNode } from '../types'
 import { NodeIcon } from '../nodes/icons'
 import { nodeLabel } from '../nodes/lib/nodeMeta'
 
+function focusOnMount(el: HTMLInputElement | null) {
+  el?.focus()
+}
+
 interface InspectorTitleProps {
   node: GraphNode
   category: string
@@ -39,7 +43,7 @@ export function InspectorTitle({ node, category, readOnly, onRename }: Inspector
       <div className="fi-id">
         {editing ? (
           <input
-            autoFocus
+            ref={focusOnMount}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onBlur={submit}

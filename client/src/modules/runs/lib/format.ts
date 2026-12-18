@@ -2,7 +2,7 @@ import { tr } from '@/shared/lib/i18n'
 
 export function formatRelativeTime(dateString: string): string {
   const date = new Date(dateString)
-  if (isNaN(date.getTime())) return ''
+  if (Number.isNaN(date.getTime())) return ''
 
   const now = Date.now()
   const diffInSeconds = Math.max(0, Math.floor((now - date.getTime()) / 1000))
@@ -37,7 +37,7 @@ export function formatDuration(run: {
   }
 
   const startMs = new Date(run.created_at).getTime()
-  if (isNaN(startMs)) return '-'
+  if (Number.isNaN(startMs)) return '-'
 
   if (run.status === 'running' || run.status === 'cancelling') {
     const elapsedMs = Math.max(0, Date.now() - startMs)
@@ -49,7 +49,7 @@ export function formatDuration(run: {
   }
 
   const endMs = new Date(run.cancelled_at || run.updated_at || run.created_at).getTime()
-  if (isNaN(endMs)) return '-'
+  if (Number.isNaN(endMs)) return '-'
 
   const diffMs = Math.max(0, endMs - startMs)
   if (diffMs < 1000) return '< 1s'

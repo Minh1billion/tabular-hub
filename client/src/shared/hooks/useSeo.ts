@@ -6,6 +6,12 @@ interface SeoOptions {
   canonicalPath?: string
 }
 
+function stripTrailingSlashes(value: string): string {
+  let end = value.length
+  while (end > 0 && value[end - 1] === '/') end--
+  return value.slice(0, end)
+}
+
 export function useSeo({ title, noindex, canonicalPath }: SeoOptions) {
   useEffect(() => {
     const prevTitle = document.title
@@ -25,7 +31,7 @@ export function useSeo({ title, noindex, canonicalPath }: SeoOptions) {
       robots.content = 'noindex, nofollow'
     }
 
-    const siteUrl = ((import.meta.env.VITE_SITE_URL as string | undefined) ?? '').trim().replace(/\/+$/, '')
+    const siteUrl = stripTrailingSlashes(((import.meta.env.VITE_SITE_URL as string | undefined) ?? '').trim())
     let canonical: HTMLLinkElement | null = null
     let prevCanonical: string | null = null
     if (canonicalPath && siteUrl) {

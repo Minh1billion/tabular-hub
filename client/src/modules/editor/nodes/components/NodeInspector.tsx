@@ -57,13 +57,13 @@ function splitItems(text: string) {
 
 function textToFieldValue(text: string, typeName: string): unknown {
   if (typeName === 'bool') return text === 'true'
-  if (typeName === 'int') return text.trim() === '' ? undefined : parseInt(text, 10)
-  if (typeName === 'float') return text.trim() === '' ? undefined : parseFloat(text)
+  if (typeName === 'int') return text.trim() === '' ? undefined : Number.parseInt(text, 10)
+  if (typeName === 'float') return text.trim() === '' ? undefined : Number.parseFloat(text)
   const item = listItemType(typeName)
   if (item) {
     const items = splitItems(text)
-    if (item === 'float') return items.map((entry) => parseFloat(entry))
-    if (item === 'int') return items.map((entry) => parseInt(entry, 10))
+    if (item === 'float') return items.map((entry) => Number.parseFloat(entry))
+    if (item === 'int') return items.map((entry) => Number.parseInt(entry, 10))
     return items
   }
   if (typeName === 'dict' || typeName === 'object') {

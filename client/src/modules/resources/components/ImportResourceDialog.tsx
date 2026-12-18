@@ -51,7 +51,12 @@ function parseFilename(filename: string): { stem: string; ext: string; format?: 
 }
 
 function toDatasetKey(stem: string) {
-  return stem.trim().replace(/[^a-zA-Z0-9_]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase()
+  const key = stem.trim().replace(/[^a-zA-Z0-9_]+/g, '_')
+  let start = 0
+  let end = key.length
+  while (start < end && key[start] === '_') start++
+  while (end > start && key[end - 1] === '_') end--
+  return key.slice(start, end).toLowerCase()
 }
 
 async function validateDatasetFile(file: File, targetFormat: string, ext?: string): Promise<string | null> {

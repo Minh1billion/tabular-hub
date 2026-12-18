@@ -258,7 +258,7 @@ export function WorkspacesPage() {
                   const ownerLabel = workspace.owner ? workspace.owner.display_name || workspace.owner.email : null
 
                   return (
-                    <article
+                    <div
                       key={workspace.id}
                       className="ws-card"
                       role="button"
@@ -315,7 +315,7 @@ export function WorkspacesPage() {
                           <ArrowRightIcon className="ws-card-go" />
                         </div>
                       </div>
-                    </article>
+                    </div>
                   )
                 })}
               </div>

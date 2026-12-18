@@ -1,4 +1,3 @@
-import re
 import uuid
 from datetime import datetime, timedelta
 
@@ -29,8 +28,21 @@ from app.modules.workspace.schemas import (
 )
 from app.modules.workspace.utils import aware, utcnow
 
-# Deliberately loose shape check; deliverability is not verified.
-EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+def _is_email_shape(email: str) -> bool:
+    """Deliberately loose shape check (no regex, so no backtracking).
+
+    Args:
+        email (str): Candidate address.
+    Returns:
+        bool: True when it looks like `name@domain.tld`.
+    """
+    if any(ch.isspace() for ch in email):
+        return False
+    local, sep, domain = email.partition("@")
+    if not sep or not local or "@" in domain:
+        return False
+    return "." in domain[1:-1]
 
 
 def normalize_email(email: str) -> str:
@@ -44,7 +56,7 @@ def normalize_email(email: str) -> str:
         AppError: Address does not look like `name@domain.tld`.
     """
     normalized = email.strip().lower()
-    if not EMAIL_PATTERN.match(normalized):
+    if not _is_email_shape(normalized):
         raise AppError("Invalid email address")
     return normalized
 

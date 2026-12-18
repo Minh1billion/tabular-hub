@@ -42,7 +42,7 @@ export function ActionMenu({ icon, label, text, itemsLabel, items = [], children
         {text && <ChevronIcon className={cn('w-3 h-3 transition-transform', open && 'rotate-180')} />}
       </button>
       {open && (
-        <div className="user-list help-list" role="menu" onClick={() => setOpen(false)}>
+        <div className="user-list help-list" role="menu" tabIndex={-1} onClick={() => setOpen(false)}>
           {itemsLabel && <span className="menu-label">{itemsLabel}</span>}
           {items.map((item) => (
             <button key={item.label} type="button" role="menuitem" disabled={item.disabled} title={item.title} onClick={item.onSelect}>

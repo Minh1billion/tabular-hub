@@ -187,6 +187,7 @@ export function FormulaBuilder({ value, onChange, columns, nodeType, draftKey, o
       ) : (
       <div
         className="fx"
+        role="presentation"
         onKeyDown={(event) => {
           if (!['Delete', 'Backspace'].includes(event.key) || (event.target as HTMLElement).closest('input')) return
           event.preventDefault()

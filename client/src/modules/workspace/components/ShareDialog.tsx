@@ -39,7 +39,13 @@ interface PendingInviteTarget {
   user: UserSearchItem | null
 }
 
-const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
+// Deliberately loose shape check, written without a regex to avoid backtracking.
+function isEmailShape(value: string): boolean {
+  if (/\s/.test(value)) return false
+  const parts = value.split('@')
+  if (parts.length !== 2 || !parts[0]) return false
+  return parts[1].slice(1, -1).includes('.')
+}
 
 function roleLabel(role: AssignableWorkspaceRole, t: TranslateFn): string {
   return role === 'viewer' ? t('Chỉ xem', 'Can view') : t('Chỉnh sửa', 'Can edit')
@@ -135,7 +141,7 @@ export function ShareDialog({ workspace, onClose }: ShareDialogProps) {
     }
     const value = email.trim()
     if (!value || invite.isPending) return
-    if (!EMAIL_PATTERN.test(value)) {
+    if (!isEmailShape(value)) {
       setFormError(t('Vui lòng nhập địa chỉ email hợp lệ.', 'Enter a valid email address.'))
       return
     }

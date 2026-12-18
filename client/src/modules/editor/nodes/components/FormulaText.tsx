@@ -13,13 +13,24 @@ interface FormulaTextProps {
   onApply: (node: Node) => void
 }
 
+const WORD_CHAR = /[\p{L}\p{N}_]/u
+const WORD_START = /[\p{L}_]/u
+
+function trailingWord(text: string): string {
+  const chars = Array.from(text)
+  let start = chars.length
+  while (start > 0 && WORD_CHAR.test(chars[start - 1])) start--
+  while (start < chars.length && !WORD_START.test(chars[start])) start++
+  return chars.slice(start).join('')
+}
+
 export function FormulaText({ initial, want, columns, onDraft, onApply }: FormulaTextProps) {
   const { t } = useLocale()
   const [text, setText] = useState(initial)
   const [caret, setCaret] = useState(initial.length)
   const area = useRef<HTMLTextAreaElement>(null)
   const parsed = parseText(text)
-  const word = /[\p{L}_][\p{L}\p{N}_]*$/u.exec(text.slice(0, caret))?.[0] ?? ''
+  const word = trailingWord(text.slice(0, caret))
   const matches = (name: string) => name.toLowerCase().startsWith(word.toLowerCase()) && name !== word
   const suggestions = [
     ...columns.map((column) => column.name).filter(matches).map((name) => ({ label: name, insert: printText({ k: 'col', name }, 1) })),
