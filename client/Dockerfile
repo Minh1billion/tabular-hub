@@ -9,8 +9,6 @@ COPY . .
 
 EXPOSE 5173
 
-USER nginx
-
 CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
 
 FROM development AS build
