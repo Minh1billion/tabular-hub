@@ -12,7 +12,7 @@ apt-get update
 apt-get install -y ca-certificates curl ufw
 
 if ! command -v docker > /dev/null 2>&1; then
-  curl -fsSL https://get.docker.com | sh
+  curl --proto "=https" --tlsv1.2 -fsSL https://get.docker.com | sh
 fi
 systemctl enable --now docker
 
