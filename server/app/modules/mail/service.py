@@ -61,7 +61,7 @@ def _tls_context() -> ssl.SSLContext:
     return context
 
 def _deliver(message: EmailMessage) -> None:
-    """Send a message through the configured SMTP server (SSL or STARTTLS, optional login).
+    """Send a message through the configured SMTP server (implicit SSL, otherwise mandatory STARTTLS; optional login).
 
     Args:
         message (EmailMessage): Fully built message.
@@ -70,15 +70,24 @@ def _deliver(message: EmailMessage) -> None:
     """
     timeout = settings.SMTP_TIMEOUT_SECONDS
     if settings.SMTP_USE_SSL:
-        client = smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=timeout, context=_tls_context())
+        with smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=timeout, context=_tls_context()) as client:
+            _login_and_send(client, message)
     else:
-        client = smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=timeout)
-    with client:
-        if settings.SMTP_USE_STARTTLS and not settings.SMTP_USE_SSL:
+        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=timeout) as client:
             client.starttls(context=_tls_context())
-        if settings.SMTP_USERNAME:
-            client.login(settings.SMTP_USERNAME, _smtp_password())
-        client.send_message(message)
+            _login_and_send(client, message)
+
+
+def _login_and_send(client: smtplib.SMTP, message: EmailMessage) -> None:
+    """Authenticate if credentials are configured, then send over an already-encrypted connection.
+
+    Args:
+        client (smtplib.SMTP): Connected client with TLS established.
+        message (EmailMessage): Fully built message.
+    """
+    if settings.SMTP_USERNAME:
+        client.login(settings.SMTP_USERNAME, _smtp_password())
+    client.send_message(message)
 
 def send_workspace_invitation(
     *,

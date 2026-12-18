@@ -17,14 +17,19 @@ FROM python:3.11-slim
 
 WORKDIR /code
 
+RUN groupadd --system --gid 10001 app \
+    && useradd --system --uid 10001 --gid app --home-dir /code --no-create-home --shell /usr/sbin/nologin app \
+    && mkdir -p /code/.tm \
+    && chown app:app /code/.tm
+
 COPY --from=builder /opt/venv /opt/venv
 COPY app ./app
 COPY alembic ./alembic
 COPY alembic.ini ./
-COPY entrypoint.sh ./
+COPY --chmod=755 entrypoint.sh ./
 
 ENV PATH="/opt/venv/bin:${PATH}"
-RUN chmod +x entrypoint.sh
+USER app
 
 EXPOSE 8000
 

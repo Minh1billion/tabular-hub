@@ -101,7 +101,7 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str | None = None
     SMTP_FROM_EMAIL: str | None = None
     SMTP_FROM_NAME: str = "Tabular Hub"
-    SMTP_USE_STARTTLS: bool = True
+    SMTP_USE_STARTTLS: bool = True  # Deprecated and ignored: plaintext SMTP is no longer allowed, STARTTLS is always used unless SMTP_USE_SSL is set.
     SMTP_USE_SSL: bool = False
     SMTP_TIMEOUT_SECONDS: int = 10
 

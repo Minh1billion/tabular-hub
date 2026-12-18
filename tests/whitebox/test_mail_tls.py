@@ -38,3 +38,19 @@ def test_deliver_passes_verifying_context(monkeypatch, use_ssl):
     ctx = factory.call_args.kwargs["context"] if use_ssl else client.starttls.call_args.kwargs["context"]
     assert ctx.verify_mode == ssl.CERT_REQUIRED
     assert ctx.check_hostname is True
+
+
+@pytest.mark.test_id("WB-112")
+def test_deliver_never_sends_in_plaintext(monkeypatch):
+    monkeypatch.setattr(service.settings, "SMTP_HOST", "smtp.example.com")
+    monkeypatch.setattr(service.settings, "SMTP_USE_SSL", False)
+    monkeypatch.setattr(service.settings, "SMTP_USE_STARTTLS", False)
+    monkeypatch.setattr(service.settings, "SMTP_USERNAME", None)
+    client = MagicMock()
+    client.__enter__.return_value = client
+    monkeypatch.setattr(service.smtplib, "SMTP", MagicMock(return_value=client))
+
+    service._deliver(_message())
+
+    client.starttls.assert_called_once()
+    assert client.starttls.call_args.kwargs["context"].verify_mode == ssl.CERT_REQUIRED
