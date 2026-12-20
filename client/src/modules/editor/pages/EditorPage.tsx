@@ -49,6 +49,7 @@ import { useHotkeys } from '@/shared/hooks/useHotkeys'
 import { hasPendingFormula } from '../nodes/components/FormulaBuilder'
 import { NodeInspector } from '../nodes/components/NodeInspector'
 import { blockedNodes, inputsReady, isSourceType } from '../nodes/lib/source'
+import { structuralIssues } from '../lib/graphRules'
 import { InspectorTitle } from '../components/InspectorTitle'
 import { categoryOf } from '../nodes/category'
 import { shortErrorMessage } from '../lib/errors'
@@ -326,6 +327,10 @@ export function EditorPage() {
 
   async function handleRun() {
     if (!spec || workspace?.role === 'viewer' || runBlocked || runLockRef.current) return
+    if (structuralErrors.length > 0) {
+      openTab('errors')
+      return
+    }
     const unfinished = spec.nodes.find((n) => hasPendingFormula(`${workspaceId}:${n.id}`, n.params.expression))
     if (unfinished) {
       setSelectedNodeId(unfinished.id)
@@ -535,16 +540,25 @@ export function EditorPage() {
     return map
   }, [nodeLibrary])
 
-  const errorGroups = useMemo(() => (spec && validation && !validation.valid ? groupErrors(spec, validation.errors) : null), [spec, validation])
+  const structuralErrors = useMemo(() => (spec ? structuralIssues(spec, (type) => descriptorFor.get(type)?.descriptor) : []), [spec, descriptorFor])
+  // Shape problems are certain without the engine, and the engine's own wording for them (e.g. a cycle reads as "no entry node") misleads.
+  const shownValidation = useMemo<ValidateResponse | null>(() => (structuralErrors.length > 0 ? { valid: false, errors: structuralErrors } : validation), [structuralErrors, validation])
+  const runGate =
+    structuralErrors.length > 0 || (shownValidation !== null && !shownValidation.valid)
+      ? t('Pipeline đang có lỗi, xem tab Lỗi trước khi chạy', 'The pipeline has errors. Fix them in the Errors tab before running')
+      : spec && spec.nodes.length === 0
+        ? t('Hãy thêm node Source để bắt đầu', 'Add a Source node to start')
+        : null
+  const errorGroups = useMemo(() => (spec && shownValidation && !shownValidation.valid ? groupErrors(spec, shownValidation.errors) : null), [spec, shownValidation])
   const nodeErrors = useMemo(() => {
     const result: Record<string, string[]> = {}
-    if (validation && !validation.valid) {
-      for (const error of validation.errors) {
+    if (shownValidation && !shownValidation.valid) {
+      for (const error of shownValidation.errors) {
         if (error.node_id) (result[error.node_id] ??= []).push(shortErrorMessage(error.message))
       }
     }
     return result
-  }, [validation])
+  }, [shownValidation])
   const blockedIds = useMemo(() => blockedNodes(spec?.connections ?? [], Object.keys(nodeErrors)), [spec?.connections, nodeErrors])
 
   if (workspaceFailed) {
@@ -590,7 +604,7 @@ export function EditorPage() {
       (blockedIds.has(selectedNode.id) || !inputsReady(selectedSchema, selectedMeta?.descriptor.in_ports)),
   )
   const inspectorLocked = readOnly || upstreamBlocked
-  const validationStatus: ValidationStatus = validateSpec.isPending ? 'checking' : validateSpec.isError ? 'failed' : validation ? 'ready' : 'idle'
+  const validationStatus: ValidationStatus = validateSpec.isPending ? 'checking' : validateSpec.isError && structuralErrors.length === 0 ? 'failed' : shownValidation ? 'ready' : 'idle'
 
   async function copySpecJson() {
     if (!spec) return
@@ -663,7 +677,7 @@ export function EditorPage() {
       content: (
         <ErrorsPanel
           status={validationStatus}
-          valid={Boolean(validation?.valid)}
+          valid={Boolean(shownValidation?.valid)}
           hasNodes={spec.nodes.length > 0}
           groups={errorGroups}
           categoryFor={(type) => descriptorFor.get(type)?.category ?? 'Transform'}
@@ -716,7 +730,7 @@ export function EditorPage() {
                 <i />
                 <span className={notice ? undefined : 'sv-text'}>{notice ?? (saving ? t('Đang lưu…', 'Saving…') : t('Đã lưu', 'Saved'))}</span>
               </span>
-              <Button type="button" size="sm" data-tour="run-btn" onClick={handleRun} loading={createRun.isPending} disabled={runBlocked}>
+              <Button type="button" size="sm" data-tour="run-btn" onClick={handleRun} loading={createRun.isPending} disabled={runBlocked || runGate !== null} title={runGate ?? undefined}>
                 <PlayIcon className="w-3 h-3" />
                 {t('Chạy', 'Run')}
               </Button>
@@ -770,6 +784,10 @@ export function EditorPage() {
           nodeLibrary={nodeLibrary}
           nodeErrors={nodeErrors}
           blockedIds={blockedIds}
+          onBlocked={(message) => {
+            setNotice(message)
+            setTimeout(() => setNotice(null), 4000)
+          }}
           focusNodeId={focusNodeId}
           highlightNodeId={hoverNodeId}
           runInfo={overlay.nodes}

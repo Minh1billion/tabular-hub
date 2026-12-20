@@ -38,6 +38,7 @@ import { nodeLabel } from '../nodes/lib/nodeMeta'
 import { NodeRunInfo } from '@/modules/runs/lib/overlay'
 import { PipelineNode, PipelineNodeData } from './PipelineNode'
 import { CanvasHints } from './CanvasHints'
+import { blockMessage, connectionBlock } from '../lib/graphRules'
 
 const HISTORY_LIMIT = 100
 
@@ -185,6 +186,7 @@ function toGraphSpec(name: string, nodes: Node[], edges: Edge[]): GraphSpec {
 
 interface CanvasProps {
   spec: GraphSpec
+  onBlocked?: (message: string) => void
   onSpecChange: (spec: GraphSpec) => void
   nodeLibrary?: NodeLibrary
   nodeErrors?: Record<string, string[]>
@@ -211,6 +213,7 @@ export function Canvas({
   nodeLibrary,
   nodeErrors,
   blockedIds,
+  onBlocked,
   focusNodeId,
   highlightNodeId,
   runInfo,
@@ -673,28 +676,38 @@ export function Canvas({
     }
   }, [focusNodeId])
 
+  const blockFor = useCallback(
+    (source: string | null, target: string | null, targetHandle?: string | null) => {
+      if (!source || !target) return null
+      const targetType = (nodes.find((node) => node.id === target)?.data as PipelineNodeData | undefined)?.nodeType ?? ''
+      const existing = edges.map((edge) => ({ from: edge.source, to: edge.target, port: edge.targetHandle }))
+      return connectionBlock({ from: source, to: target, port: targetHandle }, existing, targetType, descriptors.get(targetType))
+    },
+    [nodes, edges, descriptors],
+  )
+  const rejection = useRef<string | null>(null)
+
+  const isValidConnection = useCallback(
+    (candidate: Connection | Edge) => {
+      const block = blockFor(candidate.source, candidate.target, candidate.targetHandle)
+      rejection.current = block ? blockMessage(block) : null
+      return block === null
+    },
+    [blockFor],
+  )
+
   const onConnect = useCallback(
     (connection: Connection) => {
       if (readOnlyRef.current) return
-      if (connection.source === connection.target) return
-
-      const targetNode = nodes.find((node) => node.id === connection.target)
-      const targetDescriptor = targetNode ? descriptors.get((targetNode.data as PipelineNodeData).nodeType) : undefined
-      const incoming = edges.filter((edge) => edge.target === connection.target)
-
-      if (!targetDescriptor?.fan_in && incoming.length >= 1) return
-
-      if (targetDescriptor?.fan_in && targetDescriptor.in_ports) {
-        if (incoming.some((edge) => edge.targetHandle === connection.targetHandle)) return
-        if (incoming.length >= 2) return
+      const block = blockFor(connection.source, connection.target, connection.targetHandle)
+      if (block) {
+        onBlocked?.(blockMessage(block))
+        return
       }
-
-      if (targetDescriptor?.fan_in && !targetDescriptor.in_ports && incoming.length >= 2) return
-
       pushHistory()
       setEdges((current) => addEdge(connection, current))
     },
-    [nodes, edges, descriptors, setEdges, pushHistory],
+    [blockFor, onBlocked, setEdges, pushHistory],
   )
 
   useEffect(() => {
@@ -861,6 +874,11 @@ export function Canvas({
         onNodesChange={guardedNodesChange}
         onEdgesChange={guardedEdgesChange}
         onConnect={readOnly ? undefined : onConnect}
+        isValidConnection={isValidConnection}
+        onConnectEnd={(_, state) => {
+          if (rejection.current && state.toNode && state.isValid === false) onBlocked?.(rejection.current)
+          rejection.current = null
+        }}
         nodesDraggable={!readOnly}
         nodesConnectable={!readOnly}
         onInit={(instance) => {
