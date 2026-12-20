@@ -11,6 +11,7 @@ import { NodeTip, countMissingParams, useHoverRect } from './NodeTip'
 import { isMobileViewport } from '@/shared/hooks/useIsMobile'
 import { useLocale } from '@/shared/hooks/useLocale'
 import { nodeLabel } from '../nodes/lib/nodeMeta'
+import { isSourceType } from '../nodes/lib/source'
 
 function focusOnMount(el: HTMLInputElement | null) {
   el?.focus()
@@ -109,7 +110,7 @@ function PipelineNodeView({ id, data, selected, dragging }: NodeProps) {
             <Handle type="target" position={Position.Left} id={inPorts[1]} style={{ top: '70%' }} className="nx-handle" />
           </>
         ) : (
-          <Handle type="target" position={Position.Left} className="nx-handle" />
+          <Handle type="target" position={Position.Left} className={cn('nx-handle', isSourceType(nodeType) && 'off')} isConnectable={!isSourceType(nodeType)} />
         )}
 
         <NodeIcon type={nodeType} category={category} className="nx-icon" />

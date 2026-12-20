@@ -609,3 +609,5 @@ body.pal-dragging, body.pal-dragging * { cursor: grabbing !important; user-selec
 .hist-time { flex: none; font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
 .hist-empty { margin: 0; padding: 18px 14px; font-size: 12.5px; line-height: 1.5; text-align: center; color: var(--slate); }
 @media (prefers-reduced-motion: no-preference) { .hist-pop { animation: pop-in 0.14s var(--ease-out); } }
+
+.nx-handle.off { opacity: 0; pointer-events: none; }
