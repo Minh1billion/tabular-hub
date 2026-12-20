@@ -435,6 +435,19 @@ export function paramLabel(type: string, field: string) {
   return paramInfo(type, field)?.label ?? humanize(field)
 }
 
+const FIELD_SECTIONS: Record<string, Record<string, { title: string; viTitle: string; note: string; viNote: string }>> = {
+  derive: {
+    column: { title: 'Column', viTitle: 'Cột', note: 'The new column this node adds.', viNote: 'Cột mới mà node này thêm vào.' },
+    expression: { title: 'Expression', viTitle: 'Biểu thức', note: 'How each value of that column is calculated.', viNote: 'Cách tính giá trị của cột đó trên từng dòng.' },
+  },
+}
+
+export function fieldSection(type: string, field: string): { title: string; note: string } | undefined {
+  const section = FIELD_SECTIONS[type]?.[field]
+  if (!section) return undefined
+  return getLocale() === 'vi' ? { title: section.viTitle, note: section.viNote } : { title: section.title, note: section.note }
+}
+
 const FIELD_ORDER: Record<string, string[]> = {
   derive: ['column', 'expression'],
 }
