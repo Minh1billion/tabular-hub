@@ -18,7 +18,7 @@ export function ExpressionExplain({ display, nodeType }: ExpressionExplainProps)
         <p className="expr-explain-text">{explained.sentence}</p>
       </div>
       <div className="expr-explain-row math">
-        <span className="expr-explain-tag">{t('Công thức', 'Expression')}</span>
+        <span className="expr-explain-tag">{t('Dạng toán học', 'As math')}</span>
         <code className="expr-explain-math">{explained.math}</code>
       </div>
     </div>

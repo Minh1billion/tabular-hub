@@ -9,6 +9,8 @@ export interface SelectOption {
   label: string
   icon?: ReactNode
   hint?: ReactNode
+  /** Shown (and searchable) in the open menu only, never in the closed trigger. */
+  symbol?: string
 }
 
 interface SelectProps {
@@ -57,7 +59,7 @@ export function Select({ value, options, onChange, placeholder, emptyText, searc
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return q ? options.filter((option) => option.label.toLowerCase().includes(q)) : options
+    return q ? options.filter((option) => option.label.toLowerCase().includes(q) || Boolean(option.symbol?.includes(q))) : options
   }, [options, query])
 
   function close(refocus = false) {
@@ -221,6 +223,7 @@ export function Select({ value, options, onChange, placeholder, emptyText, searc
                   >
                     {option.icon && <span className="sel-ico">{option.icon}</span>}
                     <span className="sel-txt">{option.label}</span>
+                    {option.symbol && <span className="sel-sym">{option.symbol}</span>}
                     {option.hint && <span className="sel-hint">{option.hint}</span>}
                     {option.value === value && <CheckIcon className="sel-check" />}
                   </div>

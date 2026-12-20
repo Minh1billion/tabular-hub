@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { Input } from '@/shared/components/ui/Input'
 import { Toggle } from '@/shared/components/ui/Toggle'
 import { AlertIcon, CheckIcon, ChevronIcon } from '@/shared/components/ui/icons'
@@ -12,7 +12,7 @@ import { ExpressionField } from './ExpressionField'
 import { BinEditor } from './BinEditor'
 import { SchemaDiff } from './SchemaDiff'
 import { isRecord } from '../lib/params'
-import { nodeHint, orderFields, paramInfo, paramLabel, paramLevel, placeholderFor, portLabel } from '../lib/nodeMeta'
+import { fieldSection, nodeHint, orderFields, paramInfo, paramLabel, paramLevel, placeholderFor, portLabel } from '../lib/nodeMeta'
 
 interface NodeInspectorProps {
   workspaceId: string
@@ -358,7 +358,20 @@ export function NodeInspector({
               <p className="dock-empty">{t('Node này không cần thiết lập tham số nào.', 'Nothing to set up for this node.')}</p>
             ) : (
               <fieldset disabled={readOnly} className="insp-grid border-0 m-0 min-w-0">
-                {mainFields.map(renderField)}
+                {mainFields.map((field) => {
+                  const section = fieldSection(node.type, field.name)
+                  return (
+                    <Fragment key={field.name}>
+                      {section && (
+                        <div className="insp-sub">
+                          <b>{section.title}</b>
+                          <span>{section.note}</span>
+                        </div>
+                      )}
+                      {renderField(field)}
+                    </Fragment>
+                  )
+                })}
                 {moreFields.length > 0 && (
                   <div className="insp-more">
                     <button type="button" className="insp-more-toggle" aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>

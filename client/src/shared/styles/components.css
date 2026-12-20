@@ -207,3 +207,5 @@ select.input {
   .modal { padding: 18px; }
   .modal-actions { flex-wrap: wrap; }
 }
+
+.sel-sym { flex: none; min-width: 22px; padding: 0 6px; font-family: var(--font-mono); font-size: 12px; font-weight: 600; line-height: 1.6; text-align: center; color: var(--slate); background: var(--surface-2); border-radius: 5px; }

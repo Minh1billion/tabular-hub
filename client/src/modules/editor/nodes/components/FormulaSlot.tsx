@@ -2,7 +2,7 @@ import { ReactNode, SyntheticEvent } from 'react'
 import { SchemaColumn } from '../../types'
 import { Select, SelectOption } from '@/shared/components/ui/Select'
 import { useLocale } from '@/shared/hooks/useLocale'
-import { CompareOp, NUMBER_PATTERN } from '../lib/expression'
+import { COMPARE_LABELS, CompareOp, NUMBER_PATTERN } from '../lib/expression'
 import { AggFn, BinOp, Kind, Node, anyNode, children, precedence } from '../lib/formula/ast'
 import { COND_KINDS, Want, fits, makeNode } from '../lib/formula/model'
 import { toDisplay } from '../lib/expression'
@@ -180,7 +180,7 @@ function SlotBody({ node, want, kinds, columns, onChange, numeric, path, picked,
                 ['>=', t('từ', 'is at least')],
                 ['<', t('nhỏ hơn', 'is under')],
                 ['<=', t('tối đa', 'is at most')],
-              ].map(([value, label]) => ({ value, label })),
+              ].map(([value, label]) => ({ value, label, symbol: COMPARE_LABELS[value as CompareOp] })),
               (op) => onChange({ ...node, ops: [op as CompareOp] }),
             )
       return (
