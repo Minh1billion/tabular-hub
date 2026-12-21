@@ -62,7 +62,7 @@ function Table({ title, table, marks }: { title: string; table: ExampleTable; ma
 export function NodeExample({ type }: { type: string }) {
   const { t } = useLocale()
   const [example, setExample] = useState<NodeExampleData | null>(null)
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(false)
 
   useEffect(() => {
     let alive = true
