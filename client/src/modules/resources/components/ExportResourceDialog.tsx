@@ -12,7 +12,6 @@ import { useRunEventHistory } from '@/modules/runs/hooks-event-history'
 import { useExportDownloadUrl, useExportResource } from '../hooks'
 import { TOUR_EXPORT_DONE_EVENT } from '@/modules/onboarding/events'
 
-const AUTO_CLOSE_MS = 900
 const FORMATS = ['csv', 'parquet', 'arrow', 'json'].map((value) => ({ value, label: value }))
 
 interface ExportResourceDialogProps {
@@ -24,7 +23,6 @@ interface ExportResourceDialogProps {
 export function ExportResourceDialog({ workspaceId, resourceKey, onClose }: ExportResourceDialogProps) {
   const { t } = useLocale()
   const [format, setFormat] = useState('csv')
-  const [downloaded, setDownloaded] = useState(false)
   const downloadedRef = useRef(false)
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
@@ -40,7 +38,6 @@ export function ExportResourceDialog({ workspaceId, resourceKey, onClose }: Expo
 
   const {
     data: downloadUrl,
-    isLoading: isPreparingDownload,
     isError: isDownloadError,
     error: downloadError,
     refetch: refetchDownloadUrl,
@@ -48,6 +45,8 @@ export function ExportResourceDialog({ workspaceId, resourceKey, onClose }: Expo
 
   const errorMessage = failed ? (lastEvent?.data?.error as string | undefined) : undefined
   const downloadFilename = `${resourceKey}.${format}`
+  // The dialog closes as soon as the download starts, so fetching the link still counts as exporting.
+  const busy = running || (completed && !isDownloadError)
 
   useEffect(() => {
     if (!completed || !downloadUrl || downloadedRef.current) return
@@ -59,18 +58,11 @@ export function ExportResourceDialog({ workspaceId, resourceKey, onClose }: Expo
     link.click()
     link.remove()
     window.dispatchEvent(new Event(TOUR_EXPORT_DONE_EVENT))
-    setDownloaded(true)
+    onCloseRef.current()
   }, [completed, downloadUrl, downloadFilename])
-
-  useEffect(() => {
-    if (!downloaded) return
-    const timer = setTimeout(() => onCloseRef.current(), AUTO_CLOSE_MS)
-    return () => clearTimeout(timer)
-  }, [downloaded])
 
   function handleFormatChange(nextFormat: string) {
     downloadedRef.current = false
-    setDownloaded(false)
     setFormat(nextFormat)
     if (exportResource.data || exportResource.isError) {
       exportResource.reset()
@@ -93,10 +85,10 @@ export function ExportResourceDialog({ workspaceId, resourceKey, onClose }: Expo
         </div>
 
         <Field label={t('Định dạng', 'Format')}>
-          <Segmented value={format} options={FORMATS} onChange={handleFormatChange} className={cn(running && 'pointer-events-none opacity-60')} />
+          <Segmented value={format} options={FORMATS} onChange={handleFormatChange} className={cn(busy && 'pointer-events-none opacity-60')} />
         </Field>
 
-        {running && (
+        {busy && (
           <div className="dlg-progress">
             <div className="bar indet">
               <i />
@@ -112,44 +104,24 @@ export function ExportResourceDialog({ workspaceId, resourceKey, onClose }: Expo
           </div>
         )}
 
-        {run && (
-          <div className={cn('dlg-status', failed && 'fail', completed && 'ok')}>
+        {failed && (
+          <div className="dlg-status fail">
             <RunBadge status={run.status} />
-            {failed && <span className="grow">{errorMessage ?? t('Xuất dữ liệu thất bại', 'Export failed')}</span>}
-            {completed && (
-              <span className="grow">
-                {downloadUrl ? t(`Đang tải xuống ${downloadFilename}…`, `Downloading ${downloadFilename}…`) : t('Đang chuẩn bị liên kết tải xuống…', 'Preparing download link…')}
-              </span>
-            )}
+            <span className="grow">{errorMessage ?? t('Xuất dữ liệu thất bại', 'Export failed')}</span>
           </div>
         )}
 
         <div className="modal-actions">
           <Button type="button" variant="outline" size="sm" onClick={onClose}>
-            {completed ? t('Đóng', 'Close') : t('Hủy', 'Cancel')}
+            {t('Hủy', 'Cancel')}
           </Button>
-          {completed ? (
-            downloadUrl ? (
-              <a
-                href={downloadUrl}
-                download={downloadFilename}
-                className="btn btn-primary btn-sm"
-                onClick={() => window.dispatchEvent(new Event(TOUR_EXPORT_DONE_EVENT))}
-              >
-                {t('Tải xuống lại', 'Download again')}
-              </a>
-            ) : isDownloadError ? (
-              <Button type="button" size="sm" onClick={() => refetchDownloadUrl()}>
-                {t('Thử lại liên kết', 'Retry link')}
-              </Button>
-            ) : (
-              <Button type="button" size="sm" loading={isPreparingDownload} disabled>
-                {t('Đang chuẩn bị…', 'Preparing…')}
-              </Button>
-            )
+          {isDownloadError ? (
+            <Button type="button" size="sm" onClick={() => refetchDownloadUrl()}>
+              {t('Thử lại liên kết', 'Retry link')}
+            </Button>
           ) : (
-            <Button type="submit" size="sm" loading={exportResource.isPending} disabled={exportResource.isPending || running}>
-              {exportResource.isPending ? t('Đang bắt đầu…', 'Starting…') : running ? t('Đang xuất…', 'Exporting…') : t('Tải xuống', 'Export')}
+            <Button type="submit" size="sm" loading={exportResource.isPending} disabled={exportResource.isPending || busy}>
+              {exportResource.isPending ? t('Đang bắt đầu…', 'Starting…') : busy ? t('Đang xuất…', 'Exporting…') : t('Tải xuống', 'Export')}
             </Button>
           )}
         </div>

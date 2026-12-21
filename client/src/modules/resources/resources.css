@@ -1,7 +1,15 @@
 .rs-item { position: relative; }
 .rs-item.on { background: var(--brand-tint); border-color: var(--outline); box-shadow: none; transform: none; }
-.rs-item .rs-actions { display: flex; align-items: center; gap: 2px; margin-right: -4px; opacity: 0; transform: translateX(6px); transition: opacity 0.15s, transform 0.2s var(--ease-out); }
-.rs-item:hover .rs-actions, .rs-item:focus-within .rs-actions, .rs-item.on .rs-actions { opacity: 1; transform: none; }
+.rs-item .rs-actions { display: flex; align-items: center; gap: 4px; margin-right: -4px; }
+.rs-item .rs-actions .danger { opacity: 0; transition: opacity 0.15s; }
+.rs-item:hover .rs-actions .danger, .rs-item:focus-within .rs-actions .danger, .rs-item.on .rs-actions .danger { opacity: 1; }
+.rs-item .rs-actions .rs-export { color: var(--ink); background: var(--brand-tint); border: 1px solid var(--brand); }
+.rs-item .rs-actions .rs-export:hover { background: color-mix(in srgb, var(--brand) 35%, var(--white)); }
+.rs-item .grow { min-width: 0; }
+.rs-item .rs-peek { display: none; color: var(--brand-hover); font-weight: 600; }
+.rs-item:hover:not(:has(.rs-actions:hover)) .rs-idle, .rs-item:focus-visible .rs-idle { display: none; }
+.rs-item:hover:not(:has(.rs-actions:hover)) .rs-peek, .rs-item:focus-visible .rs-peek { display: block; }
+.pal-head .rs-head-add { flex: none; width: 22px; height: 22px; }
 .rs-item b { font-family: var(--font-mono); font-size: 12px; }
 .rs-add { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 42px; margin-top: 10px; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--slate); background: transparent; border: 1px dashed var(--line-2); border-radius: var(--r-s); cursor: pointer; transition: border-color 0.15s, color 0.15s, background-color 0.15s; }
 .rs-add:hover { color: var(--ink); border-color: var(--outline); background: var(--brand-tint); }
