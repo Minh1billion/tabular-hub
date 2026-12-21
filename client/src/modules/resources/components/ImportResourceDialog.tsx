@@ -18,7 +18,6 @@ import { useRunTracking } from '@/modules/runs/hooks-tracking'
 import { useRunEventHistory } from '@/modules/runs/hooks-event-history'
 import { useImportResource, useResources } from '../hooks'
 
-const AUTO_CLOSE_MS = 900
 const FORMATS = ['csv', 'parquet', 'arrow', 'json'] as const
 type ResourceFormat = (typeof FORMATS)[number]
 const FORMAT_OPTIONS = FORMATS.map((value) => ({ value: value as string, label: value }))
@@ -188,13 +187,12 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
   const isUploading = importResource.isPending
   const failed = run?.status === 'failed'
   const completed = run?.status === 'completed'
-  const isProcessing = Boolean(importResource.data) && !completed && !failed
+  const isProcessing = Boolean(importResource.data) && !failed
   const isBusy = isUploading || isProcessing
   const { data: history } = useRunEventHistory(workspaceId, run?.id, failed || completed)
   const lastEvent = history?.[history.length - 1]
 
   const errorMessage = failed ? (lastEvent?.data?.error as string | undefined) : undefined
-  const rowCount = completed ? ((lastEvent?.data?.data as { row_count?: number } | undefined)?.row_count ?? 0) : undefined
 
   const maxResourceSize = subscription?.max_resource_size_bytes
   const maxTotalStorage = subscription?.max_total_storage_bytes
@@ -205,17 +203,11 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
   const isDuplicateKey = Boolean(trimmedKey && existingKeys.includes(trimmedKey))
 
   useEffect(() => {
-    if (completed && !notifiedRef.current) {
-      notifiedRef.current = true
-      onImported(trimmedKey)
-    }
+    if (!completed || notifiedRef.current) return
+    notifiedRef.current = true
+    onImported(trimmedKey)
+    onCloseRef.current()
   }, [completed, onImported, trimmedKey])
-
-  useEffect(() => {
-    if (!completed) return
-    const timer = setTimeout(() => onCloseRef.current(), AUTO_CLOSE_MS)
-    return () => clearTimeout(timer)
-  }, [completed])
 
   useEffect(() => {
     if (!isUploading) {
@@ -384,7 +376,7 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
           </div>
         </div>
 
-        {!isBusy && !completed && isDuplicateKey && (
+        {!isBusy && isDuplicateKey && (
           <div className="dlg-status fail">
             <span>
               {overwrite
@@ -437,14 +429,13 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
           />
         )}
 
-        {run && (
-          <div className={cn('dlg-status', failed && 'fail', completed && 'ok')}>
-            <Badge tone={failed ? 'error' : completed ? 'success' : 'pending'}>
-              <i className={cn('bdot', isProcessing && 'live')} />
-              {completed ? t('xong', 'done') : isProcessing ? t('đang xử lý', 'processing') : run.status}
+        {failed && (
+          <div className="dlg-status fail">
+            <Badge tone="error">
+              <i className="bdot" />
+              {run.status}
             </Badge>
-            {failed && <span className="grow">{errorMessage ?? t('Nhập dữ liệu thất bại', 'Import failed')}</span>}
-            {completed && <span className="grow">{t(`Đã nhập ${rowCount} dòng`, `${rowCount} rows imported`)}</span>}
+            <span className="grow">{errorMessage ?? t('Nhập dữ liệu thất bại', 'Import failed')}</span>
           </div>
         )}
 
@@ -469,18 +460,16 @@ export function ImportResourceDialog({ workspaceId, onClose, onImported }: Impor
 
         <div className="modal-actions">
           <Button type="button" variant="outline" size="sm" onClick={handleRequestClose}>
-            {completed ? t('Đóng', 'Close') : t('Hủy', 'Cancel')}
+            {t('Hủy', 'Cancel')}
           </Button>
-          {!completed && (
-            <Button
-              type="submit"
-              size="sm"
-              loading={isUploading}
-              disabled={isBusy || !file || !trimmedKey || Boolean(fileError) || (isDuplicateKey && !overwrite)}
-            >
-              {isUploading ? t(`Đang tải lên ${importResource.progress}%…`, `Uploading ${importResource.progress}%…`) : isProcessing ? t('Đang xử lý…', 'Processing…') : t('Nhập', 'Import')}
-            </Button>
-          )}
+          <Button
+            type="submit"
+            size="sm"
+            loading={isUploading}
+            disabled={isBusy || !file || !trimmedKey || Boolean(fileError) || (isDuplicateKey && !overwrite)}
+          >
+            {isUploading ? t(`Đang tải lên ${importResource.progress}%…`, `Uploading ${importResource.progress}%…`) : isProcessing ? t('Đang xử lý…', 'Processing…') : t('Nhập', 'Import')}
+          </Button>
         </div>
       </form>
     </Modal>

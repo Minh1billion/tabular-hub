@@ -11,6 +11,7 @@ import { MetaControl, ParamContext } from './ParamControls'
 import { ExpressionField } from './ExpressionField'
 import { BinEditor } from './BinEditor'
 import { SchemaDiff } from './SchemaDiff'
+import { NodeExample } from './NodeExample'
 import { isRecord } from '../lib/params'
 import { fieldSection, nodeHint, orderFields, paramInfo, paramLabel, paramLevel, placeholderFor, portLabel } from '../lib/nodeMeta'
 
@@ -396,6 +397,7 @@ export function NodeInspector({
             )}
           </>
         )}
+        {descriptor && <NodeExample key={node.id} type={node.type} />}
       </div>
 
       {descriptor && fields.length > 0 && !lockedNotice && (

@@ -11,7 +11,6 @@ import { Badge } from '@/shared/components/ui/Badge'
 import { Button } from '@/shared/components/ui/Button'
 import { AlertIcon, CompassIcon, CopyIcon, DownloadIcon, KeyboardIcon, PlayIcon, PlayOutlineIcon, ShareIcon, SlidersIcon, TableIcon, UploadIcon } from '@/shared/components/ui/icons'
 import { IconButton } from '@/shared/components/ui/IconButton'
-import { cn } from '@/shared/lib/cn'
 import { useUpdateWorkspace, useWorkspace, workspaceQueryKey, workspacesQueryKey } from '@/modules/workspace/hooks'
 import { getWorkspace } from '@/modules/workspace/api'
 import { useCollab } from '@/modules/collab/hooks'
@@ -34,6 +33,7 @@ import { useTour } from '@/modules/onboarding/useTour'
 import { DATASET_KEY, PIPELINE_PARAMS, PIPELINE_TYPES, PipelineType, RESULT_KEY, SAMPLE_CSV, TOUR_STEPS, TourContext, TourStep, missingConnections, targetsOf } from '@/modules/onboarding/steps'
 import { NODE_DROP_EVENT, NODE_TILE, NODE_WIDTH, PaletteDrop } from '@/modules/editor/nodes/lib/usePaletteDrag'
 import { TopbarPortal } from '@/app/layouts/TopbarSlot'
+import { Notice, StatusNotice } from '../components/StatusNotice'
 import { ActionMenu, ActionMenuItem } from '@/app/layouts/components/ActionMenu'
 import { Segmented } from '@/shared/components/ui/Segmented'
 import { ContextMenuItem } from '@/shared/components/ui/ContextMenu'
@@ -60,6 +60,7 @@ import { useFeatures } from '@/modules/features/hooks'
 
 const MAX_SAVE_FAILURES = 5
 const NOTICE_MS = 4000
+const ERROR_NOTICE_MS = 8000
 
 function emptySpec(name: string): GraphSpec {
   return { name, nodes: [], connections: [] }
@@ -94,7 +95,7 @@ export function EditorPage() {
   const failuresRef = useRef(0)
   const lastValidatedRef = useRef<string | null>(null)
   const [saveTick, setSaveTick] = useState(0)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setNotice] = useState<Notice | null>(null)
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const validateSpec = useValidateSpec(workspaceId)
@@ -335,8 +336,7 @@ export function EditorPage() {
     if (unfinished) {
       setSelectedNodeId(unfinished.id)
       setInspectorOpen(true)
-      setNotice(t(`Chưa chạy: công thức ở “${unfinished.name}” chưa xong`, `Not run: unfinished formula in “${unfinished.name}”`))
-      setTimeout(() => setNotice(null), 5000)
+      showNotice(t(`Chưa chạy: công thức ở “${unfinished.name}” chưa xong`, `Not run: unfinished formula in “${unfinished.name}”`), 'error')
       return
     }
     runLockRef.current = true
@@ -350,7 +350,7 @@ export function EditorPage() {
       setActiveRun({ id: run.id, status: run.status, baseline: spec })
       openTab('run')
     } catch (error) {
-      if (error instanceof ApiError && error.status === 429) showNotice(error.message)
+      if (error instanceof ApiError && error.status === 429) showNotice(error.message, 'error')
       return
     } finally {
       runLockRef.current = false
@@ -368,10 +368,10 @@ export function EditorPage() {
     ...bind('panel', () => setPanelOpen((open) => !open)),
   ])
 
-  function showNotice(message: string) {
-    setNotice(message)
+  function showNotice(message: string, tone: Notice['tone'] = 'info') {
+    setNotice({ message, tone })
     if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current)
-    noticeTimerRef.current = setTimeout(() => setNotice(null), NOTICE_MS)
+    noticeTimerRef.current = setTimeout(() => setNotice(null), tone === 'error' ? ERROR_NOTICE_MS : NOTICE_MS)
   }
 
   useEffect(() => () => {
@@ -399,7 +399,7 @@ export function EditorPage() {
 
   const handleLockDenied = useCallback((target: LockTarget) => {
     actionsRef.current?.deselectElements([target])
-    showNotice(tr('Phần tử này đang được người khác chỉnh sửa', 'That element is being edited by someone else'))
+    showNotice(tr('Phần tử này đang được người khác chỉnh sửa', 'That element is being edited by someone else'), 'error')
   }, [])
 
   const collab = useCollab({
@@ -454,6 +454,7 @@ export function EditorPage() {
               'Một số thay đổi đã được hoàn tác vì người khác đang chỉnh sửa các phần tử đó',
               'Some changes were reverted because others are editing those elements',
             ),
+            'error',
           )
           if (retry) setSaveTick((tick) => tick + 1)
         } catch {
@@ -612,7 +613,7 @@ export function EditorPage() {
       await navigator.clipboard.writeText(JSON.stringify(spec, null, 2))
       showNotice(t('Đã sao chép JSON', 'JSON copied'))
     } catch {
-      showNotice(t('Không thể sao chép JSON', 'Could not copy JSON'))
+      showNotice(t('Không thể sao chép JSON', 'Could not copy JSON'), 'error')
     }
   }
 
@@ -634,7 +635,7 @@ export function EditorPage() {
     try {
       importSpec(parseImportedSpec(await file.text(), spec.name))
     } catch (error) {
-      showNotice(error instanceof Error ? error.message : t('Không thể nhập file này', 'Could not import this file'))
+      showNotice(error instanceof Error ? error.message : t('Không thể nhập file này', 'Could not import this file'), 'error')
     }
   }
 
@@ -724,12 +725,9 @@ export function EditorPage() {
           </>
         )}
         <div className="tb-group">
+          <StatusNotice notice={notice} saving={saving} showSaveState={!readOnly} onDismiss={() => setNotice(null)} />
           {!readOnly && (
             <>
-              <span className={cn('save-state', saving && 'busy')} title={notice ?? undefined}>
-                <i />
-                <span className={notice ? undefined : 'sv-text'}>{notice ?? (saving ? t('Đang lưu…', 'Saving…') : t('Đã lưu', 'Saved'))}</span>
-              </span>
               <Button type="button" size="sm" data-tour="run-btn" onClick={handleRun} loading={createRun.isPending} disabled={runBlocked || runGate !== null} title={runGate ?? undefined}>
                 <PlayIcon className="w-3 h-3" />
                 {t('Chạy', 'Run')}
@@ -784,10 +782,7 @@ export function EditorPage() {
           nodeLibrary={nodeLibrary}
           nodeErrors={nodeErrors}
           blockedIds={blockedIds}
-          onBlocked={(message) => {
-            setNotice(message)
-            setTimeout(() => setNotice(null), 4000)
-          }}
+          onBlocked={(message) => showNotice(message, 'error')}
           focusNodeId={focusNodeId}
           highlightNodeId={hoverNodeId}
           runInfo={overlay.nodes}

@@ -7,6 +7,21 @@
 .ed { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--bg); }
 .save-state { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 11px; color: var(--slate); }
 .save-state i { width: 7px; height: 7px; border-radius: 50%; background: var(--brand); }
+.status-anchor { position: relative; display: flex; align-items: center; }
+.save-state { white-space: nowrap; }
+.save-state.info { padding: 3px 10px; color: var(--ink); background: var(--brand-tint); border-radius: 999px; }
+.save-state.error i { background: var(--warn); }
+.status-bubble { position: absolute; top: calc(100% + 18px); right: -60px; z-index: 50; display: flex; align-items: flex-start; gap: 8px; width: max-content; max-width: 320px; padding: 10px 10px 10px 12px; font-size: 12.5px; line-height: 1.45; color: var(--ink); background: var(--warn-tint); border: 2px solid var(--warn); border-radius: var(--r-s); box-shadow: var(--shadow-2); animation: pop-in 0.18s var(--ease-out); }
+.status-bubble::before { content: ''; position: absolute; top: -7px; right: 84px; width: 10px; height: 10px; background: var(--warn-tint); border-top: 2px solid var(--warn); border-left: 2px solid var(--warn); transform: rotate(45deg); }
+.status-bubble.bare::before { display: none; }
+.status-bubble p { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.status-bubble svg { flex: none; width: 14px; height: 14px; margin-top: 2px; color: var(--warn); }
+.status-bubble button { display: grid; flex: none; padding: 0; cursor: pointer; background: none; border: 0; }
+.status-bubble button svg { color: var(--slate); }
+@media (max-width: 767px) {
+  .status-bubble { position: fixed; top: calc(var(--bar-h) + 8px); right: 8px; left: 8px; width: auto; max-width: none; }
+  .status-bubble::before { display: none; }
+}
 .save-state.busy i { background: var(--accent-gold); animation: pulse-ring 1s ease-out infinite; }
 
 .ed-main { flex: 1; min-height: 0; display: flex; }
@@ -616,3 +631,28 @@ body.pal-dragging, body.pal-dragging * { cursor: grabbing !important; user-selec
 .insp-sub:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .insp-sub b { font-size: 13px; font-weight: 700; color: var(--ink); }
 .insp-sub span { font-size: 11.5px; color: var(--muted); }
+
+.ex { margin: 0 16px 16px; padding-top: 8px; border-top: var(--edge-soft); }
+.ex .insp-more-toggle { font-size: 13px; font-weight: 700; color: var(--ink); }
+.ex-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding-top: 8px; contain: inline-size; }
+.ex-params { display: flex; flex-direction: column; gap: 2px; margin: 0; font-size: 11.5px; }
+.ex-params div { display: flex; gap: 8px; }
+.ex-params dt { color: var(--muted); }
+.ex-params dd { min-width: 0; margin: 0; font-family: var(--font-mono); overflow-wrap: anywhere; }
+.ex-table { margin: 0; overflow: hidden; border: var(--edge-thin); border-radius: var(--r-s); }
+.ex-table figcaption { padding: 4px 8px; font-size: 11px; font-weight: 700; background: var(--surface-2); border-bottom: var(--edge-soft); }
+.ex-table div { overflow-x: auto; }
+.ex-table table { width: 100%; font-family: var(--font-mono); font-size: 11px; text-align: left; white-space: nowrap; border-collapse: collapse; }
+.ex-table th, .ex-table td { padding: 4px 8px; }
+.ex-table tbody tr { border-top: var(--edge-soft); }
+.ex-table em { color: var(--muted); }
+.ex-arrow { align-self: center; line-height: 1; color: var(--muted); }
+.ex-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 0; font-size: 11px; color: var(--slate); list-style: none; }
+.ex-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.ex-legend i { width: 10px; height: 10px; border-radius: 3px; }
+.ex .add, .ex .g0 { background: var(--brand-tint); }
+.ex .mod { background: color-mix(in srgb, var(--accent-gold) 24%, transparent); }
+.ex .del { background: var(--warn-tint); text-decoration: line-through; }
+.ex .key, .ex .g1 { background: color-mix(in srgb, var(--accent-gold) 30%, transparent); }
+.ex .g2 { background: color-mix(in srgb, var(--warn) 18%, transparent); }
+.ex .g3 { background: color-mix(in srgb, var(--slate) 20%, transparent); }

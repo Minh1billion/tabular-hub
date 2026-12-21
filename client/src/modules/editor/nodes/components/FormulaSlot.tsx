@@ -82,17 +82,21 @@ function SlotBody({ node, want, kinds, columns, onChange, numeric, path, picked,
     not: t('phủ định', 'not'),
     empty: t('xóa', 'delete'),
   }
+  const columnGroup = t('Cột', 'Columns')
+  const expressionGroup = t('Biểu thức', 'Expressions')
+  const actionGroup = t('Thao tác', 'Actions')
   const columnOptions: SelectOption[] = columns
     .filter((column) => !numeric || column.group === 'numeric')
-    .map((column) => ({ value: column.name, label: column.name, hint: <DtypeBadge column={column} /> }))
+    .map((column) => ({ value: column.name, label: column.name, group: columnGroup, hint: <DtypeBadge column={column} /> }))
 
   function token(role: string, value: string, options: SelectOption[], onPick: (value: string) => void, placeholder?: string) {
     const choices: Kind[] = node.k === 'empty' ? kinds.filter((kind) => kind !== 'col') : [...kinds.filter((kind) => kind !== node.k), 'empty']
-    const actions = choices.map((kind) => ({ value: ACT + kind, label: names[kind] ?? kind, icon: kind === 'empty' ? ICONS.trash : <span className="fx-glyph">{GLYPHS[kind]}</span>, hint: ' ' }))
+    const actions = choices.map((kind) => ({ value: ACT + kind, label: names[kind] ?? kind, icon: kind === 'empty' ? ICONS.trash : <span className="fx-glyph">{GLYPHS[kind]}</span>, group: kind === 'empty' ? actionGroup : expressionGroup, hint: ' ' }))
     const kept = children(node).filter((item) => item.k !== 'empty' && fits(item, want) && toEngine(item) !== null)
     const unwrap = kept.map((item, index) => ({
       value: `${ACT}keep:${index}`,
       icon: ICONS.unwrap,
+      group: actionGroup,
       label: `${explainExpression(toDisplay(toEngine(item) ?? ''), '')?.math ?? ''}`,
       hint: ' ',
     }))
@@ -101,7 +105,7 @@ function SlotBody({ node, want, kinds, columns, onChange, numeric, path, picked,
         className={`tk tk-${role}`}
         value={value}
         placeholder={placeholder}
-        options={[...options, ...unwrap, ...actions]}
+        options={[...options, ...actions.filter((item) => item.group === expressionGroup), ...unwrap, ...actions.filter((item) => item.group === actionGroup)]}
         onChange={(next) => (next.startsWith(`${ACT}keep:`) ? onChange(kept[Number(next.slice(6))]) : next.startsWith(ACT) ? onChange(makeNode(next.slice(1) as Kind, node)) : onPick(next))}
       />
     )
@@ -118,7 +122,7 @@ function SlotBody({ node, want, kinds, columns, onChange, numeric, path, picked,
       return token('empty', '', kinds.includes('col') ? columnOptions : [], (name) => onChange({ k: 'col', name }), '…')
     case 'col': {
       const known = columnOptions.some((option) => option.value === node.name)
-      const options = known || node.name === '' ? columnOptions : [{ value: node.name, label: node.name }, ...columnOptions]
+      const options = known || node.name === '' ? columnOptions : [{ value: node.name, label: node.name, group: columnGroup }, ...columnOptions]
       return token('col', node.name, options, (name) => onChange({ k: 'col', name }), t('chọn cột', 'pick a column'))
     }
     case 'num':

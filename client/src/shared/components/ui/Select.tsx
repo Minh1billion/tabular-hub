@@ -1,4 +1,4 @@
-import { KeyboardEvent, ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, KeyboardEvent, ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocale } from '@/shared/hooks/useLocale'
 import { cn } from '@/shared/lib/cn'
@@ -11,6 +11,8 @@ export interface SelectOption {
   hint?: ReactNode
   /** Shown (and searchable) in the open menu only, never in the closed trigger. */
   symbol?: string
+  /** Consecutive options sharing a group are listed under one subtitle. */
+  group?: string
 }
 
 interface SelectProps {
@@ -210,23 +212,29 @@ export function Select({ value, options, onChange, placeholder, emptyText, searc
               {!loading && visible.length === 0 && <div className="sel-empty">{query ? t(`Không khớp với “${query}”`, `No match for “${query}”`) : resolvedEmptyText}</div>}
               {!loading &&
                 visible.map((option, index) => (
-                  <div
-                    key={option.value}
-                    role="option"
-                    tabIndex={-1}
-                    aria-selected={option.value === value}
-                    data-index={index}
-                    data-value={option.value.replace('\u0000', '@')}
-                    className={cn('sel-opt', index === active && 'active', option.value === value && 'on')}
-                    onMouseMove={() => active !== index && setActive(index)}
-                    onClick={() => choose(option)}
-                  >
-                    {option.icon && <span className="sel-ico">{option.icon}</span>}
-                    <span className="sel-txt">{option.label}</span>
-                    {option.symbol && <span className="sel-sym">{option.symbol}</span>}
-                    {option.hint && <span className="sel-hint">{option.hint}</span>}
-                    {option.value === value && <CheckIcon className="sel-check" />}
-                  </div>
+                  <Fragment key={option.value}>
+                    {option.group && option.group !== visible[index - 1]?.group && (
+                      <div className="sel-group" role="presentation">
+                        {option.group}
+                      </div>
+                    )}
+                    <div
+                      role="option"
+                      tabIndex={-1}
+                      aria-selected={option.value === value}
+                      data-index={index}
+                      data-value={option.value.replace('\u0000', '@')}
+                      className={cn('sel-opt', index === active && 'active', option.value === value && 'on')}
+                      onMouseMove={() => active !== index && setActive(index)}
+                      onClick={() => choose(option)}
+                    >
+                      {option.icon && <span className="sel-ico">{option.icon}</span>}
+                      <span className="sel-txt">{option.label}</span>
+                      {option.symbol && <span className="sel-sym">{option.symbol}</span>}
+                      {option.hint && <span className="sel-hint">{option.hint}</span>}
+                      {option.value === value && <CheckIcon className="sel-check" />}
+                    </div>
+                  </Fragment>
                 ))}
             </div>
           </div>,
