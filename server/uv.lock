@@ -1550,7 +1550,7 @@ wheels = [
 
 [[package]]
 name = "tabular-manner"
-version = "0.6.0"
+version = "0.6.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "boto3" },
@@ -1559,9 +1559,9 @@ dependencies = [
     { name = "polars" },
     { name = "pyarrow" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/79/91/5e7fa375a2069b3e87c3a9a949cce313e5416da2dfb51feca79f5323d534/tabular_manner-0.6.0.tar.gz", hash = "sha256:a963c0f939ccfc18f117781d3daab7458af73ac0c8d97a127ab5296c2b45189f", size = 308539, upload-time = "2026-12-17T01:42:55.316Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/68/d3/467b224773ad9cb8be4f75de953bbb0542d90f5f9d44d89f45d7b3a15e5c/tabular_manner-0.6.2.tar.gz", hash = "sha256:6ff9acc4d406aa4ea27247dead072e2df87600eef8f43f7e50fd02fd740e276d", size = 313085, upload-time = "2026-12-18T15:28:56.582Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/98/c3/a672c234167460f11a0a8cbe00d511f58eee1260a103c6bd7ce8ff7b1537/tabular_manner-0.6.0-py3-none-any.whl", hash = "sha256:5329c866c5215d87989b77121812d18484fe0b80ec38e5b79d04bae5de498013", size = 107009, upload-time = "2026-12-17T01:42:54.127Z" },
+    { url = "https://files.pythonhosted.org/packages/d5/03/4ffb1c3ba1e4377ec6ec07dc87ca51e3de67ffd511441261e3705084c81b/tabular_manner-0.6.2-py3-none-any.whl", hash = "sha256:74f6c4588b18f7d87531aec6bba98a26db396c11fbc32d0eb9c123a4609052b6", size = 107385, upload-time = "2026-12-18T15:28:55.169Z" },
 ]
 
 [[package]]
@@ -1601,7 +1601,7 @@ requires-dist = [
     { name = "redis" },
     { name = "sqlalchemy" },
     { name = "stripe" },
-    { name = "tabular-manner", specifier = ">=0.6.0" },
+    { name = "tabular-manner", specifier = ">=0.6.2" },
     { name = "uvicorn", extras = ["standard"] },
 ]
 
