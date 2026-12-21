@@ -52,13 +52,20 @@ function ResourceItem({ resourceKey, active, deleting, readOnly = false, onSelec
       </span>
       <div className="grow">
         <b>{resourceKey}</b>
-        <small>{active ? t('Đang xem trước', 'Previewing') : readOnly ? t('Nhấp để xem trước', 'Click to preview') : t('Kéo lên canvas', 'Drag to canvas')}</small>
+        {active ? (
+          <small>{t('Đang xem trước', 'Previewing')}</small>
+        ) : (
+          <>
+            <small className="rs-idle">{readOnly ? t('Tập dữ liệu', 'Dataset') : t('Kéo lên canvas', 'Drag to canvas')}</small>
+            <small className="rs-peek">{t('Bấm để xem dữ liệu', 'Click to view data')}</small>
+          </>
+        )}
       </div>
       {!readOnly && (
         <div className="rs-actions">
           <IconButton
             size="sm"
-            flat
+            className="rs-export"
             tip={t('Xuất file', 'Export')}
             data-tour="resource-export"
             onClick={(event) => {
@@ -128,6 +135,11 @@ export function ResourceSidebarList({ workspaceId, activeKey, readOnly = false, 
           </span>
           <span>Datasets</span>
           <em>{keys.length}</em>
+          {!readOnly && (
+            <IconButton size="sm" className="rs-head-add" tip={t('Nhập dataset', 'Import dataset')} onClick={() => setIsImporting(true)}>
+              <PlusIcon className="w-3.5 h-3.5" />
+            </IconButton>
+          )}
         </div>
 
         {keys.length > 5 && <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('Tìm kiếm dataset…', 'Search datasets…')} className="mb-3" />}
