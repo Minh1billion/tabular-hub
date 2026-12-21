@@ -1,7 +1,7 @@
 // Load test for the Tabular Hub API. See tests/README.md for usage.
 //
 // Scenarios (choose with SCENARIOS, default: all). Each one has a test id.
-//   PF-01 browse   readheavy traffic: lists, dataset preview, run history, account
+//   PF-01 browse   read-heavy traffic: lists, dataset preview, run history, account
 //   PF-02 runs     start a pipeline, wait for it to finish, remove its output
 //   PF-03 imports  upload a CSV through presign > upload > confirm and wait for the import
 //   PF-04 crud     create, rename and delete a workspace
@@ -92,9 +92,9 @@ const importCompleted = new Rate('import_completed')
 
 function buildScenarios() {
   const all = {
-    browse: { executor: 'rampingvus', startVUs: 0, stages: profile.browse, gracefulRampDown: '15s', exec: 'browse' },
+    browse: { executor: 'ramping-vus', startVUs: 0, stages: profile.browse, gracefulRampDown: '15s', exec: 'browse' },
     runs: {
-      executor: 'constantarrivalrate',
+      executor: 'constant-arrival-rate',
       rate: profile.runs.rate,
       timeUnit: profile.runs.timeUnit,
       duration: profile.runs.duration,
@@ -103,7 +103,7 @@ function buildScenarios() {
       exec: 'runs',
     },
     imports: {
-      executor: 'constantarrivalrate',
+      executor: 'constant-arrival-rate',
       rate: profile.imports.rate,
       timeUnit: profile.imports.timeUnit,
       duration: profile.imports.duration,
@@ -111,7 +111,7 @@ function buildScenarios() {
       maxVUs: profile.imports.vus * 2,
       exec: 'imports',
     },
-    crud: { executor: 'constantvus', vus: 1, duration: profile.crud.duration, exec: 'crud' },
+    crud: { executor: 'constant-vus', vus: 1, duration: profile.crud.duration, exec: 'crud' },
   }
   const scenarios = {}
   // Without a token nothing but /health can be called, so only the browse scenario makes sense.
@@ -155,13 +155,13 @@ export const options = {
 // Helpers 
 
 const authHeaders = TOKEN ? { Authorization: `Bearer ${TOKEN}` } : {}
-const jsonHeaders = { ...authHeaders, 'ContentType': 'application/json' }
+const jsonHeaders = { ...authHeaders, 'Content-Type': 'application/json' }
 const CATEGORIES = ['Electronics', 'Groceries', 'Furniture', 'Sports', 'Books', 'Toys']
 
 function uid() {
   // __ITER does not exist in setup(), where the first import is made.
   const iteration = typeof __ITER === 'undefined' ? 0 : __ITER
-  return `${__VU}${iteration}${Date.now()}${Math.floor(Math.random() * 1e6)}`
+  return `${__VU}-${iteration}-${Date.now()}-${Math.floor(Math.random() * 1e6)}`
 }
 
 function makeCsv(rows) {
@@ -216,14 +216,14 @@ function waitForRun(workspaceId, runId) {
 
 /* presign > upload > confirm > wait. Returns true when the dataset was imported. */
 function importCsv(workspaceId, key, csv, overwrite) {
-  const presign = call('POST', `/workspaces/${workspaceId}/resources/presignupload`, {
-    name: 'POST /workspaces/:id/resources/presignupload',
+  const presign = call('POST', `/workspaces/${workspaceId}/resources/presign-upload`, {
+    name: 'POST /workspaces/:id/resources/presign-upload',
     body: {
       key,
       filename: `${key}.csv`,
       format: 'csv',
       overwrite,
-      idempotency_key: `loadimport${uid()}`,
+      idempotency_key: `load-import-${uid()}`,
       content_length: csv.length,
     },
   })
@@ -234,7 +234,7 @@ function importCsv(workspaceId, key, csv, overwrite) {
   const upload = http.post(target, { ...fields, file: http.file(csv, `${key}.csv`, 'text/csv') }, { tags: { name: 'POST staging upload' } })
   if (!check(upload, { 'staging upload ok': (r) => r.status >= 200 && r.status < 300 })) return false
 
-  const confirm = call('POST', `/workspaces/${workspaceId}/resources/${runId}/confirmupload`, { name: 'POST /workspaces/:id/resources/:id/confirmupload' })
+  const confirm = call('POST', `/workspaces/${workspaceId}/resources/${runId}/confirm-upload`, { name: 'POST /workspaces/:id/resources/:id/confirm-upload' })
   if (!check(confirm, { 'confirm upload ok': (r) => r.status === 200 || r.status === 201 })) return false
 
   return waitForRun(workspaceId, runId) === 'completed'
@@ -313,13 +313,13 @@ export function browse(data) {
 export function runs(data) {
   if (!data.datasetKey) return
   const ws = data.workspaceId
-  const outputKey = `out_${uid()}`.replace(//g, '_')
+  const outputKey = `out_${uid()}`.replace(/-/g, '_')
 
-  // 429/402/409 mean the plan's concurrentrun limit was reached. That is the system working as designed, 
+  // 429/402/409 mean the plan's concurrent-run limit was reached. That is the system working as designed,
   // so it is counted instead of failing the test.
   const started = call('POST', `/workspaces/${ws}/runs`, {
     name: 'POST /workspaces/:id/runs',
-    body: { spec: pipelineSpec(data.datasetKey, outputKey), idempotency_key: `loadrun${uid()}` },
+    body: { spec: pipelineSpec(data.datasetKey, outputKey), idempotency_key: `load-run-${uid()}` },
     expected: [201, 402, 409, 429],
   })
   if (started.status !== 201) {
@@ -332,7 +332,7 @@ export function runs(data) {
   runCompleted.add(status === 'completed')
   check(null, { 'run completed': () => status === 'completed' })
   if (status === 'completed') {
-    runDuration.add(Date.now()  begin)
+    runDuration.add(Date.now() - begin)
     call('DELETE', `/workspaces/${ws}/resources/${outputKey}`, { name: 'DELETE /workspaces/:id/resources/:key', expected: [200, 204, 404] })
   }
 }
@@ -343,7 +343,7 @@ export function imports(data) {
   const begin = Date.now()
   const ok = importCsv(data.workspaceId, key, IMPORT_CSV, true)
   importCompleted.add(ok)
-  if (ok) importDuration.add(Date.now()  begin)
+  if (ok) importDuration.add(Date.now() - begin)
 }
 
 export function crud() {
