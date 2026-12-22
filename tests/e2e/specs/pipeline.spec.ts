@@ -52,7 +52,8 @@ test.describe('Pipelines', () => {
 
     await page.locator('[data-tour="run-btn"]').click()
 
-    await openDock(page, 'errors')
+    // The app opens this tab by itself once validation returns; clicking the tab here could close it again.
+    await expect(page.locator('[data-tour="dock-errors"]')).toHaveClass(/\bon\b/)
     await expect(page.locator('[data-tour="dock-errors"] .count')).toBeVisible()
     await expect(page.locator('.dock-body')).toContainText('Read missing')
     expect(await api.listResources(workspace.id)).toEqual([])

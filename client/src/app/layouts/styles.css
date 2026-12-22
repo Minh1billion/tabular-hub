@@ -81,6 +81,11 @@
 .uc-go { flex: none; width: 13px; height: 13px; color: var(--muted); transition: transform 0.15s var(--ease-out); }
 .usage-chip:hover .uc-go { transform: translateX(2px); color: var(--ink); }
 @media (max-width: 1180px) { .uc-item em { display: none; } }
+/* The editor header carries the most controls: drop secondary text before the buttons start to overlap. */
+@media (max-width: 1366px) {
+  .topbar.wide .nav-label, .topbar.wide .uc-item em { display: none; }
+  .topbar.wide .ws-trigger { max-width: 160px; }
+}
 @media (max-width: 760px) { .uc-item + .uc-item { display: none; } .uc-go { display: none; } .usage-chip { gap: 8px; padding: 0 10px; } }
 
 .splash { min-height: 100%; display: grid; place-items: center; background: var(--bg); }

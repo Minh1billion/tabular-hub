@@ -9,12 +9,12 @@ const of = (type: string) => (type === 'join' ? join : undefined)
 
 describe('connectionBlock', () => {
   const chain = [{ from: 'a', to: 'b' }, { from: 'b', to: 'c' }]
-  it('blocks self, cycle and inputs into a Source', () => {
+  it('UI-23 blocks self, cycle and inputs into a Source', () => {
     expect(connectionBlock({ from: 'a', to: 'a' }, [], 'filter', undefined)).toBe('self')
     expect(connectionBlock({ from: 'c', to: 'a' }, chain, 'fetch_internal', undefined)).toBe('into-source')
     expect(connectionBlock({ from: 'c', to: 'b' }, chain, 'filter', undefined)).toBe('cycle')
   })
-  it('limits inputs by node kind and allows branching', () => {
+  it('UI-24 limits inputs by node kind and allows branching', () => {
     expect(connectionBlock({ from: 'x', to: 'c' }, chain, 'sort', undefined)).toBe('input-full')
     expect(connectionBlock({ from: 'a', to: 'z' }, chain, 'sort', undefined)).toBeNull()
     expect(connectionBlock({ from: 'x', to: 'j', port: 'left' }, [{ from: 'a', to: 'j', port: 'left' }], 'join', join)).toBe('input-full')
@@ -23,17 +23,17 @@ describe('connectionBlock', () => {
 })
 
 describe('structuralIssues', () => {
-  it('reports a cycle instead of a missing entry node', () => {
+  it('UI-25 reports a cycle instead of a missing entry node', () => {
     const issues = structuralIssues(spec([node('s', 'fetch_internal'), node('f', 'filter'), node('m', 'fill_mean')], [['s', 'f'], ['f', 'm'], ['m', 's']]), of)
     expect(issues.some((i) => /cycle/i.test(i.message))).toBe(true)
     expect(issues.some((i) => /entry|Source node/i.test(i.message) && i.node_id === null)).toBe(false)
   })
-  it('requires a Source, inputs and exactly two inputs for Join', () => {
+  it('UI-26 requires a Source, inputs and exactly two inputs for Join', () => {
     expect(structuralIssues(spec([node('f', 'filter')], []), of).length).toBeGreaterThan(1)
     const lone = structuralIssues(spec([node('a', 'fetch_internal'), node('j', 'join')], [['a', 'j']]), of)
     expect(lone.map((i) => i.node_id)).toEqual(['j'])
   })
-  it('accepts a valid pipeline and an empty canvas', () => {
+  it('UI-27 accepts a valid pipeline and an empty canvas', () => {
     expect(structuralIssues(spec([node('a', 'fetch_internal'), node('f', 'filter')], [['a', 'f']]), of)).toEqual([])
     expect(structuralIssues(spec([], []), of)).toEqual([])
   })
