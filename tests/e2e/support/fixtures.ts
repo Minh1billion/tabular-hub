@@ -47,9 +47,13 @@ export const test = base.extend<Fixtures>({
 
   loadedWorkspace: async ({ api }, use) => {
     const workspace = await api.createWorkspace(uniqueName('loaded'))
-    await api.importCsv(workspace.id, DATASET_KEY, SAMPLE_CSV)
-    await use(workspace)
-    await api.deleteWorkspace(workspace.id)
+    // Delete even when the import fails, so a broken run does not use up the plan's workspace limit.
+    try {
+      await api.importCsv(workspace.id, DATASET_KEY, SAMPLE_CSV)
+      await use(workspace)
+    } finally {
+      await api.deleteWorkspace(workspace.id)
+    }
   },
 })
 

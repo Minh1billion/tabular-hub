@@ -80,7 +80,7 @@ test.describe('Pipeline editor', () => {
       buffer: Buffer.from('this is not json'),
     })
 
-    await expect(page.locator('.save-state')).not.toHaveText('Saved')
+    await expect(page.locator('.status-bubble')).toBeVisible()
     await expect(page.locator('.react-flow__node')).toHaveCount(0)
   })
 

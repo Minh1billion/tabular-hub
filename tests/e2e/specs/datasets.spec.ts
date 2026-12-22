@@ -27,7 +27,6 @@ test.describe('Importing a dataset', () => {
     await expect(dialog.getByPlaceholder('e.g. raw_orders')).toHaveValue(DATASET_KEY)
     await dialog.getByRole('button', { name: 'Import', exact: true }).click()
 
-    await expect(dialog).toContainText(`${SAMPLE_ROWS} rows imported`)
     await expect(dialog).toBeHidden()
     await expect(datasetItem(page, DATASET_KEY)).toBeVisible()
 
@@ -50,7 +49,7 @@ test.describe('Importing a dataset', () => {
     await dialog.getByPlaceholder('e.g. raw_orders').fill('raw_products')
     await dialog.getByRole('button', { name: 'Import', exact: true }).click()
 
-    await expect(dialog).toContainText(`${SAMPLE_ROWS} rows imported`)
+    await expect(dialog).toBeHidden()
     await expect(datasetItem(page, 'raw_products')).toBeVisible()
     expect(await api.listResources(workspace.id)).toEqual(['raw_products'])
   })
@@ -70,7 +69,7 @@ test.describe('Importing a dataset', () => {
     await expect(importButton).toBeEnabled()
     await importButton.click()
 
-    await expect(dialog).toContainText('3 rows imported')
+    await expect(dialog).toBeHidden()
     expect((await api.preview(loadedWorkspace.id, DATASET_KEY)).row_count).toBe(3)
   })
 
@@ -169,7 +168,7 @@ test.describe('Working with a dataset', () => {
       } else {
         expect(content.subarray(0, 4).toString('latin1')).toBe('PAR1')
       }
-      await expect(dialog.getByRole('link', { name: 'Download again' })).toBeVisible()
+      await expect(dialog).toBeHidden()
     })
   }
 

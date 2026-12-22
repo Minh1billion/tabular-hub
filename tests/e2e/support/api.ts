@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { expect, type APIRequestContext, type APIResponse } from '@playwright/test'
+import { expect, request as playwrightRequest, type APIRequestContext, type APIResponse } from '@playwright/test'
 import type { PipelineSpec } from './pipelines'
 
 export const E2E_PREFIX = 'e2e-'
@@ -102,10 +102,17 @@ export class Api {
       201,
     )
     // The upload goes to the API itself (local backend) or to object storage, so it is not tied to our base URL.
-    const upload = await this.request.post(presign.upload_url, {
-      multipart: { ...presign.upload_fields, file: { name: filename, mimeType: 'text/csv', buffer } },
-    })
-    expect(upload.ok(), `staging upload failed: ${upload.status()}`).toBeTruthy()
+    // No Authorization header here: the presigned fields already authorise the upload, and S3 storage
+    // answers 400 when a bearer token is sent along.
+    const storage = await playwrightRequest.newContext()
+    try {
+      const upload = await storage.post(presign.upload_url, {
+        multipart: { ...presign.upload_fields, file: { name: filename, mimeType: 'text/csv', buffer } },
+      })
+      expect(upload.ok(), `staging upload failed: ${upload.status()} ${await upload.text()}`).toBeTruthy()
+    } finally {
+      await storage.dispose()
+    }
     await this.json(await this.request.post(`/workspaces/${id}/resources/${presign.run_id}/confirm-upload`), [200, 201])
     const run = await this.waitForRun(id, presign.run_id)
     expect(run.status, `import of "${key}" did not complete`).toBe('completed')

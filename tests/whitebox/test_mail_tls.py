@@ -40,7 +40,7 @@ def test_deliver_passes_verifying_context(monkeypatch, use_ssl):
     assert ctx.check_hostname is True
 
 
-@pytest.mark.test_id("WB-112")
+@pytest.mark.test_id("WB-341")
 def test_deliver_never_sends_in_plaintext(monkeypatch):
     monkeypatch.setattr(service.settings, "SMTP_HOST", "smtp.example.com")
     monkeypatch.setattr(service.settings, "SMTP_USE_SSL", False)
